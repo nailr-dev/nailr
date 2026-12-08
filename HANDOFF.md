@@ -14,6 +14,7 @@ Julian opens anything an agent made (page, document, PDF, picture), clicks the s
 - v0.4 tested by throwaway scripts at desktop and phone widths. Not checked: second-round view in the new look, keyboard focus, contrast.
 - He has not yet judged the built black glass panel or the paper drop.
 - The `complaints.md` review was closed unsent, so no command is waiting. Unsent draft notes (9, no text, some look like test clicks) are saved and return with `pin complaints.md --wait`.
+- `examples/report.html` still carries the 2026-12-08 demo changes (centered Orbitron heading, fine grid, Orbitron axis labels, reworked summary). Not committed. Julian has not said whether to keep them or reset with `git checkout examples/report.html`.
 - The `pin` skill has not been compared with a no-skill run (his skill rules ask for it).
 
 ## Next steps
@@ -40,6 +41,13 @@ Julian opens anything an agent made (page, document, PDF, picture), clicks the s
 - If a note and its label disagree, the note wins.
 - Don't demo the tool on a picture of itself.
 - The user research is thin (review sites blocked, quotes unverified). Don't cite it as fact.
+
+## Parked: future iteration (2026-12-08)
+**Keeps become design rules.** Parked by Julian; don't build until he picks it up.
+- Idea: each "Keep as is" pin from a review he runs becomes a suggested rule for the project's design file, tagged with its use case (e.g. "Reports"). He approves, edits or rejects each one, and approved rules are read before the next design job of that type.
+- Shape proposed: draft one suggestion per keep (what it is, why it worked from his note, the use case, the pin picture) → a review file per project that merges repeats and counts them ("kept 3x on report pages") → he reviews the queue in Pin Quiver itself (Keep approves, Fix edits the wording, a third choice rejects) → only approved rules go into the design file.
+- Open questions for him: (1) his 3 lines: hunch, what good looks like, one reference or "not this"; (2) do "Looks right" accepts count as well as keeps; (3) where approved rules go (recommended: the project's own design file under a use-case heading; the global `~/.claude/design.md` only when he says so per rule).
+- Risks: only his own reviews should count (the 2026-12-08 demo keeps came from a guest), so the tool needs to know who reviewed; one keep is a suggestion, not a rule; Pin Quiver's area is Build, so the build may belong in a Build session.
 
 ## Known gaps
 Mac only. A phone-width window needs sideways panning. Pictures and live addresses get no source lines. When fetching Google fonts, save one file per weight (an earlier script kept only bold).
