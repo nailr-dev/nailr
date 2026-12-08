@@ -266,7 +266,7 @@ function save(pages, hash, last, { pins, marked: sheets, overall = '', checked =
     const u = new URL(req.url, 'http://x');
     if (u.pathname === '/favicon.ico') { res.writeHead(204); return res.end(); }
     // The two bundled fonts are public files, and CSS can't send the token.
-    const font = u.pathname.match(/^\/fonts\/([a-z-]+\.woff2)$/);
+    const font = u.pathname.match(/^\/fonts\/([a-z0-9-]+\.woff2)$/);
     if (font && fs.existsSync(path.join(__dirname, 'fonts', font[1]))) { res.writeHead(200, { 'content-type': 'font/woff2' }); return res.end(fs.readFileSync(path.join(__dirname, 'fonts', font[1]))); }
     if (req.headers.host !== `127.0.0.1:${port}` || u.searchParams.get('t') !== token) { res.writeHead(403); return res.end('forbidden'); }
     clearTimeout(closing);

@@ -28,7 +28,7 @@ Julian opens anything an agent made (page, document, PDF, picture), clicks the s
 - `sketches/v3.html`: the three directions he chose from
 
 ## Decisions and preferences
-- **Look is approved; change it only on his word.** Queue layout: dark purple rail listing every note, page on light blue (his colours). A note tints its spot with a soft wash of its type colour (strength: `--wash` in `ui.html`), number tag in the margin.
+- **Look is approved; change it only on his word.** Queue layout with a **black glass** left panel and cyan lit selection (picked 2026-12-08 from `sketches/metal.html`), page on light blue. Fonts: **Orbitron** headings, **Exo 2** text (picked from `sketches/glass-fonts.html`), bundled in `fonts/`. A note tints its spot with a soft wash of its type colour (strength: `--wash` in `ui.html`), number tag in the margin. He has not yet judged the built version.
 - **Dropped by Julian, don't offer again:** the pixel pin ("would benefit from not having the pin anymore"); corner brackets ("don't love how it looks"); the floating command bar; sketches A (Margin) and C (Bar and strip); earlier plain looks, the dark mono pixel screen, Windows 95, lightning, physical-object looks.
 - **Rough sketches before any rebuild.** Two full builds were rejected before he saw options.
 - **Own code only:** Agentation's licence bars competing products.
