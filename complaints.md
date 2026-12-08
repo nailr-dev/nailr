@@ -20,10 +20,10 @@ Pin **Fix** on any you want Pin Quiver to solve, **Explain** on any that's uncle
 |---|---|---|
 | 238 | Save fails silently | Solved |
 | 228 | Notes land under the wrong page after moving around an app | Solved (one review is one page) |
-| 226 | Notes get duplicated after a reload | Solved, but **a reload loses unsaved pins** |
+| 226 | Notes get duplicated after a reload | Solved. Unsent pins are kept and come back after a reload or a restart (tested 2026-12-07) |
 | 225 | React component names sometimes missing | **Not solved.** We never record them |
 | 60 | Wants React 19 and Next.js 16 component detection | **Not solved** |
-| 170 | Wants to jump to the source file and line | **Not solved** |
+| 170 | Wants to jump to the source file and line | **Solved for files** (Markdown, text, code, tables, HTML): each pin names the source line. Not for live addresses |
 
 ## Sharing and history
 

@@ -43,7 +43,7 @@ button:disabled { opacity:.35; cursor:default; }
 button:focus-visible, textarea:focus-visible { outline:2px solid var(--accent-locked); outline-offset:2px; }
 nav { display:flex; gap:.25rem; }
 nav button { background:none; display:grid; justify-items:center; gap:2px; font-size:var(--size-tiny); min-width:3.25rem; padding:.25rem; }
-nav button[aria-pressed="true"], #ok[aria-pressed="true"] { background:var(--surface-field); }
+nav button[aria-pressed="true"] { background:var(--surface-field); }
 .slot svg { display:block; transition:transform .14s var(--ease); }
 nav button[aria-pressed="true"] svg { transform:translateY(-3px); }
 #note, #last { flex:1; min-width:0; }
@@ -51,11 +51,11 @@ nav button[aria-pressed="true"] svg { transform:translateY(-3px); }
 #note::placeholder { color:var(--text-quiet); }
 #last { padding:0 .5rem; max-height:9rem; overflow:auto; user-select:text; }
 #last p { margin:.25rem 0; overflow-wrap:anywhere; }
-#last b { color:var(--text-quiet); font-weight:400; margin-right:.5rem; }
+#last b, #proof { color:var(--text-quiet); font-weight:400; margin-right:.5rem; }
+#proof:empty { display:none; }
 #send { background:var(--text); color:var(--surface-stage); font-weight:700; height:3rem; white-space:nowrap; align-self:flex-end; }
 #pinbar { margin-top:.5rem; font-size:var(--size-small); }
 #count { margin-right:auto; padding-left:.5rem; }
-#ok, #copy { background:none; }
 #status { margin:.5rem .5rem 0; font-size:var(--size-small); overflow-wrap:anywhere; user-select:text; }
 #status:empty, [hidden] { display:none !important; }
 @media (max-width:700px) {
@@ -78,13 +78,13 @@ nav button[aria-pressed="true"] svg { transform:translateY(-3px); }
       <button data-kind="keep" title="Keep (3)"><span class="slot"></span>Keep</button>
     </nav>
     <textarea id="note" aria-label="Note"></textarea>
-    <div id="last" hidden><p><b>You</b><span id="said"></span></p><p><b>Agent</b><span id="reply"></span></p></div>
+    <div id="last" hidden><p><b>You</b><span id="said"></span></p><p><b>Agent</b><span id="reply"></span></p><p id="proof"></p></div>
     <button id="send" disabled title="Send (Cmd+Enter)">Send</button>
   </div>
   <div class="row" id="pinbar" hidden>
     <span id="count"></span>
     <button id="ok" hidden>Looks right</button>
-    <button id="redo" hidden>Still wrong</button>
+    <button id="redo" hidden>Follow up</button>
     <button id="remove" hidden>Remove pin</button>
     <button id="prev" aria-label="Previous pin" title="Previous pin (,)">‹</button>
     <button id="next" aria-label="Next pin" title="Next pin (.)">›</button>
@@ -95,8 +95,8 @@ nav button[aria-pressed="true"] svg { transform:translateY(-3px); }
 const $ = s => document.querySelector(s);
 const t = new URLSearchParams(location.search).get('t');
 const api = p => `${p}?t=${t}`;
-const colour = { fix:'#e5322d', ask:'#ffc21a', keep:'#23a455', old:'#8b93a7' };
-const shade = { fix:'#8f1512', ask:'#a87700', keep:'#0e6130', old:'#555c6e' };
+const colour = { fix:'#e5322d', ask:'#ffc21a', keep:'#23a455', old:'#c3c9d6' };
+const shade = { fix:'#8f1512', ask:'#a87700', keep:'#0e6130', old:'#7d8598' };
 const still = matchMedia('(prefers-reduced-motion: reduce)');
 const pins = [];          // this round: {page, kind, note, x, y, w, h, from}
 let old = [];             // last round's pins: {n, kind, note, reply, ..., state: '' | 'ok' | 're'}
@@ -176,16 +176,20 @@ function draw(fresh) {
   const note = $('#note'), isOld = current && !live(current), todo = old.filter(o => !o.state).length;
   document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-pressed', b.dataset.kind === (live(current) ? current.kind : kind)));
   note.hidden = isOld; $('#last').hidden = !isOld;
-  if (isOld) { $('#said').textContent = current.note || '(no note)'; $('#reply').textContent = current.reply || 'No reply yet.'; }
+  if (isOld) {
+    $('#said').textContent = current.note || '(no note)'; $('#reply').textContent = current.reply || 'No reply yet.';
+    // What the page itself shows, whatever the agent says.
+    $('#proof').textContent = current.unchanged === false ? 'The text under this pin has changed.' : current.unchanged && current.kind === 'fix' ? 'The text under this pin is the same as before.' : '';
+  }
   else { const v = current ? current.note : overall; if (note.value !== v) note.value = v; }
-  note.placeholder = current ? HINT[current.kind] : (pins.length || old.length ? 'Drop another pin, or write an overall note' : 'Drop a pin on the page, or write an overall note');
+  note.placeholder = current ? (current.from ? 'What is still wrong, or your answer?' : HINT[current.kind]) : (pins.length || old.length ? 'Drop another pin, or write an overall note' : 'Drop a pin on the page, or write an overall note');
   fit();
   $('#pinbar').hidden = !order().length;
   $('#count').textContent = isOld ? `Last round, pin ${current.n}: ${WHAT[current.kind]}`
     : current ? `Pin ${pins.indexOf(current) + 1} of ${pins.length}: ${WHAT[current.kind]}${current.from ? `, follows last round's pin ${current.from}` : ''}`
     : [todo && `${todo} from last round to check`, pins.length && `${pins.length} new pin${pins.length === 1 ? '' : 's'}`].filter(Boolean).join(', ') || 'All of last round checked';
   $('#ok').hidden = $('#redo').hidden = !isOld; $('#remove').hidden = !live(current);
-  if (isOld) $('#ok').setAttribute('aria-pressed', current.state === 'ok');
+  if (isOld) $('#ok').textContent = current.state === 'ok' ? 'Accepted, undo' : 'Looks right';
   const any = pins.length || overall.trim() || old.some(o => o.state);
   $('#send').disabled = !any || sent;
   $('#send').textContent = (waiting ? 'Send' : 'Copy for agent') + (pins.length ? ` ${pins.length}` : '');
@@ -376,7 +380,7 @@ $('#send').onclick = async () => {
     pins.push(...info.draft.pins); overall = info.draft.overall || '';
     old.forEach(o => o.state = info.draft.ghosts?.[o.n] || '');
     $('#status').textContent = info.draft.moved ? 'Your unsent pins are back. The file changed since, so check they still sit in the right place.' : 'Your unsent pins are back.';
-  } else if (old.length) $('#status').textContent = info.last.overallReply ? `Agent, on your overall note: ${info.last.overallReply}` : '';
+  } else if (old.length) $('#status').textContent = [!info.last.changed && 'Nothing has changed since you sent last round.', info.last.overallReply && `Agent, on your overall note: ${info.last.overallReply}`].filter(Boolean).join(' ');
   link(); pick(kind);
 })();
 </script>
