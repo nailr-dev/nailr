@@ -17,9 +17,10 @@ const fail = m => { console.error(m); process.exit(1); };
 
 // Clipboard or piped text becomes a real file, so the agent can open what was reviewed.
 if (paste || target === '-') {
+  const text = paste ? execFileSync('pbpaste', { encoding: 'utf8' }) : fs.readFileSync(0, 'utf8');
+  if (!paste && !text.trim()) fail('Nothing to review: the text piped in was empty.');
   const dir = path.join(__dirname, 'pasted'), stamp = new Date().toISOString().replace(/[:.]/g, '-');
   fs.mkdirSync(dir, { recursive: true });
-  const text = paste ? execFileSync('pbpaste', { encoding: 'utf8' }) : fs.readFileSync(0, 'utf8');
   if (text.trim()) fs.writeFileSync(target = path.join(dir, `pasted-${stamp}.md`), text);
   else {
     target = path.join(dir, `pasted-${stamp}.png`);
