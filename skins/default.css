@@ -1,0 +1,17 @@
+/* Default skin: the v0.4 tokens from ui.html. Not loaded by ui.html yet; Phase 2 reads skins through GET /skins/<name>.css. Copy to ~/.pin-quiver/skins/<name>.css to make your own. */
+:root {
+  --surface-stage:#d3e6fb;                                   /* light blue: where the reviewed page sits */
+  --surface-paper:#fff;
+  --surface-rail:#07040f; --surface-rail-top:#171031; --surface-raised:#241a4e; --surface-raised-top:#3b2d78; --surface-control:#1c1638; --surface-field:#000;   /* black glass: rail -> selected row and buttons */
+  --edge:#574c86; --shine:#ffffff40;                         /* the rim of a control, and light caught along its top */
+  --text:#fff; --text-quiet:#c3bde0; --ink:#05202b;
+  --accent:#7fe0ff;                                          /* lit cyan: what is selected, the way forward (Send) and keyboard focus */
+  --type-fix:#ff6f7d; --type-ask:#ffc24d; --type-keep:#57d19b;   /* what a note asks for */
+  --type-old:#a99dd6;                                        /* a note from last round */
+  --wash:22%; --wash-selected:36%;                           /* how strongly a mark tints the page */
+  --radius-control:.5rem; --radius-box:.75rem; --radius-mark:.1875rem;
+  --size-body:.9375rem; --size-small:.8125rem;
+  --lift-low:0 .125rem .375rem #1b124059;                    /* a number tag sitting on the page */
+  --font-text:"Exo 2", system-ui, sans-serif;           /* everything that is read or pressed */
+  --font-head:"Orbitron", var(--font-text);              /* the file name and the list headings */
+}

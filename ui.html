@@ -241,7 +241,8 @@ function row(p, n, look, text, word) {
   else {
     const reply = el('p', '', p.reply ? `Agent: ${p.reply}` : 'No reply from the agent yet.'); reply.id = 'reply';
     // What the page itself shows, whatever the agent says.
-    const proof = el('p', '', p.unchanged === false ? 'The text here has changed.' : p.unchanged && p.kind === 'fix' ? 'The text here is the same as before.' : ''); proof.id = 'proof';
+    // A KEEP is judged by its picture, never by its text alone.
+    const proof = el('p', '', p.keepBroken ? 'KEEP broken: this area changed since you pinned it.' : p.kind === 'keep' && p.visualChanged === false ? 'This area looks the same as when you pinned it.' : p.kind === 'keep' && p.visualChanged == null ? 'The picture here could not be compared. Check it by eye.' : p.unchanged === false ? 'The text here has changed.' : p.unchanged && p.kind === 'fix' ? (p.visualChanged ? 'The text here is the same, but it looks different.' : 'The text here is the same as before.') : ''); proof.id = 'proof';
     more.append(reply, proof);
     btn('ok', p.state === 'ok' ? 'Accepted, undo' : 'Looks right', () => { p.state = p.state === 'ok' ? '' : 'ok'; changed(); const next = old.find(o => !o.state); select(p.state && next ? next : p, true); });
     btn('redo', 'Follow up', () => { p.state = 're'; const f = { page:p.page, kind:'fix', note:'', x:p.x, y:p.y, w:p.w, h:p.h, from:p.n }; pins.push(f); changed(); select(f, true); });
@@ -434,7 +435,7 @@ $('#send').onclick = async () => {
     pins.push(...info.draft.pins); overall = info.draft.overall || '';
     old.forEach(o => o.state = info.draft.ghosts?.[o.n] || '');
     $('#status').textContent = info.draft.moved ? 'Your unsent notes are back. The file changed since, so check they still sit in the right place.' : 'Your unsent notes are back.';
-  } else if (old.length) $('#status').textContent = [!info.last.changed && 'Nothing has changed since you sent last round.', info.last.overallReply && `Agent, on your overall note: ${info.last.overallReply}`].filter(Boolean).join(' ');
+  } else if (old.length) $('#status').textContent = [!info.last.changed && 'Nothing has changed since you sent last round.', info.last.overallReply && `Agent, on your overall note: ${info.last.overallReply}`, info.replyWarning].filter(Boolean).join(' ');
   link(); pick(kind);
   arrive();
 })();
