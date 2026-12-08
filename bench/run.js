@@ -193,6 +193,8 @@ test('capture: examples/report.html yields cls, attrs, computed css, cssHash and
   assert.match(btn.css.font, /^18px\/600 /); assert.match(btn.cssHash, /^[0-9a-f]+$/); assert.equal(btn.component, '');
   const svg = findBox(pages, b => b.tag === 'svg');
   assert.equal(svg.attrs.role, 'img'); assert.equal(svg.attrs.id, 'chart'); assert.match(svg.attrs['aria-label'], /Revenue was/);
+  assert.equal(findBox(pages, b => b.tag === 'path'), undefined);
+  assert.equal(pages[0].boxes.filter(b => b.tag === 'rect').length, 2);
   const p = findBox(pages, b => b.attrs?.id === 'p'); assert.equal(p.tag, 'p');
   assert.ok(pages[0].w === 1100 && pages[0].h > 0 && pages[0].top === 0);
 }, 'browser');
