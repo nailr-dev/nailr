@@ -79,7 +79,9 @@ h2:first-child { margin-top:0; }
 
 /* Page */
 main { overflow:auto; padding:1.5rem; }
+#stage.landing { overflow:hidden; }                          /* no scrollbars while the paper is in the air */
 .sheet { position:relative; margin:0 auto 1.5rem; min-width:min(var(--w, 0px), 34rem); touch-action:pan-x pan-y pinch-zoom; user-select:none; background:var(--surface-paper); }
+.sheet { box-shadow:0 .25rem 1rem #1b124026; }              /* the paper rests just above the blue */
 .sheet.joined { margin-bottom:0; }                           /* parts of one long page sit flush */
 .sheet img { display:block; width:100%; }
 .mark, .hover, .ghost { position:absolute; pointer-events:none; border-radius:var(--radius-mark); background:color-mix(in srgb, var(--c) var(--wash), transparent); }
@@ -131,7 +133,7 @@ body { -webkit-font-smoothing:antialiased; }
     <button id="copy" hidden>Copy notes as text</button>
   </div>
 </aside>
-<main id="stage"></main>
+<main id="stage"><div id="paper"></div></main>
 <script>
 const $ = s => document.querySelector(s);
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
@@ -425,7 +427,7 @@ $('#send').onclick = async () => {
     img.src = api('/page/' + i); img.alt = `${info.name}, part ${i + 1}`; img.draggable = false;
     if (pg.w) { sheet.style.maxWidth = pg.w + 'px'; sheet.style.setProperty('--w', pg.w + 'px'); } else img.onload = () => sheet.style.maxWidth = Math.min(1100, Math.max(480, img.naturalWidth)) + 'px';
     img.onerror = () => { $('#status').textContent = 'A picture of the page did not load. Run the pin command again.'; };
-    sheet.append(img); $('#stage').append(sheet); sheets.push(sheet); boxes.push(pg.boxes || []); wire(sheet, i);
+    sheet.append(img); $('#paper').append(sheet); sheets.push(sheet); boxes.push(pg.boxes || []); wire(sheet, i);
   });
   old = (info.last?.pins || []).map(o => ({ ...o, state:'' }));
   if (info.draft) {
@@ -434,7 +436,29 @@ $('#send').onclick = async () => {
     $('#status').textContent = info.draft.moved ? 'Your unsent notes are back. The file changed since, so check they still sit in the right place.' : 'Your unsent notes are back.';
   } else if (old.length) $('#status').textContent = [!info.last.changed && 'Nothing has changed since you sent last round.', info.last.overallReply && `Agent, on your overall note: ${info.last.overallReply}`].filter(Boolean).join(' ');
   link(); pick(kind);
+  arrive();
 })();
+
+// The page floats in from above and settles: it says "here is the new thing to review". Any click or key lands it at once.
+async function arrive() {
+  const paper = $('#paper'), stage = $('#stage');
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  paper.style.visibility = 'hidden';
+  await sheets[0]?.querySelector('img').decode().catch(() => {});
+  paper.style.visibility = '';
+  stage.classList.add('landing');
+  paper.style.transformOrigin = `50% ${innerHeight / 2}px`;
+  const at = (x, y, turn, tip) => `perspective(1400px) translate(${x}%, ${y}px) rotateZ(${turn}deg) rotateX(${tip}deg)`, h = innerHeight;
+  const fall = paper.animate([
+    { transform:at(-5, -1.15 * h, -9, 35), easing:'cubic-bezier(.35,.1,.5,1)' },
+    { transform:at(4, -.5 * h, 5, -18), offset:.45, easing:'ease-in-out' },
+    { transform:at(-1.5, -.1 * h, -2, 10), offset:.75, easing:'cubic-bezier(.2,.7,.3,1)' },
+    { transform:at(0, 0, 0, 0) },
+  ], { duration:1300 });
+  const land = () => fall.finish();
+  addEventListener('pointerdown', land, true); addEventListener('keydown', land, true);
+  fall.finished.finally(() => { stage.classList.remove('landing'); removeEventListener('pointerdown', land, true); removeEventListener('keydown', land, true); });
+}
 </script>
 </body>
 </html>
