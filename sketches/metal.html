@@ -1,0 +1,68 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pin Quiver: left panel finishes</title><style>
+@font-face{font-family:F;src:url(../fonts/funnel-sans-latin.woff2);font-weight:400 700}
+@font-face{font-family:J;src:url(../fonts/josefin-sans-latin.woff2);font-weight:400 700}
+*{box-sizing:border-box}body{margin:0;background:#d3e6fb;color:#1b1240;font:.9375rem/1.4 F,system-ui;padding:1.5rem;-webkit-font-smoothing:antialiased}
+main{display:flex;flex-wrap:wrap;gap:1.5rem;justify-content:center}.col{width:21rem}h3{font:700 1.125rem J;margin:0 0 .75rem}
+.rail{height:40rem;display:flex;flex-direction:column;padding:1.25rem .75rem .75rem;border-radius:.75rem}
+header{padding:0 .5rem}h1{font:700 1.375rem/1.2 J;margin:0}h2{font:700 .9375rem J;margin:1.25rem .5rem .5rem}
+.state{margin:.25rem 0 0;font-size:.8125rem;display:flex;align-items:center;gap:.5rem}.state i{width:.5rem;height:.5rem;border-radius:50%}
+.row{display:grid;grid-template-columns:1.5rem 1fr auto;gap:.75rem;padding:.625rem .5rem;border-radius:.375rem;margin-bottom:.25rem;border:1px solid transparent}small{font-size:.8125rem}
+.tag{width:1.5rem;height:1.5rem;display:grid;place-items:center;border-radius:.25rem;font-size:.8125rem;color:#14102a}
+.fix{--c:#ff6f7d}.ask{--c:#ffc24d}.keep{--c:#57d19b}
+.tag{background:linear-gradient(180deg,color-mix(in srgb,var(--c),#fff 45%),var(--c) 55%,color-mix(in srgb,var(--c),#000 15%));box-shadow:inset 0 1px 0 #fff9}
+.comp{margin-top:auto;padding:.5rem;border-radius:.5rem;display:grid;gap:.5rem}.seg{display:flex;gap:.25rem}
+button{font:600 .9375rem F;border:1px solid;border-radius:.375rem;min-height:2.5rem;flex:1;display:flex;align-items:center;justify-content:center;gap:.5rem}
+.seg i{width:.625rem;height:.625rem;border-radius:50%;background:var(--c)}
+.note{min-height:4.5rem;border-radius:.375rem;padding:.75rem;border:1px solid}.send{min-height:2.75rem;font-weight:700}
+
+/* A: brushed purple aluminium */
+.a .rail{color:#f6f3ff;background:repeating-linear-gradient(90deg,#ffffff0a 0 1px,#0000 1px 3px),linear-gradient(115deg,#251a52,#4a3a8c 38%,#2b1f5e 55%,#3d2f78 80%,#1d1442);box-shadow:inset 0 1px 0 #ffffff55,inset 0 0 0 1px #8f7fd0}
+.a .state i{background:#a9d5ff;box-shadow:0 0 .5rem #a9d5ff}.a small,.a .state,.a .note{color:#d5cdf5}
+.a .row.sel,.a .comp{background:linear-gradient(180deg,#6552ab,#44348a);border-color:#9b8bda;box-shadow:inset 0 1px 0 #ffffff59}
+.a .comp{background:#170f38;box-shadow:inset 0 2px 6px #0008}
+.a button{color:#f6f3ff;border-color:#120b30;background:linear-gradient(180deg,#5a489f,#37287a 50%,#2d2066);box-shadow:inset 0 1px 0 #ffffff4d}
+.a button.on{background:linear-gradient(180deg,#1d1446,#2e2268);box-shadow:inset 0 2px 5px #000a}
+.a .note{background:#0f0928;border-color:#4b3c8a}
+.a .send{color:#14102a;background:linear-gradient(180deg,#e8f4ff,#a9d5ff 45%,#86bdf2 55%,#b4dbff);border-color:#6a9fd6}
+
+/* B: polished silver */
+.b .rail{color:#171232;background:linear-gradient(108deg,#c9cbd8,#f7f8fc 22%,#b9bccd 40%,#e6e8f1 62%,#aeb1c4 82%,#d5d7e2);box-shadow:inset 0 1px 0 #fff,inset 0 0 0 1px #7d8098}
+.b .state i{background:#4b2fc4}.b small,.b .state,.b .note{color:#3c3860}
+.b .row.sel{background:linear-gradient(180deg,#fff,#e3e5ef);border-color:#85889f;box-shadow:inset 0 1px 0 #fff,0 1px 2px #0003}
+.b .comp{background:#a6a9bd;box-shadow:inset 0 2px 5px #0004}
+.b button{color:#171232;border-color:#75788f;background:linear-gradient(180deg,#fff,#dfe1ec 50%,#c6c9d9 52%,#dcdee9);box-shadow:inset 0 1px 0 #fff}
+.b button.on{background:linear-gradient(180deg,#9a9db4,#c5c8d8);box-shadow:inset 0 2px 4px #0005}
+.b .note{background:#fff;border-color:#75788f}
+.b .send{color:#fff;border-color:#241465;background:linear-gradient(180deg,#7a5ee8,#4b2fc4 50%,#3a2199 52%,#5236c9)}
+
+/* C: black glass with lit edges */
+.c .rail{color:#fff;background:linear-gradient(158deg,#ffffff21,#ffffff0a 31%,#0000 31.2%),linear-gradient(180deg,#171031,#07040f);box-shadow:inset 0 1px 0 #ffffff66,inset 0 0 0 1px #4d4375}
+.c .state i{background:#7fe0ff;box-shadow:0 0 .625rem #7fe0ff}.c small,.c .state,.c .note{color:#c3bde0}
+.c .row.sel{background:linear-gradient(180deg,#3b2d78,#241a4e);border-color:#7fe0ff;box-shadow:inset 0 1px 0 #ffffff40}
+.c .comp{background:#ffffff12;box-shadow:inset 0 1px 0 #ffffff33}
+.c button{color:#fff;border-color:#574c86;background:linear-gradient(180deg,#ffffff26,#ffffff0d 50%,#0000 52%)}
+.c button.on{border-color:#7fe0ff;box-shadow:0 0 .625rem #7fe0ff66}
+.c .note{background:#000;border-color:#4d4375}
+.c .send{color:#05202b;border-color:#bff0ff;background:linear-gradient(180deg,#d9f7ff,#7fe0ff 50%,#4fc9f0 52%,#8ae4ff)}
+</style><main><section class="col a"><h3>A. Brushed purple metal</h3><div class="rail">
+<header><h1>landing-page.html</h1><p class="state"><i></i>Agent waiting</p></header>
+<h2>New</h2>
+<div class="row sel"><b class="tag fix">1</b><span>Make this heading shorter and move the price up.</span><small>Fix</small></div>
+<div class="row"><b class="tag ask">2</b><span>Why is this button grey?</span><small>Explain</small></div>
+<div class="row"><b class="tag keep">3</b><span>This photo is right.</span><small>Keep</small></div>
+<div class="comp"><div class="seg"><button class="on"><i class="fix"></i>Fix</button><button><i class="ask"></i>Explain</button><button><i class="keep"></i>Keep</button></div>
+<div class="note">What is wrong here?</div><button class="send">Send 3 notes</button></div></div></section><section class="col b"><h3>B. Polished silver</h3><div class="rail">
+<header><h1>landing-page.html</h1><p class="state"><i></i>Agent waiting</p></header>
+<h2>New</h2>
+<div class="row sel"><b class="tag fix">1</b><span>Make this heading shorter and move the price up.</span><small>Fix</small></div>
+<div class="row"><b class="tag ask">2</b><span>Why is this button grey?</span><small>Explain</small></div>
+<div class="row"><b class="tag keep">3</b><span>This photo is right.</span><small>Keep</small></div>
+<div class="comp"><div class="seg"><button class="on"><i class="fix"></i>Fix</button><button><i class="ask"></i>Explain</button><button><i class="keep"></i>Keep</button></div>
+<div class="note">What is wrong here?</div><button class="send">Send 3 notes</button></div></div></section><section class="col c"><h3>C. Black glass</h3><div class="rail">
+<header><h1>landing-page.html</h1><p class="state"><i></i>Agent waiting</p></header>
+<h2>New</h2>
+<div class="row sel"><b class="tag fix">1</b><span>Make this heading shorter and move the price up.</span><small>Fix</small></div>
+<div class="row"><b class="tag ask">2</b><span>Why is this button grey?</span><small>Explain</small></div>
+<div class="row"><b class="tag keep">3</b><span>This photo is right.</span><small>Keep</small></div>
+<div class="comp"><div class="seg"><button class="on"><i class="fix"></i>Fix</button><button><i class="ask"></i>Explain</button><button><i class="keep"></i>Keep</button></div>
+<div class="note">What is wrong here?</div><button class="send">Send 3 notes</button></div></div></section></main>
