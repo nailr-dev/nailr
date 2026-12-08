@@ -5,7 +5,7 @@ Run: `node ~/OS/active/pin-quiver/pin.js <file or localhost url>`
 
 ## State
 - v0.1 works: HTML, Markdown, text, image, PDF, localhost URL.
-- Look chosen 2026-12-07 in Julian's words: "digitized but with the retro look of a mini pin... being zapped". Built: pixel pins in a tray, pin cursor, zap on placing. **Waiting on his reaction.** page-build step 5 not yet run.
+- 2026-12-07: pixel pins kept; Julian said the zap and the dark screen were off and picked Old Mac / Windows 95. Built that, with three zaps to choose from (Zap menu). **Waiting on his pick**, then remove the menu and run page-build step 5.
 - First full loop done 2026-12-07: Julian placed 6 pins on the sample report, the agent fixed all 6. Not yet tried on real work.
 
 ## Why it differs from Agentation (their issue log, read 2026-12-07)
