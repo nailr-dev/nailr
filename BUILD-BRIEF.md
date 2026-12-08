@@ -176,11 +176,13 @@ All routes except `/favicon.ico`, `/fonts/*`, and `/skins/*` require the random 
 
 ---
 
-## 6. v2 Extension Seams (Zero Cost Today, Ready Tomorrow)
+## 6. v1.5 / v2 Extension Seams & Ecosystem Moat (Zero Cost Today, Ready Tomorrow)
 
-- **Community Taste Packs (`pin pack add`):** `~/.pin-quiver/skins/*.css`, `~/.pin-quiver/macros.json`, and `DESIGN.md` are plain files. A v2 CLI installer simply fetches a GitHub pack folder into `~/.pin-quiver/`.
-- **Live Two-Way Agent Bridge:** Because `pin.js` separates `capture.js` and `diff.js` from HTTP serving, v2 can add a `POST /reload` + SSE/WebSocket push to hot-reload Round 2 inside the *same* browser tab.
-- **Native / iOS Companion & Pro Sync:** All round data is self-contained inside `.pins/<round>/` with versioned `schema: 2` JSON — any native wrapper or sync client reads the exact same folder.
+- **Pluggable Judge Layer (Phase 1.5, default OFF):** Optional `~/.pin-quiver/judge.json` or `--judge` hook that connects any vision/decision model (e.g., Jev, Claude, Gemini, Ollama) with a tunable rules/rubric file. Plugs straight into `lint[]` (pre-review taste suggestions) and Round-2 verification (catching fixes that technically passed but still fail taste) without requiring an API key for default `npx` users.
+- **Tool / Skill Recommendation Hints (Phase 1.5 / v2):** Optional community-extensible `~/.pin-quiver/tools.json` manifest mapping pin intents (e.g., image generation/replacement -> Nano Banana, animation polish -> motion skills, custom typography -> font tools) so `notes.md` can suggest the right specialized engine, API, or skill when a pin needs more than a CSS edit.
+- **Community Contribution & Taste Pack Registry (`pin pack add`):** `~/.pin-quiver/skins/*.css`, `~/.pin-quiver/macros.json`, `tools.json`, and `DESIGN.md` are plain files. Anyone can publish or PR skins, critique macros, judge rubrics, and taste rule packs on GitHub.
+- **ADE-Native Integration Contract (T3 Code, Claude Code, Cursor, Codex):** `pins.json` (`schema: 2`), `replies.json`, and `--wait` (plus v2 `POST /reload` + SSE/WebSocket live updates in the same tab) form a clean, open, versioned protocol so ADEs and coding harnesses can build native Pin Quiver support directly.
+- **Native / iOS Companion & Pro Sync (v2/v3, feedback-driven):** All round data is self-contained inside `.pins/<round>/` with versioned `schema: 2` JSON — any native wrapper or sync client reads the exact same folder.
 
 ---
 
