@@ -1,27 +1,45 @@
 # Pin Quiver: handoff (2026-12-07)
 
-Pin comments on anything an agent made; the agent reads `.pins/<file>-<time>/notes.md`.
-Run: `node ~/OS/active/pin-quiver/pin.js <file or localhost url> [--wait]` (--wait: an agent starts it in the background and gets the pins back on Send)
+## Goal
+Julian marks anything an agent made (page, document, PDF, image) by clicking or dragging a map-style pin and writing a note tied to that spot; the agent acts on each pin.
 
-## State
-- v0.1 works: HTML, Markdown, text, image, PDF, localhost URL.
-- 2026-12-07: Julian picked **C, command bar** (sketches/agentic.html). Built: floating bar, lock-on brackets, pixel pins, real Send with `--wait`. Waiting on his reaction; page-build step 5 not run. Live per-pin agent status not built.
-- First full loop done 2026-12-07: Julian placed 6 pins on the sample report, the agent fixed all 6. Not yet tried on real work.
+## Done
+- Read Agentation's issue log and ran it: good at text, misses disabled buttons. All 22 open complaints are in `complaints.md`.
+- Built our own tool. First loop worked: 6 pins on the sample report, all fixed.
+- Julian picked **C, command bar**; built and committed (local only).
 
-## Why it differs from Agentation (their issue log, read 2026-12-07)
-Own code only: their licence (PolyForm Shield) bars competing products.
-| Their issue | Here |
-|---|---|
-| #120 no images with a note (open) | every pin has a close-up picture |
-| #218 disabled buttons can't be picked (open, reproduced) | pins sit on a picture, so anything can be pinned |
-| #183, #172 overlays/popovers get in the way (open) | no overlay on the live page (cost: can't open a popover and pin it) |
-| #238 silent save failure (open) | says "Not saved" |
-| #226, #228 duplicated or misfiled notes (open) | one folder per review, no sync |
-| #66 file export (open) | notes are plain files |
-Agentation is better at: live app states, React component names, agent replying inside the tool.
+## Current state
+- Works: HTML, Markdown, text, image, PDF, localhost address. `--wait` returns pins to the agent on Send.
+- Julian has **not yet reacted** to the built command bar. A `--wait` copy was left open on the sample report; it ends with that session.
+- Design check (page-build step 5) not run.
+- Not tried on real work.
+
+Run: `node ~/OS/active/pin-quiver/pin.js <file or localhost url> [--wait]`. Pins save to `.pins/<file>-<time>/notes.md` beside the file. As the agent, start it with `--wait` in the background.
+
+## Next steps
+1. Get Julian's verdict on the command bar, ideally by having him pin it.
+2. Ask which complaints to solve (he asked to look; hasn't chosen). Suggested: keep unsaved pins across reload (now only a warning), attach own reference images (#120).
+3. Run the design check; add keyboard-only pin placing.
+4. Try it on one real piece of work.
+5. Optional: live per-pin agent status (not built).
+
+## Key files
+- `pin.js`: renders input to a picture plus text positions, local server, writes notes
+- `ui.html`: the whole interface
+- `pdf.py`: PDF pages, uses `.venv` (this Mac's Swift tools are mismatched)
+- `complaints.md`: Agentation complaints and our coverage
+- `sketches/agentic.html`: A, B, C sketches
+- `examples/report.html`: invented sample
+
+## Decisions and preferences
+- **Own code only:** Agentation's licence bars competing products.
+- **Pin on a snapshot**, so anything visible can be pinned. Cost: no open popups or logged-in pages.
+- **Keep the retro pixel mini pin** (Julian). Red Fix, yellow Explain, green Keep.
+- **Feel:** high tech, cutting edge, agentic (Julian).
+- **Rejected, don't offer again:** the first three plain looks; the dark mono-font pixel screen ("not quite": screen and zap); Windows 95 ("isn't doing it for me"); any lightning. Physical-object sketches (leather quiver, steel dish, foam rail) were passed over for a digital feel.
+- Show rough sketches before a full rebuild; two full builds were rejected.
+- Registered as an ordinary project (experiment slots were full); Julian hasn't objected or confirmed.
+- Not filed in `~/OS/ideas/` (Build workspace owns it). Related: idea 9, Highlight to Prompt.
 
 ## Known gaps
-- No keyboard-only way to place a pin.
-- Pages needing a login can't be captured (fresh browser).
-- Pins are not carried to the next version of a file.
-- PDF text under a pin can contain stray characters.
+No keyboard pin placing; pins don't carry to a new version; PDF text under a pin can have stray characters; Agentation is better for live apps and React component names.
