@@ -6,7 +6,7 @@ Run: `node ~/OS/active/pin-quiver/pin.js <file or localhost url>`
 ## State
 - v0.1 works: HTML, Markdown, text, image, PDF, localhost URL.
 - Three rough looks (keys 8 / 9 / 0). **Waiting on Julian's pick**, then build it properly and run page-build step 5.
-- Not yet tried with a real agent on real work.
+- First full loop done 2026-12-07: Julian placed 6 pins on the sample report, the agent fixed all 6. Not yet tried on real work.
 
 ## Why it differs from Agentation (their issue log, read 2026-12-07)
 Own code only: their licence (PolyForm Shield) bars competing products.
