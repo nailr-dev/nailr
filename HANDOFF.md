@@ -5,7 +5,7 @@ Run: `node ~/OS/active/pin-quiver/pin.js <file or localhost url>`
 
 ## State
 - v0.1 works: HTML, Markdown, text, image, PDF, localhost URL.
-- 2026-12-07: pixel pins kept; Julian said the zap and the dark screen were off and picked Old Mac / Windows 95. Built that, with three zaps to choose from (Zap menu). **Waiting on his pick**, then remove the menu and run page-build step 5.
+- 2026-12-07: Julian rejected Windows 95 and lightning; wants high tech, cutting edge, agentic; keeps the pixel pin. Sketches in sketches/agentic.html (A glass, B control room, C command bar). **Waiting on his pick.** Live per-pin agent status is not built.
 - First full loop done 2026-12-07: Julian placed 6 pins on the sample report, the agent fixed all 6. Not yet tried on real work.
 
 ## Why it differs from Agentation (their issue log, read 2026-12-07)
