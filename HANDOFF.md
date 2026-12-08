@@ -1,11 +1,11 @@
 # Pin Quiver: handoff (2026-12-07)
 
 Pin comments on anything an agent made; the agent reads `.pins/<file>-<time>/notes.md`.
-Run: `node ~/OS/active/pin-quiver/pin.js <file or localhost url>`
+Run: `node ~/OS/active/pin-quiver/pin.js <file or localhost url> [--wait]` (--wait: an agent starts it in the background and gets the pins back on Send)
 
 ## State
 - v0.1 works: HTML, Markdown, text, image, PDF, localhost URL.
-- 2026-12-07: Julian rejected Windows 95 and lightning; wants high tech, cutting edge, agentic; keeps the pixel pin. Sketches in sketches/agentic.html (A glass, B control room, C command bar). **Waiting on his pick.** Live per-pin agent status is not built.
+- 2026-12-07: Julian picked **C, command bar** (sketches/agentic.html). Built: floating bar, lock-on brackets, pixel pins, real Send with `--wait`. Waiting on his reaction; page-build step 5 not run. Live per-pin agent status not built.
 - First full loop done 2026-12-07: Julian placed 6 pins on the sample report, the agent fixed all 6. Not yet tried on real work.
 
 ## Why it differs from Agentation (their issue log, read 2026-12-07)

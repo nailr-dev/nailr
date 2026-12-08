@@ -5,70 +5,71 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pin Quiver</title>
 <style>
-/* Windows 95 / old Mac: grey chrome, bevels, navy title bars, teal desktop. Pin colours only mean intent. */
-:root { --desk:#008080; --face:#c0c0c0; --title:#000080; --text:#000; --ease:steps(6, end);
-  --out:inset -1px -1px #000, inset 1px 1px #fff, inset -2px -2px #808080, inset 2px 2px #dfdfdf;
-  --in:inset -1px -1px #fff, inset 1px 1px #808080, inset -2px -2px #dfdfdf, inset 2px 2px #000; }
+/* Command bar. Surfaces step stage -> bar -> field. Pin colours mean intent; violet means "locked on this". */
+:root { --stage:#07080c; --bar:#1c1f2b; --field:#2d3142; --text:#fff; --lock:#6c63ff; --ease:cubic-bezier(.2,.9,.2,1); }
 * { box-sizing:border-box; }
-body { margin:0; padding:.5rem; gap:.5rem; font:13px/1.4 Tahoma, Geneva, Verdana, sans-serif; background:var(--desk); color:var(--text); height:100dvh; display:grid;
-  grid:"doc notes" 1fr / minmax(0, 1fr) 19rem; }
-.win { display:flex; flex-direction:column; min-height:0; min-width:0; background:var(--face); box-shadow:var(--out); padding:3px; }
-#doc { grid-area:doc; } aside { grid-area:notes; }
-h1 { margin:0; padding:3px 6px; font-size:13px; background:var(--title); color:#fff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-.bar { display:flex; gap:.5rem; align-items:center; flex-wrap:wrap; padding:6px 4px; }
-nav { display:flex; gap:2px; }
-button, select { font:inherit; color:var(--text); background:var(--face); border:0; border-radius:0; box-shadow:var(--out); cursor:pointer; min-height:2.25rem; padding:4px 10px; }
-button:active { box-shadow:var(--in); }
-button:focus-visible, select:focus-visible, textarea:focus-visible { outline:1px dotted #000; outline-offset:-5px; }
-nav button { display:flex; align-items:center; gap:6px; }
-nav button[aria-pressed="true"] { box-shadow:var(--in); background:repeating-conic-gradient(#fff 0 25%, var(--face) 0 50%) 0 0 / 2px 2px; font-weight:700; }
-.slot { display:flex; }
-label { margin-left:auto; display:flex; gap:6px; align-items:center; }
-main { flex:1; overflow:auto; min-height:0; padding:12px; background:#808080; box-shadow:var(--in); }
-.sheet { position:relative; max-width:1100px; margin:0 auto 12px; touch-action:none; user-select:none; }
-.sheet img { display:block; width:100%; background:#fff; }
-.area { position:absolute; border:3px dashed; pointer-events:none; }
-.pin { position:absolute; pointer-events:none; transform:translate(-50%, -100%); transform-origin:50% 100%; }
-.pin svg { display:block; filter:drop-shadow(3px 3px 0 #0005); }
-.pin b { position:absolute; left:100%; top:0; margin-left:-4px; padding:0 4px; background:#ffffe1; color:#000; box-shadow:0 0 0 1px #000; font-size:12px; }
-.fx { position:absolute; pointer-events:none; overflow:visible; width:1px; height:1px; z-index:1; }
-.list { flex:1; overflow:auto; min-height:0; padding:8px; background:#fff; box-shadow:var(--in); }
-ol { list-style:none; margin:0; padding:0; }
-li { display:grid; grid-template-columns:auto 1fr auto; gap:6px; align-items:start; margin-bottom:8px; }
-li i { width:1.5rem; text-align:center; font-style:normal; font-weight:700; line-height:1.5rem; box-shadow:0 0 0 1px #000; }
-textarea { font:inherit; color:var(--text); background:#fff; border:0; border-radius:0; box-shadow:var(--in); padding:6px; width:100%; resize:vertical; min-height:3.5rem; }
-#hint { margin:0; }
-#save { margin-top:6px; font-weight:700; }
-#save:disabled { color:#808080; text-shadow:1px 1px #fff; cursor:default; }
-#status { margin:6px 0 0; padding:4px 6px; min-height:1.9rem; box-shadow:var(--in); overflow-wrap:anywhere; user-select:text; }
+body { margin:0; font:15px/1.4 -apple-system, system-ui, sans-serif; background:var(--stage); color:var(--text); height:100dvh; overflow:hidden; }
+main { height:100%; overflow:auto; padding:4.5rem 1.5rem 11rem; }
+.sheet { position:relative; max-width:1100px; margin:0 auto 1.5rem; touch-action:none; user-select:none; }
+.sheet img { display:block; width:100%; background:#fff; border-radius:6px; }
+.area { position:absolute; border:2px solid; pointer-events:none; }
+.pin { position:absolute; transform:translate(-50%, -100%); background:none; border:0; padding:0; min-height:0; cursor:pointer; }
+.pin svg { display:block; filter:drop-shadow(2px 4px 3px #0006); }
+.pin b { position:absolute; left:100%; top:-2px; margin-left:-6px; min-width:18px; border-radius:9px; background:var(--bar); color:#fff; font-size:11px; line-height:18px; }
+.lock { position:absolute; pointer-events:none; --c:linear-gradient(var(--lock), var(--lock));
+  background:var(--c) 0 0/18px 4px, var(--c) 0 0/4px 18px, var(--c) 100% 0/18px 4px, var(--c) 100% 0/4px 18px,
+    var(--c) 0 100%/18px 4px, var(--c) 0 100%/4px 18px, var(--c) 100% 100%/18px 4px, var(--c) 100% 100%/4px 18px; background-repeat:no-repeat; }
+.chip { position:fixed; top:1rem; padding:.5rem 1rem; border-radius:2rem; background:var(--bar); max-width:45vw; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; z-index:2; }
+#name { left:1rem; } #state { right:1rem; }
+#state::before { content:""; display:inline-block; width:.6rem; height:.6rem; border-radius:50%; margin-right:.5rem; background:#8b93a7; }
+#state.live::before { background:#7ee2a8; }
+footer { position:fixed; z-index:2; left:50%; bottom:1rem; transform:translateX(-50%); width:min(56rem, calc(100% - 1rem)); background:var(--bar); border-radius:22px; padding:.75rem; box-shadow:0 20px 60px #000c; }
+.row { display:flex; gap:.5rem; align-items:center; }
+button, textarea { font:inherit; color:var(--text); border:0; border-radius:14px; }
+button { background:var(--field); cursor:pointer; min-height:2.75rem; min-width:2.75rem; padding:.4rem .75rem; }
+button:disabled { opacity:.35; cursor:default; }
+button:focus-visible, textarea:focus-visible { outline:2px solid var(--lock); outline-offset:2px; }
+nav { display:flex; gap:.25rem; }
+nav button { background:none; display:grid; justify-items:center; gap:2px; font-size:11px; min-width:3.25rem; padding:.25rem; }
+nav button[aria-pressed="true"] { background:var(--field); }
+.slot svg { display:block; transition:transform .14s var(--ease); }
+nav button[aria-pressed="true"] svg { transform:translateY(-3px); }
+#note { flex:1; min-width:0; background:var(--field); padding:.75rem 1rem; resize:none; height:3rem; }
+#note::placeholder { color:#b4bbcd; }
+#send { background:#fff; color:var(--stage); font-weight:700; height:3rem; white-space:nowrap; }
+#pinbar { margin-top:.5rem; justify-content:flex-end; font-size:13px; }
+#pinbar span { margin-right:auto; padding-left:.5rem; }
+#status { margin:.5rem .5rem 0; font-size:13px; overflow-wrap:anywhere; user-select:text; }
+#status:empty, [hidden] { display:none !important; }
 @media (max-width:700px) {
-  body { grid:"doc" 1fr "notes" 38dvh / 100%; padding:4px; gap:4px; }
-  main { padding:4px; }
+  main { padding:4rem .5rem 15rem; } #name { display:none; }
+  #entry { flex-wrap:wrap; justify-content:center; } #note { flex-basis:100%; order:-1; }
 }
+@media (prefers-reduced-motion:reduce) { .slot svg { transition:none; } }
 </style>
 </head>
 <body>
-<section class="win" id="doc">
-  <h1 id="name">Pin Quiver</h1>
-  <div class="bar">
+<div class="chip" id="name">Pin Quiver</div>
+<div class="chip" id="state" role="status">Opening</div>
+<main id="stage"></main>
+<footer>
+  <div class="row" id="entry">
     <nav aria-label="Pin quiver">
       <button data-kind="fix"><span class="slot"></span>Fix</button>
       <button data-kind="ask"><span class="slot"></span>Explain</button>
       <button data-kind="keep"><span class="slot"></span>Keep</button>
     </nav>
-    <label>Zap <select id="zap"><option value="bolt">Lightning strike</option><option value="beam">Beam in</option><option value="static">Static burst</option></select></label>
+    <textarea id="note" aria-label="Note for the selected pin" placeholder="Drop a pin on the page, then tell the agent" disabled></textarea>
+    <button id="send" disabled>Send</button>
   </div>
-  <main id="stage">Opening…</main>
-</section>
-<aside class="win">
-  <h1>Notes</h1>
-  <div class="list">
-    <ol id="list"></ol>
-    <p id="hint">Pick a pin, then click a spot or drag around an area.</p>
+  <div class="row" id="pinbar" hidden>
+    <span id="count"></span>
+    <button id="prev" aria-label="Previous pin">‹</button>
+    <button id="next" aria-label="Next pin">›</button>
+    <button id="remove">Remove pin</button>
   </div>
-  <button id="save" disabled>Save for the agent</button>
-  <p id="status" role="status"></p>
-</aside>
+  <p id="status"></p>
+</footer>
 <script>
 const $ = s => document.querySelector(s);
 const t = new URLSearchParams(location.search).get('t');
@@ -77,7 +78,7 @@ const colour = { fix:'#e5322d', ask:'#ffc21a', keep:'#23a455' };
 const shade = { fix:'#8f1512', ask:'#a87700', keep:'#0e6130' };
 const still = matchMedia('(prefers-reduced-motion: reduce)');
 const pins = [];
-let kind = 'fix', sheets = [];
+let kind = 'fix', sheets = [], current = null, waiting = false, sent = false;
 
 // The mini pin, pixel by pixel: o outline, c colour, s shade, h shine, m needle. The tip is the last row.
 const ART = ['..ooooo..', '.occccco.', 'ochhcccco', 'ochccccso', 'occcccsso', 'occccssso', '.ocsssso.', '..ooooo..', '....m....', '....m....', '....m....', '....m....', '....o....'];
@@ -105,73 +106,51 @@ addEventListener('keydown', e => {
   const k = { 1:'fix', 2:'ask', 3:'keep' }[e.key]; if (k) pick(k);
 });
 
-// The zap, three ways, so Julian can compare. Under reduced motion there is none.
-function zap(sheet, p, marker) {
-  if (still.matches) return;
-  const ns = 'http://www.w3.org/2000/svg', fx = document.createElementNS(ns, 'svg');
-  fx.setAttribute('class', 'fx'); fx.style.left = p.x * 100 + '%'; fx.style.top = p.y * 100 + '%';
-  const add = (tag, attrs, frames, opts) => { const n = document.createElementNS(ns, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); fx.append(n); n.animate(frames, { fill:'both', easing:'steps(5, end)', ...opts }); return n; };
-  const c = colour[p.kind], base = 'translate(-50%, -100%)', rnd = n => (Math.random() - .5) * n;
-  const style = $('#zap').value;
-  sheet.append(fx);
-  if (style === 'bolt') {
-    // One thick forked bolt from the top of the window, then a scorch ring.
-    const height = sheet.getBoundingClientRect().top * -1 + p.y * sheet.offsetHeight + 120;
-    const path = (x0, y0, x1, y1, n) => Array.from({ length:n + 1 }, (_, i) => `${x0 + (x1 - x0) * i / n + (i && i < n ? rnd(46) : 0)},${y0 + (y1 - y0) * i / n}`).join(' ');
-    const main = path(rnd(120), -height, 0, 0, 9);
-    for (const pts of [main, path(0, -90, -80, -20, 4), path(0, -150, 90, -70, 4)])
-      for (const [stroke, w] of [['#000', 12], [c, 8], ['#fff', 3]])
-        add('polyline', { points:pts, fill:'none', stroke, 'stroke-width':w, 'stroke-linejoin':'miter' }, [{ opacity:1 }, { opacity:0 }, { opacity:1 }, { opacity:1 }, { opacity:0 }], { duration:420 });
-    add('circle', { r:34, fill:'none', stroke:'#000', 'stroke-width':4, 'stroke-dasharray':'6 6' }, [{ transform:'scale(.1)', opacity:1 }, { transform:'scale(1.8)', opacity:0 }], { duration:420, delay:120 });
-    marker.animate([{ opacity:0 }, { opacity:0 }, { opacity:1 }], { duration:240 });
-    setTimeout(() => fx.remove(), 600);
-  } else if (style === 'beam') {
-    // A column of scan lines, and the pin builds from the tip up.
-    for (let i = 0; i < 16; i++)
-      add('rect', { x:-20, y:-i * 7 - 4, width:40, height:3, fill:i % 2 ? c : '#000' }, [{ opacity:0, transform:'scaleX(1.8)' }, { opacity:1, transform:'scaleX(1)' }, { opacity:0, transform:'scaleX(0)' }], { duration:380, delay:i * 18 });
-    marker.animate([{ clipPath:'inset(100% 0 0 0)' }, { clipPath:'inset(0 0 0 0)' }], { duration:600, easing:'steps(13, end)' });
-    setTimeout(() => fx.remove(), 700);
-  } else {
-    // Loose pixels rush in from all sides and snap together into the pin.
-    for (let i = 0; i < 60; i++) {
-      const a = Math.random() * Math.PI * 2, d = 40 + Math.random() * 60;
-      add('rect', { x:rnd(18) - 3, y:-Math.random() * 36, width:6, height:6, fill:[c, c, '#000', '#fff'][i % 4] },
-        [{ transform:`translate(${Math.cos(a) * d}px, ${Math.sin(a) * d}px)`, opacity:1 }, { transform:'translate(0,0)', opacity:1 }, { opacity:0 }], { duration:420, delay:Math.random() * 100 });
-    }
-    marker.animate([{ opacity:0 }, { opacity:0 }, { transform:base + ' translateX(5px)', opacity:1 }, { transform:base + ' translateX(-5px)' }, { transform:base }], { duration:620, easing:'steps(2, end)' });
-    setTimeout(() => fx.remove(), 700);
-  }
-}
-$('#zap').value = localStorage.getItem('zap') || 'bolt';
-$('#zap').onchange = e => { localStorage.setItem('zap', e.target.value); e.target.blur(); };
+const HINT = { fix:'What is wrong here?', ask:'What should the agent explain?', keep:'What should stay as it is?' };
+const WHAT = { fix:'Fix', ask:'Explain', keep:'Keep' };
 
-function pull(p) {
-  const go = () => { pins.splice(pins.indexOf(p), 1); draw(); };
-  if (still.matches || !p.marker) return go();
-  p.marker.animate([{ opacity:1 }, { opacity:0 }, { opacity:1 }, { opacity:0 }], { duration:120, easing:'steps(3, end)', fill:'forwards' }).onfinish = () => pins.includes(p) && go();
+function select(p, focus) {
+  current = p; draw();
+  if (p && focus) { $('#note').focus({ preventScroll:true }); p.marker.scrollIntoView({ block:'nearest' }); }
 }
-
 function draw(fresh) {
-  document.querySelectorAll('.pin,.area').forEach(n => n.remove());
-  $('#list').textContent = '';
+  document.querySelectorAll('.pin,.area,.lock').forEach(n => n.remove());
+  const pct = v => v * 100 + '%';
   pins.forEach((p, i) => {
-    const sheet = sheets[p.page], pct = v => v * 100 + '%';
+    const sheet = sheets[p.page];
     if (p.w) { const a = document.createElement('div'); a.className = 'area'; Object.assign(a.style, { left:pct(p.x), top:pct(p.y), width:pct(p.w), height:pct(p.h), borderColor:colour[p.kind] }); sheet.append(a); }
-    const m = document.createElement('div'); m.className = 'pin'; m.style.left = pct(p.x); m.style.top = pct(p.y);
+    const m = document.createElement('button'); m.className = 'pin'; m.style.left = pct(p.x); m.style.top = pct(p.y);
+    m.setAttribute('aria-label', `Pin ${i + 1}, ${WHAT[p.kind]}: ${p.note || 'no note yet'}`);
     m.innerHTML = svg(p.kind, 3); const num = document.createElement('b'); num.textContent = i + 1; m.append(num); sheet.append(m);
+    m.onpointerdown = e => e.stopPropagation(); m.onpointerup = e => e.stopPropagation(); m.onclick = () => select(p, true);
     Object.defineProperty(p, 'marker', { value:m, writable:true, configurable:true });
-    const li = document.createElement('li'), n = document.createElement('i'), box = document.createElement('textarea'), x = document.createElement('button');
-    n.textContent = i + 1; n.style.background = colour[p.kind];
-    box.value = p.note; box.placeholder = { fix:'What is wrong?', ask:'What should it explain?', keep:'What do you like?' }[p.kind];
-    box.setAttribute('aria-label', 'Note for pin ' + (i + 1)); box.oninput = () => p.note = box.value;
-    x.textContent = '✕'; x.setAttribute('aria-label', 'Pull out pin ' + (i + 1)); x.onclick = () => pull(p);
-    li.append(n, box, x); $('#list').append(li);
-    if (fresh === p) { zap(sheet, p, m); box.focus({ preventScroll:true }); box.scrollIntoView({ block:'nearest' }); }
+    if (p !== current) return;
+    const lock = document.createElement('div'); lock.className = 'lock';
+    Object.assign(lock.style, p.w
+      ? { left:`calc(${pct(p.x)} - 8px)`, top:`calc(${pct(p.y)} - 8px)`, width:`calc(${pct(p.w)} + 16px)`, height:`calc(${pct(p.h)} + 16px)` }
+      : { left:`calc(${pct(p.x)} - 33px)`, top:`calc(${pct(p.y)} - 52px)`, width:'66px', height:'66px' });
+    sheet.append(lock);
+    if (fresh === p && !still.matches) {
+      // Brackets close in on the spot while the pin drops into them.
+      const opts = { duration:260, easing:'cubic-bezier(.2,.9,.2,1)' };
+      lock.animate([{ transform:'scale(2.4)', opacity:0 }, { transform:'scale(1)', opacity:1 }], opts);
+      m.animate([{ transform:'translate(-50%, -170%)', opacity:0 }, { transform:'translate(-50%, -100%)', opacity:1 }], opts);
+    }
   });
-  $('#hint').hidden = pins.length > 0;
-  $('#save').disabled = !pins.length;
-  $('#status').textContent = '';
+  const note = $('#note'), i = pins.indexOf(current);
+  note.disabled = !current; note.value = current ? current.note : '';
+  note.placeholder = current ? HINT[current.kind] : 'Drop a pin on the page, then tell the agent';
+  $('#pinbar').hidden = !current;
+  if (current) $('#count').textContent = `Pin ${i + 1} of ${pins.length}: ${WHAT[current.kind]}`;
+  $('#send').disabled = !pins.length || sent;
+  $('#send').textContent = (waiting ? 'Send' : 'Copy for agent') + (pins.length ? ` ${pins.length}` : '');
 }
+function changed() { sent = false; $('#status').textContent = ''; $('#send').disabled = !pins.length; }
+$('#note').oninput = e => { current.note = e.target.value; changed(); };
+const step = d => select(pins[(pins.indexOf(current) + d + pins.length) % pins.length], true);
+$('#prev').onclick = () => step(-1);
+$('#next').onclick = () => step(1);
+$('#remove').onclick = () => { const i = pins.indexOf(current); pins.splice(i, 1); changed(); select(pins[Math.min(i, pins.length - 1)] || null); };
 
 function wire(sheet, page) {
   let start, ghost;
@@ -189,10 +168,10 @@ function wire(sheet, page) {
     if (!start) return; const end = at(e);
     const where = far(start, end) ? rect(start, end) : { x:start.x, y:start.y, w:0, h:0 };
     start = null; ghost?.remove(); ghost = null;
-    const p = { page, kind, note:'', ...where }; pins.push(p); draw(p);
+    const p = { page, kind, note:'', ...where }; pins.push(p); current = p; changed(); draw(p); $('#note').focus({ preventScroll:true });
   };
 }
-addEventListener('beforeunload', e => { if (pins.length && !$('#status').textContent.startsWith('Saved')) e.preventDefault(); });
+addEventListener('beforeunload', e => { if (pins.length && !sent) e.preventDefault(); });
 $('#stage').addEventListener('touchmove', () => document.activeElement.blur(), { passive:true });
 
 // Pictures for the agent: each pinned page with numbered pins burned in, plus a close-up per pin.
@@ -228,27 +207,32 @@ function pictures() {
   return { marked, crops };
 }
 
-$('#save').onclick = async () => {
-  const status = $('#status');
+$('#send').onclick = async () => {
+  const status = $('#status'); $('#send').disabled = true;
   try {
     const { marked, crops } = pictures();
     const r = await fetch(api('/save'), { method:'POST', body:JSON.stringify({ marked, pins:pins.map((p, i) => ({ ...p, crop:crops[i] })) }) });
     if (!r.ok) throw new Error(await r.text());
     const { path } = await r.json(), line = `Read ${path} and act on each pin.`;
+    sent = true;
+    if (waiting) { $('#state').className = 'chip'; $('#state').textContent = 'Sent to agent'; status.textContent = 'The agent has your pins. You can close this tab.'; return; }
     let copied = true; try { await navigator.clipboard.writeText(line); } catch { copied = false; }
-    status.textContent = (copied ? 'Saved. Paste into your agent chat: ' : 'Saved. Copy this into your agent chat: ') + line;
-  } catch (e) { status.textContent = 'Not saved. Is the pin command still running? ' + e.message; }
+    status.textContent = (copied ? 'Copied. Paste into your agent chat: ' : 'Saved. Copy this into your agent chat: ') + line;
+  } catch (e) { $('#send').disabled = false; status.textContent = 'Not sent. Is the pin command still running? ' + e.message; }
 };
 
 (async () => {
   const info = await (await fetch(api('/info'))).json();
-  $('#name').textContent = info.name; $('#stage').textContent = '';
+  waiting = info.wait;
+  $('#name').textContent = info.name;
+  $('#state').textContent = waiting ? 'Agent waiting' : 'No agent connected';
+  $('#state').classList.toggle('live', waiting);
   for (let i = 0; i < info.pages; i++) {
     const sheet = document.createElement('div'); sheet.className = 'sheet';
     const img = document.createElement('img'); img.src = api('/page/' + i); img.alt = `${info.name}, page ${i + 1}`; img.draggable = false;
     sheet.append(img); $('#stage').append(sheet); sheets.push(sheet); wire(sheet, i);
   }
-  pick(kind);
+  pick(kind); draw();
 })();
 </script>
 </body>

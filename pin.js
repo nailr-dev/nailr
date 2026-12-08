@@ -6,7 +6,9 @@ const { chromium } = require('playwright-core');
 const { marked } = require('marked');
 
 const target = process.argv[2];
-if (!target) { console.error('usage: pin <file | http://localhost:port/page> [--no-open]'); process.exit(1); }
+if (!target) { console.error('usage: pin <file | http://localhost:port/page> [--wait] [--no-open]'); process.exit(1); }
+// --wait: exit once the pins are sent, so the agent that started this gets them back.
+const wait = process.argv.includes('--wait');
 const isUrl = /^https?:\/\//.test(target);
 const file = isUrl ? null : path.resolve(target);
 if (file && !fs.existsSync(file)) { console.error('No such file: ' + file); process.exit(1); }
@@ -111,7 +113,7 @@ function save(pages, { pins, marked: sheets }) {
     const send = (type, body) => { res.writeHead(200, { 'content-type': type, 'cache-control': 'no-store' }); res.end(body); };
     const m = u.pathname.match(/^\/page\/(\d+)$/);
     if (u.pathname === '/') return send('text/html; charset=utf-8', fs.readFileSync(path.join(__dirname, 'ui.html')));
-    if (u.pathname === '/info') return send('application/json', JSON.stringify({ name: file ? path.basename(file) : target, pages: pages.length }));
+    if (u.pathname === '/info') return send('application/json', JSON.stringify({ name: file ? path.basename(file) : target, pages: pages.length, wait }));
     if (m && pages[m[1]]) return send(pages[m[1]].type, pages[m[1]].data);
     if (u.pathname === '/save' && req.method === 'POST') {
       const chunks = []; let size = 0;
@@ -121,6 +123,7 @@ function save(pages, { pins, marked: sheets }) {
           const out = save(pages, JSON.parse(Buffer.concat(chunks)));
           console.log('Saved ' + out);
           send('application/json', JSON.stringify({ path: out }));
+          if (wait) res.on('finish', () => process.exit(0));
         } catch (e) { console.error(e); res.writeHead(500); res.end(e.message); }
       });
     }
