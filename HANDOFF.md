@@ -20,7 +20,7 @@ Run: `pin <what> [--wait] [--mobile | --width=N]` (`pin` is a link in `~/.local/
 - Tests (scratch scripts, not kept): 9 file types end to end, 16 behaviour checks, long-document and PDF round trips. Slop detector: no findings.
 
 ## Next steps
-1. Julian's verdict on the v0.3 look and on real use. `complaints.md` is open with his 6 unsent notes.
+1. Julian approved the v0.3 look on 2026-12-08 ("I really like this"). Keep it; change it only on his word. Still open: his verdict from real use. `complaints.md` is open with his 6 unsent notes.
 2. His choice of which Agentation complaints to solve (`complaints.md`).
 3. `pin` skill written at `~/.claude/skills/pin/` (2026-12-07). Not yet compared with a no-skill run; its first real use is the test.
 4. Possible: several pictures in one review (compare options); reading the blocked review sites (G2, Capterra) in a browser.
