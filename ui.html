@@ -5,58 +5,55 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pin Quiver</title>
 <style>
-/* Three rough looks share one tool: keys 8, 9, 0 or the Look button. Colour only ever means pin intent. */
-:root { --fix:#d62828; --ask:#f2b705; --keep:#1f8a4c;
-  --bg:#e9ecef; --panel:#fff; --field:#eef0f3; --text:#16181d; --radius:.5rem; --font:system-ui, sans-serif; }
-[data-look="ledger"] { --bg:#1b1f27; --panel:#2c3340; --field:#3b4454; --text:#f3f5f8; --font:"Avenir Next", system-ui, sans-serif; }
-[data-look="cork"] { --bg:#9a7350; --panel:#253b33; --field:#34524a; --text:#f4f6f2; --font:"Gill Sans", system-ui, sans-serif; }
+/* Colour only ever means pin intent. Surfaces step from stage to panel to field. */
+:root { --stage:#10131a; --panel:#272e3b; --field:#3c4556; --text:#f2f4f8; --ease:steps(6, end); }
 * { box-sizing:border-box; }
-body { margin:0; font:15px/1.45 var(--font); background:var(--bg); color:var(--text); height:100dvh; display:grid;
+body { margin:0; font:14px/1.45 ui-monospace, "SF Mono", Menlo, monospace; background:var(--stage); color:var(--text); height:100dvh; display:grid;
   grid:"bar notes" auto "stage notes" 1fr / 1fr 20rem; }
-[data-look="cork"] body, body.cork { grid:"stage notes" 1fr "bar notes" auto / 1fr 18rem; }
-[data-look="map"] body, body.map { grid:"stage" 1fr / 1fr; }
-header { grid-area:bar; display:flex; gap:.5rem; align-items:center; flex-wrap:wrap; padding:.75rem 1rem; background:var(--panel); }
-header b { margin-right:auto; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:18rem; }
-button { font:inherit; color:var(--text); background:var(--field); border:0; border-radius:var(--radius); padding:.5rem .75rem; cursor:pointer; min-height:2.5rem; }
-button[aria-pressed="true"] { background:var(--text); color:var(--panel); }
-button:focus-visible, textarea:focus-visible { outline:3px solid var(--ask); outline-offset:2px; }
-.dot { display:inline-block; width:.75rem; height:.75rem; border-radius:50%; margin-right:.5rem; }
+header { grid-area:bar; display:flex; gap:1rem; align-items:center; padding:.5rem 1rem; background:var(--panel); }
+header b { margin-right:auto; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
+nav { display:flex; gap:.25rem; }
+button { font:inherit; color:var(--text); background:var(--field); border:0; cursor:pointer; min-height:2.5rem; padding:.5rem .75rem; }
+button:focus-visible, textarea:focus-visible { outline:3px solid var(--text); outline-offset:2px; }
+nav button { display:grid; justify-items:center; gap:.25rem; background:none; min-width:5.5rem; padding:.25rem; }
+.slot { display:flex; align-items:flex-end; justify-content:center; width:100%; height:3.25rem; background:linear-gradient(var(--field), var(--field)) bottom / 100% .75rem no-repeat; padding-bottom:.25rem; }
+.slot svg { margin:0 2px; transition:transform .12s var(--ease); }
+nav button[aria-pressed="true"] { background:var(--field); }
+nav button[aria-pressed="true"] .slot { background-image:linear-gradient(var(--stage), var(--stage)); }
+nav button[aria-pressed="true"] svg:nth-child(2) { transform:translateY(-8px); }
 main { grid-area:stage; overflow:auto; padding:1.5rem; min-height:0; }
-.sheet { position:relative; max-width:1100px; margin:0 auto 1.5rem; cursor:crosshair; touch-action:none; user-select:none; }
+.sheet { position:relative; max-width:1100px; margin:0 auto 1.5rem; touch-action:none; user-select:none; }
 .sheet img { display:block; width:100%; background:#fff; }
-.area { position:absolute; border:3px solid; pointer-events:none; }
-.pin { position:absolute; width:26px; height:38px; transform:translate(-50%,-100%); pointer-events:none; }
-.pin span { position:absolute; inset:0 0 auto; height:26px; border-radius:50%; color:#fff; font:700 13px/26px system-ui; text-align:center; box-shadow:0 2px 4px #0006; }
-.pin[data-kind="ask"] span { color:#16181d; }
-.pin::after { content:""; position:absolute; left:12px; top:24px; width:2px; height:14px; background:#333; }
+.area { position:absolute; border:3px dashed; pointer-events:none; }
+.pin { position:absolute; pointer-events:none; transform:translate(-50%, -100%); transform-origin:50% 100%; }
+.pin svg { display:block; filter:drop-shadow(3px 3px 0 #0005); }
+.pin b { position:absolute; left:100%; top:0; margin-left:-4px; padding:0 4px; background:#10131a; color:#fff; font-size:12px; }
+.fx { position:absolute; pointer-events:none; overflow:visible; width:1px; height:1px; }
 aside { grid-area:notes; overflow:auto; background:var(--panel); padding:1rem; min-height:0; }
-aside ol { list-style:none; margin:0; padding:0; }
+ol { list-style:none; margin:0; padding:0; }
 li { display:grid; grid-template-columns:auto 1fr auto; gap:.5rem; align-items:start; margin-bottom:.75rem; }
-li i { width:1.5rem; height:1.5rem; border-radius:50%; font:700 12px/1.5rem system-ui; text-align:center; color:#fff; }
-textarea { font:inherit; color:var(--text); background:var(--field); border:0; border-radius:var(--radius); padding:.5rem; width:100%; resize:vertical; min-height:3.5rem; }
-#save { width:100%; background:var(--text); color:var(--panel); }
+li i { width:1.5rem; text-align:center; font:700 13px/1.5rem ui-monospace, monospace; font-style:normal; color:#fff; }
+textarea { font:inherit; color:var(--text); background:var(--field); border:0; padding:.5rem; width:100%; resize:vertical; min-height:3.5rem; }
+textarea::placeholder { color:#c3cad6; }
+#save { width:100%; background:var(--text); color:var(--stage); font-weight:700; }
 #save:disabled { opacity:.4; cursor:default; }
 #status { overflow-wrap:anywhere; }
-/* Bare map: the page fills the window; quiver and notes float over it. */
-[data-look="map"] header { position:fixed; z-index:2; left:50%; bottom:1rem; transform:translateX(-50%); border-radius:var(--radius); box-shadow:0 8px 30px #0004; width:max-content; max-width:calc(100% - 1rem); }
-[data-look="map"] header b { display:none; }
-[data-look="map"] aside { position:fixed; z-index:1; right:1rem; top:1rem; width:17rem; max-height:calc(100dvh - 7rem); border-radius:var(--radius); box-shadow:0 8px 30px #0004; }
 @media (max-width:700px) {
-  body, body.cork, body.map { grid:"bar" auto "stage" 1fr "notes" 38dvh / 100%; }
+  body { grid:"bar" auto "stage" 1fr "notes" 36dvh / 100%; }
+  header { justify-content:center; } header b { display:none; }
   main { padding:.5rem; }
-  header { padding:.5rem; } header b { display:none; }
-  [data-look="map"] header { position:static; transform:none; width:auto; max-width:none; border-radius:0; }
-  [data-look="map"] aside { position:static; width:auto; border-radius:0; max-height:none; }
 }
+@media (prefers-reduced-motion:reduce) { .slot svg { transition:none; } }
 </style>
 </head>
 <body>
 <header>
   <b id="name"></b>
-  <button data-kind="fix" aria-pressed="true"><span class="dot" style="background:var(--fix)"></span>Fix</button>
-  <button data-kind="ask" aria-pressed="false"><span class="dot" style="background:var(--ask)"></span>Explain</button>
-  <button data-kind="keep" aria-pressed="false"><span class="dot" style="background:var(--keep)"></span>Keep</button>
-  <button id="look">Look</button>
+  <nav aria-label="Pin quiver">
+    <button data-kind="fix"><span class="slot"></span>Fix</button>
+    <button data-kind="ask"><span class="slot"></span>Explain</button>
+    <button data-kind="keep"><span class="slot"></span>Keep</button>
+  </nav>
 </header>
 <main id="stage">Opening…</main>
 <aside>
@@ -69,39 +66,87 @@ textarea { font:inherit; color:var(--text); background:var(--field); border:0; b
 const $ = s => document.querySelector(s);
 const t = new URLSearchParams(location.search).get('t');
 const api = p => `${p}?t=${t}`;
-const colour = { fix:'#d62828', ask:'#f2b705', keep:'#1f8a4c' };
+const colour = { fix:'#e5322d', ask:'#ffc21a', keep:'#23a455' };
+const shade = { fix:'#8f1512', ask:'#a87700', keep:'#0e6130' };
+const still = matchMedia('(prefers-reduced-motion: reduce)');
 const pins = [];
 let kind = 'fix', sheets = [];
 
-const LOOKS = ['ledger', 'cork', 'map'];
-function setLook(l) { document.documentElement.dataset.look = l; document.body.className = l; $('#look').textContent = 'Look: ' + l; }
-setLook(LOOKS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'ledger');
-$('#look').onclick = () => setLook(LOOKS[(LOOKS.indexOf(document.body.className) + 1) % 3]);
+// The mini pin, pixel by pixel: o outline, c colour, s shade, h shine, m needle. The tip is the last row.
+const ART = ['..ooooo..', '.occccco.', 'ochhcccco', 'ochccccso', 'occcccsso', 'occccssso', '.ocsssso.', '..ooooo..', '....m....', '....m....', '....m....', '....m....', '....o....'];
+function cells(k, paint) {
+  const c = { o:'#15171d', c:colour[k], s:shade[k], h:'#ffffff', m:'#9aa3b2' };
+  ART.forEach((row, y) => [...row].forEach((ch, x) => c[ch] && paint(x, y, c[ch])));
+}
+function svg(k, u) {
+  let r = '';
+  cells(k, (x, y, f) => r += `<rect x="${x}" y="${y}" width="1" height="1" fill="${f}"/>`);
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${9 * u}" height="${13 * u}" viewBox="0 0 9 13" shape-rendering="crispEdges" aria-hidden="true">${r}</svg>`;
+}
 
-function pick(k) { kind = k; document.querySelectorAll('[data-kind]').forEach(b => b.tagName === 'BUTTON' && b.setAttribute('aria-pressed', b.dataset.kind === k)); }
-document.querySelectorAll('header [data-kind]').forEach(b => b.onclick = () => pick(b.dataset.kind));
+function pick(k) {
+  kind = k;
+  document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-pressed', b.dataset.kind === k));
+  // The cursor is the pin in your hand.
+  const cur = `url("data:image/svg+xml,${encodeURIComponent(svg(k, 3))}") 13 38, crosshair`;
+  sheets.forEach(s => s.style.cursor = cur);
+}
+document.querySelectorAll('nav button').forEach(b => { b.querySelector('.slot').innerHTML = svg(b.dataset.kind, 2).repeat(3); b.onclick = () => pick(b.dataset.kind); });
 addEventListener('keydown', e => {
   if (e.target.tagName === 'TEXTAREA') { if (e.key === 'Escape' || (e.key === 'Enter' && !e.shiftKey)) { e.preventDefault(); e.target.blur(); } return; }
   if (e.metaKey || e.ctrlKey) return;
   const k = { 1:'fix', 2:'ask', 3:'keep' }[e.key]; if (k) pick(k);
-  const l = { 8:0, 9:1, 0:2 }[e.key]; if (l !== undefined) setLook(LOOKS[l]);
 });
 
-function draw(focus) {
+// The zap: bolts strike the spot, square sparks fly out, the pin flickers in.
+function zap(sheet, p, marker) {
+  if (still.matches) return;
+  const ns = 'http://www.w3.org/2000/svg', fx = document.createElementNS(ns, 'svg');
+  fx.setAttribute('class', 'fx'); fx.style.left = p.x * 100 + '%'; fx.style.top = p.y * 100 + '%';
+  const add = (tag, attrs) => { const n = document.createElementNS(ns, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); fx.append(n); return n; };
+  for (let i = 0; i < 3; i++) {
+    const a = -Math.PI / 2 + (i - 1) * 0.9;
+    let pts = '0,0';
+    for (let d = 18; d <= 90; d += 18) { const j = (Math.random() - .5) * 26; pts += ` ${Math.cos(a) * d - Math.sin(a) * j},${Math.sin(a) * d + Math.cos(a) * j}`; }
+    for (const [stroke, width] of [[colour[p.kind], 6], ['#fff', 2]])
+      add('polyline', { points:pts, fill:'none', stroke, 'stroke-width':width })
+        .animate([{ opacity:1 }, { opacity:.2 }, { opacity:1 }, { opacity:0 }], { duration:240, easing:'steps(4, end)', fill:'forwards' });
+  }
+  for (let i = 0; i < 12; i++) {
+    const a = i / 12 * Math.PI * 2, d = 24 + Math.random() * 26;
+    add('rect', { x:-3, y:-3, width:6, height:6, fill:i % 3 ? colour[p.kind] : '#15171d' })
+      .animate([{ transform:'translate(0,0)', opacity:1 }, { transform:`translate(${Math.cos(a) * d}px, ${Math.sin(a) * d}px)`, opacity:0 }], { duration:360, easing:'steps(6, end)', fill:'forwards' });
+  }
+  sheet.append(fx); setTimeout(() => fx.remove(), 400);
+  const base = 'translate(-50%, -100%)';
+  marker.animate([
+    { transform:base + ' scale(.4, 2.4)', opacity:0 }, { transform:base + ' scale(1.5, .7)', opacity:1 },
+    { transform:base, opacity:.2 }, { transform:base, opacity:1 }
+  ], { duration:240, easing:'steps(2, end)' });
+}
+
+function pull(p) {
+  const go = () => { pins.splice(pins.indexOf(p), 1); draw(); };
+  if (still.matches || !p.marker) return go();
+  p.marker.animate([{ opacity:1 }, { opacity:0 }, { opacity:1 }, { opacity:0 }], { duration:120, easing:'steps(3, end)', fill:'forwards' }).onfinish = () => pins.includes(p) && go();
+}
+
+function draw(fresh) {
   document.querySelectorAll('.pin,.area').forEach(n => n.remove());
   $('#list').textContent = '';
   pins.forEach((p, i) => {
     const sheet = sheets[p.page], pct = v => v * 100 + '%';
     if (p.w) { const a = document.createElement('div'); a.className = 'area'; Object.assign(a.style, { left:pct(p.x), top:pct(p.y), width:pct(p.w), height:pct(p.h), borderColor:colour[p.kind] }); sheet.append(a); }
-    const m = document.createElement('div'); m.className = 'pin'; m.dataset.kind = p.kind; m.style.left = pct(p.x); m.style.top = pct(p.y);
-    const head = document.createElement('span'); head.textContent = i + 1; head.style.background = colour[p.kind]; m.append(head); sheet.append(m);
+    const m = document.createElement('div'); m.className = 'pin'; m.style.left = pct(p.x); m.style.top = pct(p.y);
+    m.innerHTML = svg(p.kind, 3); const num = document.createElement('b'); num.textContent = i + 1; m.append(num); sheet.append(m);
+    Object.defineProperty(p, 'marker', { value:m, writable:true, configurable:true });
     const li = document.createElement('li'), n = document.createElement('i'), box = document.createElement('textarea'), x = document.createElement('button');
-    n.textContent = i + 1; n.style.background = colour[p.kind]; if (p.kind === 'ask') n.style.color = '#16181d';
+    n.textContent = i + 1; n.style.background = colour[p.kind]; n.style.color = '#10131a';
     box.value = p.note; box.placeholder = { fix:'What is wrong?', ask:'What should it explain?', keep:'What do you like?' }[p.kind];
     box.setAttribute('aria-label', 'Note for pin ' + (i + 1)); box.oninput = () => p.note = box.value;
-    x.textContent = '✕'; x.setAttribute('aria-label', 'Pull out pin ' + (i + 1)); x.onclick = () => { pins.splice(i, 1); draw(); };
+    x.textContent = '✕'; x.setAttribute('aria-label', 'Pull out pin ' + (i + 1)); x.onclick = () => pull(p);
     li.append(n, box, x); $('#list').append(li);
-    if (focus === p) box.focus();
+    if (fresh === p) { zap(sheet, p, m); box.focus({ preventScroll:true }); box.scrollIntoView({ block:'nearest' }); }
   });
   $('#hint').hidden = pins.length > 0;
   $('#save').disabled = !pins.length;
@@ -127,14 +172,17 @@ function wire(sheet, page) {
     const p = { page, kind, note:'', ...where }; pins.push(p); draw(p);
   };
 }
+$('#stage').addEventListener('touchmove', () => document.activeElement.blur(), { passive:true });
 
 // Pictures for the agent: each pinned page with numbered pins burned in, plus a close-up per pin.
 function mark(ctx, p, n, X, Y, W, H, s) {
   ctx.lineWidth = 3 * s; ctx.strokeStyle = colour[p.kind];
   if (p.w) ctx.strokeRect(X, Y, W, H);
-  ctx.fillStyle = '#333'; ctx.fillRect(X - s, Y - 14 * s, 2 * s, 14 * s);
-  ctx.beginPath(); ctx.arc(X, Y - 25 * s, 13 * s, 0, 7); ctx.fillStyle = colour[p.kind]; ctx.fill();
-  ctx.fillStyle = p.kind === 'ask' ? '#16181d' : '#fff'; ctx.font = `700 ${13 * s}px system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(n, X, Y - 25 * s);
+  const u = Math.round(3 * s);
+  cells(p.kind, (x, y, f) => { ctx.fillStyle = f; ctx.fillRect(Math.round(X - 4.5 * u) + x * u, Math.round(Y - 13 * u) + y * u, u, u); });
+  ctx.font = `700 ${13 * s}px ui-monospace, monospace`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#10131a'; ctx.fillRect(X + 3 * u, Y - 13 * u, 18 * s, 18 * s);
+  ctx.fillStyle = '#fff'; ctx.fillText(n, X + 3 * u + 9 * s, Y - 13 * u + 9 * s);
 }
 function canvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
 function pictures() {
@@ -179,6 +227,7 @@ $('#save').onclick = async () => {
     const img = document.createElement('img'); img.src = api('/page/' + i); img.alt = `${info.name}, page ${i + 1}`; img.draggable = false;
     sheet.append(img); $('#stage').append(sheet); sheets.push(sheet); wire(sheet, i);
   }
+  pick(kind);
 })();
 </script>
 </body>

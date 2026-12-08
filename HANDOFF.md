@@ -5,7 +5,7 @@ Run: `node ~/OS/active/pin-quiver/pin.js <file or localhost url>`
 
 ## State
 - v0.1 works: HTML, Markdown, text, image, PDF, localhost URL.
-- Julian rejected all three first looks (2026-12-07). New sketches in sketches/looks.html (A leather quiver, B steel dish, C foam rail). **Waiting on his pick**, then build and run page-build step 5.
+- Look chosen 2026-12-07 in Julian's words: "digitized but with the retro look of a mini pin... being zapped". Built: pixel pins in a tray, pin cursor, zap on placing. **Waiting on his reaction.** page-build step 5 not yet run.
 - First full loop done 2026-12-07: Julian placed 6 pins on the sample report, the agent fixed all 6. Not yet tried on real work.
 
 ## Why it differs from Agentation (their issue log, read 2026-12-07)
@@ -21,7 +21,7 @@ Own code only: their licence (PolyForm Shield) bars competing products.
 Agentation is better at: live app states, React component names, agent replying inside the tool.
 
 ## Known gaps
-- No keyboard-only way to place a pin. Scrolling doesn't dismiss the phone keyboard.
+- No keyboard-only way to place a pin.
 - Pages needing a login can't be captured (fresh browser).
 - Pins are not carried to the next version of a file.
 - PDF text under a pin can contain stray characters.
