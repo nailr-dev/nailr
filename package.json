@@ -1,0 +1,1 @@
+{"name":"pin-quiver","private":true,"version":"0.1.0","bin":{"pin":"pin.js"},"dependencies":{"marked":"^18.4.0","playwright-core":"^1.65.2"}}
