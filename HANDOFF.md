@@ -21,7 +21,9 @@ Run: `pin <what> [--wait] [--mobile | --width=N]` (`pin` is a link in `~/.local/
 ## Next steps
 1. Julian's verdict on v0.2 in real use, and on the command bar's look (still none given).
 2. His choice of which Agentation complaints to solve (`complaints.md`).
-3. Possible: several pictures in one review (compare options); a `pin` skill so every session knows the loop; reading the blocked review sites (G2, Capterra) in a browser.
+3. **Redesign without the pixel pin** (Julian, 2026-12-07: wants the new features easy to see and colour coordinated, open to leaving the old look). Three rough directions are in `sketches/v3.html` (A Margin, B Queue, C Bar and strip). Waiting on his pick; build only the pick, then run the design check.
+4. `pin` skill written at `~/.claude/skills/pin/` (2026-12-07). Not yet compared with a no-skill run; its first real use is the test.
+5. Possible: several pictures in one review (compare options); reading the blocked review sites (G2, Capterra) in a browser.
 
 ## Key files
 - `pin.js`: renders input to pictures plus text positions, local server, drafts, rounds, writes notes

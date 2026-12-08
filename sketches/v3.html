@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pin Quiver: three rough directions without the pin</title>
+<style>
+/* Rough sketches, not builds. All three show the same moment: round 2, one reply to check, two new notes, one being written.
+   Shared colour jobs: red = Fix, amber = Explain, green = Keep. Everything else in an option is neutral plus one accent. */
+:root { --fix:#e5484d; --ask:#f2a31b; --keep:#2f9e68; }
+* { box-sizing:border-box; }
+body { margin:0; padding:2rem; background:#d9dde4; color:#14171c; font:15px/1.45 system-ui, sans-serif; }
+h1 { font-size:1.25rem; margin:0 0 .25rem; } .intro { margin:0 0 2rem; max-width:60rem; }
+.opt { max-width:1180px; margin:0 auto 3rem; }
+.opt > h2 { font-size:1.125rem; margin:0; } .opt > p { margin:.25rem 0 .75rem; max-width:60rem; }
+.f { position:relative; height:640px; overflow:hidden; border-radius:10px; }
+.doc h3 { font:700 26px/1.2 system-ui; margin:0 0 14px; color:#16181d; } .doc h4 { font:700 18px/1.2 system-ui; margin:26px 0 8px; color:#16181d; }
+.doc p, .doc li { font:16px/1.6 system-ui; margin:0 0 10px; color:#16181d; } .doc ul { margin:0; padding-left:22px; }
+.doc { background:#fff; padding:44px 52px; position:absolute; }
+button { font:inherit; border:0; cursor:pointer; }
+.n { display:inline-grid; place-items:center; font-weight:700; }
+
+/* ---------- A. Margin: light, notes live beside the page ---------- */
+.a { background:#eef1f5; font-family:"Avenir Next", Avenir, system-ui, sans-serif; color:#10141b; }
+.a .top { position:absolute; inset:0 0 auto 0; height:52px; display:flex; align-items:center; gap:14px; padding:0 18px; background:#fff; }
+.a .top b { font-weight:600; } .a .top .sp { margin-left:auto; color:#566072; }
+.a .send { background:#1437e0; color:#fff; font-weight:600; padding:9px 18px; border-radius:8px; }
+.a .doc { left:24px; top:76px; width:640px; height:620px; }
+.a mark { background:none; padding:2px 0; border-radius:2px; }
+.a mark.fix { background:#e5484d38; box-shadow:0 2px 0 var(--fix); } .a mark.ask { background:#f2a31b40; box-shadow:0 2px 0 var(--ask); }
+.a mark.keep { background:#2f9e6830; box-shadow:0 2px 0 var(--keep); } .a mark.old { background:#10141b12; box-shadow:0 2px 0 #8690a2; }
+.a .n { width:20px; height:20px; border-radius:50%; color:#fff; font-size:12px; vertical-align:2px; margin-right:4px; }
+.a .side { position:absolute; left:688px; right:24px; top:76px; }
+.a .seg { display:flex; gap:6px; margin-bottom:18px; }
+.a .seg button { flex:1; padding:9px 0; border-radius:8px; background:#fff; font-weight:600; color:#10141b; }
+.a .seg i { font-style:normal; display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:7px; }
+.a .seg .on { background:#10141b; color:#fff; }
+.a .row { display:grid; grid-template-columns:28px 1fr; padding:11px 0; }
+.a .row p { margin:0 0 3px; } .a .q { color:#566072; }
+.a .verdict { font-weight:600; } .a .act { display:flex; gap:8px; margin-top:8px; }
+.a .act button { padding:7px 12px; border-radius:8px; background:#fff; font-weight:600; color:#10141b; }
+.a .act .yes { background:#10141b; color:#fff; }
+.a .write { background:#fff; border-radius:8px; padding:10px 12px; box-shadow:0 0 0 2px var(--fix); }
+.a .head { font-weight:600; color:#566072; margin:6px 0 2px; }
+
+/* ---------- B. Queue: dark, every note is a row in a rail; marks are brackets ---------- */
+.b { background:#0c0e12; color:#f2f4f8; font-family:system-ui, sans-serif; }
+.b .rail { position:absolute; inset:0 auto 0 0; width:340px; background:#171a21; padding:18px 14px; display:flex; flex-direction:column; }
+.b .file { font:700 19px/1.2 "DIN Alternate", system-ui; letter-spacing:.01em; } .b .sub { color:#9aa3b5; margin:2px 0 16px; }
+.b .head { font:700 13px/1 "DIN Alternate", system-ui; color:#9aa3b5; margin:14px 6px 6px; }
+.b .row { display:grid; grid-template-columns:30px 1fr auto; align-items:center; padding:9px 6px; border-radius:8px; }
+.b .row .n { width:22px; height:22px; border-radius:5px; font:700 13px/1 "DIN Alternate", system-ui; color:#0c0e12; }
+.b .row .st { color:#9aa3b5; font-size:13px; }
+.b .open { background:#242833; display:block; padding:12px; }
+.b .open .line { display:grid; grid-template-columns:30px 1fr; margin-bottom:4px; } .b .q { color:#9aa3b5; }
+.b .verdict { margin:8px 0 10px 30px; font-weight:600; color:#ffd28a; }
+.b .act { display:flex; gap:8px; margin-left:30px; } .b .act button { padding:8px 12px; border-radius:7px; background:#353a48; color:#f2f4f8; font-weight:600; }
+.b .comp { margin-top:auto; background:#242833; border-radius:10px; padding:10px; }
+.b .seg { display:flex; gap:6px; margin-bottom:8px; } .b .seg button { flex:1; padding:8px 0; border-radius:7px; background:#353a48; color:#f2f4f8; font-weight:600; }
+.b .seg .on { background:var(--fix); color:#fff; }
+.b .field { background:#353a48; border-radius:7px; padding:10px 12px; min-height:58px; }
+.b .send { width:100%; margin-top:8px; padding:11px; border-radius:7px; background:#f2f4f8; color:#0c0e12; font-weight:700; }
+.b .doc { left:372px; top:28px; width:716px; height:660px; border-radius:4px; }
+.b .br { position:absolute; --c:var(--fix); --l:linear-gradient(var(--c), var(--c));
+  background:var(--l) 0 0/14px 3px, var(--l) 0 0/3px 14px, var(--l) 100% 0/14px 3px, var(--l) 100% 0/3px 14px, var(--l) 0 100%/14px 3px, var(--l) 0 100%/3px 14px, var(--l) 100% 100%/14px 3px, var(--l) 100% 100%/3px 14px; background-repeat:no-repeat; }
+.b .br .n { position:absolute; left:-3px; top:-24px; min-width:22px; height:22px; padding:0 5px; border-radius:5px 5px 5px 0; background:var(--c); color:#0c0e12; font:700 13px/1 "DIN Alternate", system-ui; }
+
+/* ---------- C. Bar and strip: the command bar stays; a strip of numbered tiles shows every note ---------- */
+.c { background:#07080c; color:#fff; }
+.c .chip { position:absolute; top:16px; padding:8px 16px; border-radius:99px; background:#1c1f2b; }
+.c .doc { left:210px; top:64px; width:700px; height:640px; border-radius:6px; }
+.c .tab { position:absolute; min-width:24px; height:24px; padding:0 6px; border-radius:6px 6px 6px 0; color:#fff; font-size:13px; box-shadow:0 3px 8px #0005; }
+.c .tab.old { background:#fff; color:#07080c; box-shadow:0 0 0 2px #07080c, 0 3px 8px #0005; }
+.c .lock { position:absolute; --l:linear-gradient(#6c63ff, #6c63ff); background:var(--l) 0 0/16px 4px, var(--l) 0 0/4px 16px, var(--l) 100% 0/16px 4px, var(--l) 100% 0/4px 16px, var(--l) 0 100%/16px 4px, var(--l) 0 100%/4px 16px, var(--l) 100% 100%/16px 4px, var(--l) 100% 100%/4px 16px; background-repeat:no-repeat; }
+.c .bar { position:absolute; left:50%; bottom:16px; transform:translateX(-50%); width:880px; background:#1c1f2b; border-radius:24px; padding:12px; box-shadow:0 20px 60px #000c; }
+.c .strip { display:flex; align-items:center; gap:6px; margin:0 4px 12px; }
+.c .strip span { color:#b4bbcd; font-size:13px; margin:0 6px 0 2px; } .c .strip span + .t { margin-left:0; }
+.c .t { width:30px; height:30px; border-radius:8px; font-size:13px; color:#fff; }
+.c .t.todo { background:#2d3142; box-shadow:inset 0 0 0 2px #fff; } .c .t.done { background:#2d3142; color:#b4bbcd; }
+.c .t.sel { outline:2px solid #6c63ff; outline-offset:2px; }
+.c .mid { display:flex; gap:8px; align-items:stretch; }
+.c .seg { display:flex; gap:4px; } .c .seg button { width:66px; border-radius:12px; background:none; color:#fff; font-size:12px; display:grid; place-items:center; gap:2px; padding:6px 0; }
+.c .seg i { display:block; width:14px; height:14px; border-radius:4px 4px 4px 0; } .c .seg .on { background:#2d3142; }
+.c .field { flex:1; background:#2d3142; border-radius:12px; padding:13px 16px; box-shadow:inset 0 -2px 0 var(--fix); }
+.c .send { background:#fff; color:#07080c; font-weight:700; border-radius:12px; padding:0 18px; }
+</style>
+</head>
+<body>
+<h1>Pin Quiver without the pin: three rough directions</h1>
+<p class="intro">Each shows the same moment: round 2 of a review, one reply from the agent still to check, two new notes, one being written. They are sketches, so nothing clicks. Red is Fix, amber is Explain, green is Keep in all three.</p>
+
+<section class="opt">
+  <h2>A. Margin</h2>
+  <p>Light. Your notes sit in a column beside the page, level with the text they mark, and you write a note where it lives. The mark is a highlighter stroke on the words themselves. Loud element: the coloured strokes on the page.</p>
+  <div class="f a">
+    <div class="top"><b>report.html</b><span>Round 2</span><span class="sp">Agent waiting</span><button class="send">Send 2 notes</button></div>
+    <div class="doc">
+      <h3><mark class="keep"><span class="n" style="background:var(--keep)">2</span>Q3 report</mark></h3>
+      <p><mark class="old"><span class="n" style="background:#8690a2">1</span>Revenue rose 40%, from $2.0M in Q2 to $2.8M in Q3.</mark> New accounts brought in <mark class="ask"><span class="n" style="background:var(--ask)">2</span>$0.6M of the $0.8M increase.</mark></p>
+      <p>The West sales region contributed $1.2M of Q3 revenue.</p>
+      <h4>Next quarter</h4>
+      <p><mark class="fix"><span class="n" style="background:var(--fix)">1</span>We expect 500 signups in week one of the launch.</mark></p>
+      <ul><li>Post on Monday</li><li>Email the list</li></ul>
+    </div>
+    <div class="side">
+      <div class="seg"><button class="on"><i style="background:var(--fix)"></i>Fix</button><button><i style="background:var(--ask)"></i>Explain</button><button><i style="background:var(--keep)"></i>Keep</button></div>
+      <p class="head">From last round, 1 to check</p>
+      <div class="row"><span><span class="n" style="background:#8690a2">1</span></span><div>
+        <p>Say where the 40% comes from</p><p class="q">Agent: Added the source of the 40% figure.</p>
+        <p class="verdict">The text here is the same as before.</p>
+        <div class="act"><button class="yes">Looks right</button><button>Follow up</button></div></div></div>
+      <p class="head">New</p>
+      <div class="row"><span><span class="n" style="background:var(--ask)">2</span></span><div><p>Which accounts are these?</p></div></div>
+      <div class="row"><span><span class="n" style="background:var(--fix)">1</span></span><div class="write">Too optimistic, say 150</div></div>
+    </div>
+  </div>
+</section>
+
+<section class="opt">
+  <h2>B. Queue</h2>
+  <p>Dark, with stepped surfaces. A rail on the left lists every note as a row with its state, so you always see what is left. The mark is a pair of corner brackets locked around the spot, with a number tag. Loud element: the brackets.</p>
+  <div class="f b">
+    <div class="rail">
+      <div class="file">report.html</div><div class="sub">Round 2, agent waiting</div>
+      <div class="head">To check, 1 of 2</div>
+      <div class="row open">
+        <div class="line"><span class="n" style="width:22px;height:22px;border-radius:5px;background:#9aa3b5;color:#0c0e12;font:700 13px/1 'DIN Alternate'">1</span><span>Say where the 40% comes from</span></div>
+        <div class="line"><span></span><span class="q">Agent: Added the source of the 40% figure.</span></div>
+        <div class="verdict">The text here is the same as before.</div>
+        <div class="act"><button>Looks right</button><button>Follow up</button></div>
+      </div>
+      <div class="row"><span class="n" style="background:#4a5060;color:#9aa3b5">2</span><span class="q">Keep this headline</span><span class="st">Accepted</span></div>
+      <div class="head">New, 2</div>
+      <div class="row"><span class="n" style="background:var(--fix)">1</span><span>Too optimistic, say 150</span><span class="st">Fix</span></div>
+      <div class="row"><span class="n" style="background:var(--ask)">2</span><span>Which accounts are these?</span><span class="st">Explain</span></div>
+      <div class="comp">
+        <div class="seg"><button class="on">Fix</button><button>Explain</button><button>Keep</button></div>
+        <div class="field">Too optimistic, say 150</div>
+        <button class="send">Send 2 notes</button>
+      </div>
+    </div>
+    <div class="doc">
+      <h3>Q3 report</h3>
+      <p>Revenue rose 40%, from $2.0M in Q2 to $2.8M in Q3. New accounts brought in $0.6M of the $0.8M increase.</p>
+      <p>The West sales region contributed $1.2M of Q3 revenue.</p>
+      <h4>Next quarter</h4>
+      <p>We expect 500 signups in week one of the launch.</p>
+      <ul><li>Post on Monday</li><li>Email the list</li></ul>
+    </div>
+    <div class="br" style="--c:#9aa3b5; left:418px; top:112px; width:398px; height:34px"><span class="n">1</span></div>
+    <div class="br" style="--c:var(--ask); left:488px; top:138px; width:236px; height:34px"><span class="n">2</span></div>
+    <div class="br" style="--c:var(--fix); left:418px; top:270px; width:368px; height:34px"><span class="n">1</span></div>
+  </div>
+</section>
+
+<section class="opt">
+  <h2>C. Bar and strip</h2>
+  <p>The command bar you picked stays, and the pin becomes a small numbered tab. A strip of numbered tiles along the top of the bar shows every note at once: white-ringed ones still need your check, coloured ones are new. Loud element: the strip.</p>
+  <div class="f c">
+    <div class="chip" style="left:16px">report.html, round 2</div><div class="chip" style="right:16px">Agent waiting</div>
+    <div class="doc">
+      <h3>Q3 report</h3>
+      <p>Revenue rose 40%, from $2.0M in Q2 to $2.8M in Q3. New accounts brought in $0.6M of the $0.8M increase.</p>
+      <p>The West sales region contributed $1.2M of Q3 revenue.</p>
+      <h4>Next quarter</h4>
+      <p>We expect 500 signups in week one of the launch.</p>
+      <ul><li>Post on Monday</li><li>Email the list</li></ul>
+    </div>
+    <span class="n tab old" style="left:300px; top:128px">1</span>
+    <span class="n tab" style="background:var(--ask); left:430px; top:154px">2</span>
+    <div class="lock" style="left:250px; top:296px; width:392px; height:44px"></div>
+    <span class="n tab" style="background:var(--fix); left:262px; top:284px">1</span>
+    <div class="bar">
+      <div class="strip"><span>Last round</span><b class="n t todo">1</b><b class="n t done">2</b><span style="margin-left:14px">New</span><b class="n t sel" style="background:var(--fix)">1</b><b class="n t" style="background:var(--ask)">2</b></div>
+      <div class="mid">
+        <div class="seg"><button class="on"><i style="background:var(--fix)"></i>Fix</button><button><i style="background:var(--ask)"></i>Explain</button><button><i style="background:var(--keep)"></i>Keep</button></div>
+        <div class="field">Too optimistic, say 150</div>
+        <button class="send">Send 2</button>
+      </div>
+    </div>
+  </div>
+</section>
+</body>
+</html>
