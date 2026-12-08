@@ -257,7 +257,7 @@ function save(pages, hash, last, { pins, marked: sheets, overall = '', checked =
   }
   const info = () => {
     const d = readJson(draftFile), draft = d && { ...d, pins: d.hash === hash ? d.pins : carry(d.pins, pages), moved: d.hash !== hash };
-    return { name: file ? path.basename(file) : target, wait, round: rounds().length + 1, pages: pages.map(p => ({ w: p.w || 0, joined: !!p.joined })), draft, last: last?.pins ? last : null };
+    return { name: file ? path.basename(file) : target, wait, round: rounds().length + 1, pages: pages.map(p => ({ w: p.w || 0, joined: !!p.joined, boxes: p.boxes.map(b => [b.x, b.y, b.w, b.h].map(v => +v.toFixed(4))) })), draft, last: last?.pins ? last : null };
   };
   const token = crypto.randomBytes(16).toString('hex');
   let closing, saved = false;
