@@ -13,7 +13,7 @@ Julian marks anything an agent made (page, document, PDF, image) by clicking or 
 - Julian has **not yet reacted** to the built command bar. A `--wait` copy was left open on the sample report; it ends with that session.
 - Design check (page-build step 5) not run.
 - First real use (2026-12-07): 3 pins on a copy of Substack draft `04-opus-5-6.md`, all handled; Julian liked how the changes were handled ("the tool is good"). No specific verdict on the command bar's look.
-- Open: whether to copy the two edits from `.pins/review/` into the original draft (Build owns it).
+- Julian said the edits do not need copying into the original draft; it was only a test.
 - A pin marked Explain carried a request for a change; the colour and the note can disagree, and the note won.
 
 Run: `node ~/OS/active/pin-quiver/pin.js <file or localhost url> [--wait]`. Pins save to `.pins/<file>-<time>/notes.md` beside the file. As the agent, start it with `--wait` in the background.
