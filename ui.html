@@ -29,11 +29,12 @@ body { font:400 13px/1.45 var(--sans); color:var(--ink); background:var(--desk);
 button { font:inherit; color:inherit; background:none; border:0; padding:0; cursor:pointer; }
 button:disabled { cursor:default; }
 textarea { font:inherit; color:inherit; }
-:focus-visible { outline:2px solid color-mix(in srgb, var(--ink) 40%, transparent); outline-offset:2px; border-radius:6px; }
+:focus-visible { outline:1px solid var(--ink); outline-offset:2px; }
 [hidden] { display:none !important; }
 .fix { --c:var(--fix); } .ask { --c:var(--ask); } .keep { --c:var(--keep); }
+/* One geometry: every edge in the shell is square-cut. Controls and labels speak mono caps; notes and replies stay in Inter. */
 /* Word fills: one flat, square-cut block of ink behind a status word. Ochre is deepened a quarter toward ink so paper text holds 4.5:1. */
-.wd { display:inline-block; padding:1px 5px; border-radius:0; background:var(--c); color:var(--raised); font:500 12px/16px var(--sans); letter-spacing:0; white-space:nowrap; }
+.wd { display:inline-block; padding:2px 6px; border-radius:0; background:var(--c); color:var(--on-ink); font:500 11px/14px var(--mono); letter-spacing:.06em; text-transform:uppercase; white-space:nowrap; }
 .wd.ask { background:color-mix(in srgb, var(--ask) 75%, var(--ink)); }
 .wd.broken { --c:var(--fix); } .wd.ink { --c:var(--ink); }
 /* The dither reveal: each letter passes ░ ▒ ▓ █ in its own colour, so it reads on paper and on a word fill alike. */
@@ -45,16 +46,18 @@ textarea { font:inherit; color:inherit; }
 
 /* The desk and the window */
 #desk { height:100dvh; padding:12px; }
-#win { position:relative; height:100%; border-radius:12px; background:var(--paper); overflow:hidden; box-shadow:0 0 0 1px var(--window-edge), 0 24px 48px -16px var(--window-drop); transition:background var(--t-in) var(--ease); }
+#win { position:relative; height:100%; border-radius:0; background:var(--paper); overflow:hidden; box-shadow:0 0 0 1px var(--window-edge), 0 24px 48px -16px var(--window-drop); transition:background var(--t-in) var(--ease); }
 #top { position:relative; z-index:7; height:44px; display:flex; align-items:center; gap:16px; padding:0 20px; border-bottom:1px solid color-mix(in srgb, var(--ink) 7%, transparent); }
 #file { flex:none; max-width:34%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 #file span { color:var(--ink-3); }
 #status { flex:1; min-width:0; margin:0; text-align:center; color:var(--ink-3); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 #status.alarm { color:var(--alarm); }
-#tgls { flex:none; display:flex; gap:18px; }
-.tgl { height:28px; display:inline-flex; align-items:center; gap:6px; color:var(--ink-3); font-variant-numeric:tabular-nums; transition:color var(--t-out) var(--ease); }
-.tgl:hover, .tgl[aria-pressed="true"] { color:var(--ink); }
-.tgl i { width:8px; height:8px; border-radius:50%; background:var(--desk); box-shadow:0 0 0 1px var(--hair); }
+#tgls { flex:none; display:flex; gap:4px; }
+/* A view toggle is quiet ink text; pressed, it becomes a flat ink word fill. */
+.tgl { height:22px; display:inline-flex; align-items:center; gap:6px; padding:0 7px; color:var(--ink-3); font:500 11px/1 var(--mono); letter-spacing:.06em; text-transform:uppercase; font-variant-numeric:tabular-nums; transition:color var(--t-out) var(--ease), background var(--t-out) var(--ease); }
+.tgl:hover { color:var(--ink); }
+.tgl[aria-pressed="true"] { background:var(--ink); color:var(--on-ink); }
+.tgl i { width:7px; height:7px; background:var(--desk); box-shadow:0 0 0 1px var(--hair); }
 
 /* The page being reviewed */
 #canvas { position:absolute; top:44px; left:0; right:0; bottom:0; overflow:auto; overflow-x:hidden; overscroll-behavior:contain; }
@@ -63,10 +66,10 @@ body.open #stage { transition-duration:var(--t-in); }
 #paper { position:relative; width:min(calc(var(--pw, 760px) * var(--zoom, 1)), 100%); margin:0 auto; opacity:0; transition:--f var(--t-in) var(--ease), opacity var(--t-in) var(--ease); }
 #paper.in { opacity:1; }
 #paper.drag { transition:none; }
-.sheet { position:relative; margin-bottom:24px; background:#fff; border-radius:4px; box-shadow:0 0 0 1px rgba(28,43,38,.05), 0 1px 2px rgba(28,43,38,.04), 0 12px 32px -8px rgba(28,43,38,.10); user-select:none; -webkit-user-select:none; touch-action:pan-x pan-y pinch-zoom; }
+.sheet { position:relative; margin-bottom:24px; background:#fff; border-radius:0; box-shadow:0 0 0 1px rgba(28,43,38,.05), 0 1px 2px rgba(28,43,38,.04), 0 12px 32px -8px rgba(28,43,38,.10); user-select:none; -webkit-user-select:none; touch-action:pan-x pan-y pinch-zoom; }
 .sheet.joined { margin-bottom:0; }
 .sheet > img { display:block; width:100%; border-radius:inherit; }
-.wash, .hover, .ghost { position:absolute; z-index:1; pointer-events:none; border-radius:3px; background:color-mix(in srgb, var(--c) 10%, transparent); transition:background var(--t-out) var(--ease), box-shadow var(--t-out) var(--ease); }
+.wash, .hover, .ghost { position:absolute; z-index:1; pointer-events:none; border-radius:0; background:color-mix(in srgb, var(--c) 10%, transparent); transition:background var(--t-out) var(--ease), box-shadow var(--t-out) var(--ease); }
 .wash.sel { background:color-mix(in srgb, var(--c) 16%, transparent); box-shadow:0 0 0 1px color-mix(in srgb, var(--c) 55%, transparent); }
 .wash.old { --c:var(--ink); background:color-mix(in srgb, var(--ink) 4%, transparent); }
 .wash.old.sel { background:color-mix(in srgb, var(--ink) 8%, transparent); box-shadow:0 0 0 1px color-mix(in srgb, var(--ink) 30%, transparent); }
@@ -74,20 +77,22 @@ body.open #stage { transition-duration:var(--t-in); }
 .wash.ok { opacity:.4; }
 .hover { background:color-mix(in srgb, var(--c) 7%, transparent); }
 .ghost { box-shadow:0 0 0 1px var(--c); }
-.pin { position:absolute; z-index:3; width:24px; height:24px; margin:-12px 0 0 -12px; border-radius:50%; display:grid; place-items:center; font:500 11px/1 var(--mono); background:var(--c); color:#fff; box-shadow:0 0 0 2px #fff, 0 1px 3px rgba(0,0,0,.22); touch-action:none; transition:transform var(--t-out) var(--ease), box-shadow var(--t-out) var(--ease), opacity var(--t-out); }
-.pin:hover { transform:scale(1.08); }
-.pin.sel { transform:scale(1.12); box-shadow:0 0 0 2px #fff, 0 0 0 6px color-mix(in srgb, var(--c) 22%, transparent), 0 1px 3px rgba(0,0,0,.2); }
-.pin.old { --c:var(--ink); background:#fff; color:var(--ink); box-shadow:inset 0 0 0 1.25px var(--ink-2), 0 0 0 2px #fff, 0 1px 3px rgba(0,0,0,.14); }
-.pin.old.sel { box-shadow:inset 0 0 0 1.25px var(--ink), 0 0 0 2px #fff, 0 0 0 6px color-mix(in srgb, var(--ink) 14%, transparent), 0 1px 3px rgba(0,0,0,.16); }
-.pin.broken { --c:var(--alarm); color:var(--alarm); box-shadow:inset 0 0 0 1.5px var(--alarm), 0 0 0 2px #fff, 0 1px 3px rgba(0,0,0,.14); }
-.pin.broken.sel { box-shadow:inset 0 0 0 1.5px var(--alarm), 0 0 0 2px #fff, 0 0 0 6px color-mix(in srgb, var(--alarm) 20%, transparent); }
+/* Pins are square editorial stamps: a filled kind block this round, a ruled paper tag for last round, a double-ruled terracotta block for a broken Keep.
+   Selection is a square frame 2px out, never a scale or a glow. */
+.pin { position:absolute; z-index:3; width:24px; height:20px; margin:-10px 0 0 -12px; border-radius:0; display:grid; place-items:center; font:500 11px/1 var(--mono); letter-spacing:.02em; font-variant-numeric:tabular-nums; background:var(--c); color:var(--on-ink); box-shadow:0 0 0 1px #fff; outline:1px solid transparent; outline-offset:2px; touch-action:none; transition:outline-color var(--t-out) var(--ease), opacity var(--t-out); }
+.pin.ask { background:color-mix(in srgb, var(--ask) 75%, var(--ink)); }
+.pin:hover, .pin.peek { outline-color:color-mix(in srgb, var(--ink) 40%, transparent); }
+.pin.sel { outline-color:var(--ink); }
+.pin.old { --c:var(--ink); background:var(--paper); color:var(--ink); box-shadow:inset 0 0 0 1px var(--ink), 0 0 0 1px #fff; }
+.pin.broken { --c:var(--fix); background:var(--fix); color:var(--on-ink); box-shadow:inset 0 0 0 2px var(--fix), inset 0 0 0 3px var(--on-ink), 0 0 0 1px #fff; }
+.pin.broken.sel { outline-color:var(--fix); }
 .pin.ok { opacity:.45; }
 .pin.fresh { animation:pin-in var(--t-in) var(--ease); }
-@keyframes pin-in { from { transform:scale(.6); opacity:0; } }
+@keyframes pin-in { from { transform:translateY(3px); opacity:0; } }
 /* Radar and lint marks: only while their toggle is on. */
-.mk { position:absolute; z-index:2; pointer-events:none; border:1px solid color-mix(in srgb, var(--alarm) 60%, transparent); border-radius:4px; opacity:0; transform:scale(.98); transition:opacity var(--t-out) var(--ease), transform var(--t-out) var(--ease); }
+.mk { position:absolute; z-index:2; pointer-events:none; border:1px solid color-mix(in srgb, var(--alarm) 60%, transparent); border-radius:0; opacity:0; transform:scale(.98); transition:opacity var(--t-out) var(--ease), transform var(--t-out) var(--ease); }
 .mk.lint { border-style:dashed; }
-.mk em { position:absolute; left:-1px; bottom:calc(100% + 4px); padding:2px 4px; border-radius:3px; background:#fff; color:var(--alarm); font:400 10.5px/1 var(--mono); font-style:normal; white-space:nowrap; }
+.mk em { position:absolute; left:-1px; bottom:calc(100% + 4px); padding:2px 4px; background:#fff; color:var(--alarm); font:500 10.5px/1 var(--mono); font-style:normal; letter-spacing:.04em; white-space:nowrap; box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--alarm) 60%, transparent); }
 .radar-on .mk.radar, .lint-on .mk.lint { opacity:1; transform:none; transition-duration:var(--t-in); }
 
 /* Full-page vellum wipe: Round 1 lies over Round 2 like tracing paper, left of one thin line. */
@@ -98,53 +103,63 @@ body.open #stage { transition-duration:var(--t-in); }
 .v-line { position:absolute; top:0; bottom:0; left:-.5px; width:1px; background:var(--ink); opacity:0; transition:opacity var(--t-out) var(--ease); }
 .v-line::before { content:""; position:absolute; top:0; bottom:0; right:1px; width:20px; background:linear-gradient(to left, color-mix(in srgb, var(--ink) 9%, transparent), transparent); }
 .v-labs { position:sticky; top:12px; height:0; opacity:0; transition:opacity var(--t-out) var(--ease); }
-.v-labs span { position:absolute; top:0; padding:3px 6px; border-radius:4px; background:color-mix(in srgb, var(--raised) 90%, transparent); color:var(--ink-2); font-size:11px; line-height:1.2; white-space:nowrap; box-shadow:0 0 0 1px var(--hair); }
+.v-labs span { position:absolute; top:0; padding:3px 6px; background:var(--raised); color:var(--ink); font:500 10.5px/1.2 var(--mono); letter-spacing:.06em; text-transform:uppercase; white-space:nowrap; box-shadow:0 0 0 1px color-mix(in srgb, var(--ink) 32%, transparent); }
 .v-labs span:first-child { right:10px; } .v-labs span:last-child { left:10px; }
-.v-knob { position:sticky; top:calc(50% - 22px); display:grid; place-items:center; width:12px; height:44px; margin-top:40px; transform:translateX(-100%); border-radius:6px 0 0 6px; background:var(--raised); box-shadow:0 0 0 1px var(--hair), -2px 2px 6px rgba(28,43,38,.10); pointer-events:auto; cursor:ew-resize; touch-action:none; transition:width var(--t-out) var(--ease), height var(--t-out) var(--ease), border-radius var(--t-out) var(--ease), transform var(--t-out) var(--ease); }
+.v-knob { position:sticky; top:calc(50% - 22px); display:grid; place-items:center; width:12px; height:44px; margin-top:40px; transform:translateX(-100%); border-radius:0; background:var(--raised); box-shadow:0 0 0 1px color-mix(in srgb, var(--ink) 32%, transparent), -2px 2px 6px rgba(28,43,38,.08); pointer-events:auto; cursor:ew-resize; touch-action:none; transition:width var(--t-out) var(--ease), height var(--t-out) var(--ease), transform var(--t-out) var(--ease); }
 .v-knob:hover { width:16px; }
 .v-knob::before { content:""; width:4px; height:14px; border-left:1px solid var(--ink-3); border-right:1px solid var(--ink-3); }
 .wiping .v-line, .wiping .v-labs { opacity:1; transition-duration:var(--t-in); }
-.wiping .v-knob { width:28px; height:28px; top:calc(50% - 14px); border-radius:50%; transform:translateX(-50%); box-shadow:0 0 0 .5px rgba(0,0,0,.14), 0 2px 8px rgba(28,43,38,.18); }
+.wiping .v-knob { width:24px; height:24px; top:calc(50% - 12px); transform:translateX(-50%); box-shadow:0 0 0 1px var(--ink), 0 4px 12px rgba(28,43,38,.14); }
 .wiping .v-knob::before { height:9px; border-color:var(--ink-2); }
 
 /* The dock: the only standing control on the canvas. */
-#dock { position:absolute; z-index:5; left:50%; bottom:20px; display:flex; align-items:center; gap:6px; padding:6px; border-radius:13px; background:var(--glass); backdrop-filter:blur(20px) saturate(1.4); -webkit-backdrop-filter:blur(20px) saturate(1.4); box-shadow:0 0 0 1px var(--hair), 0 2px 6px rgba(28,43,38,.06), 0 16px 36px -8px rgba(28,43,38,.16); transform:translateX(calc(-50% + var(--dshift, 0px))); transition:transform var(--t-out) var(--ease), opacity var(--t-out) var(--ease); }
+#dock { position:absolute; z-index:5; left:50%; bottom:20px; height:44px; display:flex; align-items:stretch; border-radius:0; background:var(--paper); box-shadow:0 0 0 1px color-mix(in srgb, var(--ink) 32%, transparent), 0 4px 16px rgba(28,43,38,.10); transform:translateX(calc(-50% + var(--dshift, 0px))); transition:transform var(--t-out) var(--ease), opacity var(--t-out) var(--ease); }
 body.open #dock { transition-duration:var(--t-in); }
-.sep { width:1px; height:18px; margin:0 4px; background:var(--hair); }
-.seg { display:inline-flex; padding:2px; border-radius:9px; background:color-mix(in srgb, var(--ink) 6%, transparent); }
-.seg button { height:30px; padding:0 12px; border-radius:7px; color:var(--ink-2); white-space:nowrap; transition:background var(--t-out) var(--ease), color var(--t-out) var(--ease); }
-.seg button::before { content:""; display:inline-block; width:6px; height:6px; margin-right:7px; border-radius:50%; background:var(--c); vertical-align:1px; }
-.seg button[aria-pressed="true"] { background:var(--raised); color:var(--ink); box-shadow:0 1px 2px rgba(0,0,0,.08), 0 0 0 .5px rgba(0,0,0,.05); }
-.seg.sm button { height:26px; padding:0 9px; font-size:12px; }
-.btn { height:32px; padding:0 12px; border-radius:8px; font-weight:500; white-space:nowrap; transition:transform 100ms ease-out, background var(--t-out) var(--ease), color var(--t-out), opacity var(--t-out); }
-.btn:active:not(:disabled) { transform:scale(.97); }
+#dock .sep { width:1px; background:color-mix(in srgb, var(--ink) 32%, transparent); }
+/* Kind words: quiet ink text; the active one becomes a flat word fill in its own colour. */
+.seg { display:inline-flex; align-items:center; gap:2px; padding:0 8px; }
+.seg button { height:26px; padding:0 9px; color:var(--ink-2); font:500 12px/1 var(--mono); letter-spacing:.06em; text-transform:uppercase; white-space:nowrap; transition:background var(--t-out) var(--ease), color var(--t-out) var(--ease); }
+.seg button:hover { color:var(--ink); }
+.seg button[aria-pressed="true"] { background:var(--c); color:var(--on-ink); }
+.seg button.ask[aria-pressed="true"] { background:color-mix(in srgb, var(--ask) 75%, var(--ink)); }
+.seg.sm { padding:0; }
+.seg.sm button { height:22px; padding:0 7px; font-size:11px; }
+/* Buttons: square-cut. Primary is a flat ink block, secondary a hairline frame that fills on hover. Press sinks 1px, never scales. */
+.btn { height:30px; padding:0 12px; border-radius:0; font-weight:500; white-space:nowrap; transition:transform 80ms ease-out, background var(--t-out) var(--ease), color var(--t-out), box-shadow var(--t-out), opacity var(--t-out); }
+.btn:active:not(:disabled) { transform:translateY(1px); }
 .btn.pri { background:var(--ink); color:var(--on-ink); }
-.btn.pri:hover:not(:disabled) { background:color-mix(in srgb, var(--ink) 88%, #fff); }
-.btn.sec { background:var(--recess); }
-.btn.sec:hover:not(:disabled) { background:color-mix(in srgb, var(--recess) 88%, var(--ink)); }
+.btn.pri:hover:not(:disabled) { background:color-mix(in srgb, var(--ink) 86%, var(--paper)); }
+.btn.sec { box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--ink) 28%, transparent); }
+.btn.sec:hover:not(:disabled) { background:color-mix(in srgb, var(--ink) 7%, transparent); box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--ink) 45%, transparent); }
 .btn.txt { padding:0 8px; color:var(--ink-2); font-weight:400; }
 .btn.txt:hover:not(:disabled) { color:var(--ink); }
 .btn:disabled { opacity:.45; }
-#send { padding:0 14px; font-variant-numeric:tabular-nums; }
-#notes { color:var(--ink-2); }
-#notes b { margin-left:5px; color:var(--ink); font:500 12px/1 var(--mono); }
-#notes[aria-pressed="true"] { background:color-mix(in srgb, var(--ink) 6%, transparent); color:var(--ink); }
+#dock .btn { font:500 12px/1 var(--mono); letter-spacing:.06em; text-transform:uppercase; font-variant-numeric:tabular-nums; }
+#notes { height:auto; padding:0 16px; color:var(--ink-2); }
+#notes:hover { color:var(--ink); }
+#notes b { margin-left:8px; color:var(--ink); font-weight:500; }
+#notes[aria-pressed="true"] { background:var(--ink); color:var(--on-ink); }
+#notes[aria-pressed="true"] b { color:var(--on-ink); }
+/* Send is the one solid ink block on the canvas. With nothing to send it is only a ruled frame. */
+#send { align-self:center; height:32px; margin:0 6px; padding:0 16px; }
+#send:disabled { opacity:1; background:transparent; color:var(--ink-3); box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--ink) 22%, transparent); }
 
 /* The slide-over inspector: one surface, one pin or the list of notes. */
 #insp { position:absolute; z-index:6; top:44px; right:0; bottom:0; width:var(--insp); display:flex; flex-direction:column; background:var(--paper); border-left:1px solid var(--hair); transform:translateX(100%); visibility:hidden; transition:transform var(--t-out) var(--ease), visibility 0s linear var(--t-out), box-shadow var(--t-out); }
 body.open #insp { transform:none; visibility:visible; box-shadow:-16px 0 40px -24px rgba(28,43,38,.22); transition:transform var(--t-in) var(--ease), visibility 0s, box-shadow var(--t-in); }
-#i-head { padding:16px 14px 0 20px; }
+#i-head { padding:16px 14px 0 16px; }
 #i-body { flex:1; min-height:0; overflow:auto; padding:22px 20px 20px; overscroll-behavior:contain; }
 #i-foot { padding:0 20px 20px; }
 .grab { display:none; }
 .d-head { display:flex; align-items:center; gap:10px; min-height:28px; }
-.d-num { flex:none; width:22px; height:22px; border-radius:50%; display:grid; place-items:center; background:var(--c); color:#fff; font:500 10.5px/1 var(--mono); }
-.d-num.old { background:transparent; color:var(--ink); box-shadow:inset 0 0 0 1.25px var(--ink-2); }
-.d-num.broken { color:var(--alarm); box-shadow:inset 0 0 0 1.5px var(--alarm); }
-.d-num.ok { color:var(--ink-3); box-shadow:inset 0 0 0 1px var(--hair); }
+.d-num { flex:none; min-width:24px; height:20px; padding:0 5px; display:inline-block; text-align:center; white-space:nowrap; background:var(--c); color:var(--on-ink); font:500 11px/20px var(--mono); letter-spacing:.02em; }
+.d-num.ask { background:color-mix(in srgb, var(--ask) 75%, var(--ink)); }
+.d-num.old { background:transparent; color:var(--ink); padding:0; letter-spacing:.06em; }
+.d-num.broken { color:var(--fix); }
+.d-num.ok { color:var(--ink-3); }
 .d-kind, .d-title { font-weight:500; font-size:14px; letter-spacing:-.005em; }
 .d-status { color:var(--ink-3); }
-.d-x { margin-left:auto; flex:none; width:28px; height:28px; border-radius:7px; display:grid; place-items:center; color:var(--ink-3); transition:background var(--t-out) var(--ease), color var(--t-out) var(--ease); }
+.d-x { margin-left:auto; flex:none; width:28px; height:28px; display:grid; place-items:center; color:var(--ink-3); transition:background var(--t-out) var(--ease), color var(--t-out) var(--ease); }
 .d-x:hover { background:var(--recess); color:var(--ink); }
 .d-meta { margin:0 0 4px; color:var(--ink-3); font-size:12px; }
 .d-note { margin:0; font-size:15px; line-height:1.45; letter-spacing:-.01em; overflow-wrap:anywhere; }
@@ -158,50 +173,50 @@ body.open #insp { transform:none; visibility:visible; box-shadow:-16px 0 40px -2
 .tl::before { content:""; position:absolute; left:3px; top:10px; bottom:6px; border-left:1px dotted color-mix(in srgb, var(--ink) 40%, transparent); }
 .tl-i { position:relative; }
 .tl-i + .tl-i { margin-top:26px; }
-.tl-i > i { position:absolute; left:-20px; top:5px; width:7px; height:7px; border-radius:50%; background:var(--paper); box-shadow:inset 0 0 0 1px var(--ink-2); }
+.tl-i > i { position:absolute; left:-20px; top:5px; width:7px; height:7px; background:var(--paper); box-shadow:inset 0 0 0 1px var(--ink-2); }
 .tl-i.now > i { background:var(--ink); box-shadow:none; }
 .tl-h { display:flex; justify-content:space-between; margin-bottom:8px; color:var(--ink-2); font-size:12px; }
 .tl-h span + span { color:var(--ink-3); }
-.tl-h .wd { color:var(--raised); }
+.tl-h .wd { color:var(--on-ink); }
 .tl .d-note { font-size:14px; }
 .i-msg { margin:0 0 14px; color:var(--ink-2); line-height:1.5; }
 .i-msg.alarm { color:var(--alarm); }
 .i-group { margin:22px 0 6px; color:var(--ink-3); font-size:12px; }
 .i-group:first-child { margin-top:0; }
-.row { display:grid; grid-template-columns:30px 1fr; align-items:baseline; width:100%; padding:8px; border-radius:7px; text-align:left; transition:background var(--t-out) var(--ease); }
-.row:hover { background:color-mix(in srgb, var(--recess) 60%, transparent); }
+.row { display:grid; grid-template-columns:30px 1fr; align-items:baseline; width:100%; padding:8px; text-align:left; transition:background var(--t-out) var(--ease); }
+.row:hover, .row.peek { background:color-mix(in srgb, var(--recess) 70%, transparent); }
 .row .n { font:400 11.5px/1 var(--mono); color:var(--ink-3); }
 .row .n.new { color:var(--c); font-weight:500; }
 .row .k { font-size:13.5px; }
 .row .k i { font-style:normal; color:var(--ink-3); }
-.row .k i.wd { margin-left:2px; color:var(--raised); }
+.row .k i.wd { margin-left:2px; color:var(--on-ink); }
 .row .t { grid-column:2; margin-top:2px; color:var(--ink-3); font-size:12.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .row.ok .k { color:var(--ink-3); }
 
 /* Before and after, inside the inspector: the last round on the left of the handle. */
-.wp { position:relative; border-radius:8px; overflow:hidden; background:#fff; touch-action:none; cursor:ew-resize; user-select:none; -webkit-user-select:none; aspect-ratio:2 / 1; --x:50%; }
-.wp::after { content:""; position:absolute; inset:0; border-radius:inherit; box-shadow:inset 0 0 0 1px var(--hair); pointer-events:none; }
+.wp { position:relative; border-radius:0; overflow:hidden; background:#fff; touch-action:none; cursor:ew-resize; user-select:none; -webkit-user-select:none; aspect-ratio:2 / 1; --x:50%; }
+.wp::after { content:""; position:absolute; inset:0; box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--ink) 22%, transparent); pointer-events:none; }
 .wp img { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; pointer-events:none; }
 .wp-b { position:absolute; inset:0; background:#fff; clip-path:inset(0 calc(100% - var(--x)) 0 0); }
 .wp-h { position:absolute; top:0; bottom:0; left:var(--x); width:0; }
 .wp-h::before { content:""; position:absolute; top:0; bottom:0; left:-.5px; width:1px; background:var(--ink); opacity:.7; }
-.wp-h span { position:absolute; top:50%; left:0; width:22px; height:22px; margin:-11px 0 0 -11px; border-radius:50%; display:grid; place-items:center; background:#fff; box-shadow:0 0 0 .5px rgba(0,0,0,.12), 0 1px 3px rgba(0,0,0,.18); }
+.wp-h span { position:absolute; top:50%; left:0; width:18px; height:22px; margin:-11px 0 0 -9px; display:grid; place-items:center; background:var(--raised); box-shadow:0 0 0 1px var(--ink); }
 .wp-h span::before { content:""; width:5px; height:8px; border-left:1px solid var(--ink-2); border-right:1px solid var(--ink-2); }
-.wp-lab { position:absolute; top:6px; padding:3px 5px; border-radius:4px; background:rgba(255,255,255,.9); color:var(--ink-2); font-size:11px; line-height:1; pointer-events:none; }
-.wp-lab.l { left:8px; } .wp-lab.r { right:8px; }
+.wp-lab { position:absolute; top:0; padding:4px 6px; background:var(--raised); color:var(--ink); font:500 10px/1 var(--mono); letter-spacing:.06em; text-transform:uppercase; pointer-events:none; box-shadow:0 0 0 1px color-mix(in srgb, var(--ink) 22%, transparent); }
+.wp-lab.l { left:0; } .wp-lab.r { right:0; }
 
 /* The composer: recessed, with / critiques and a pasted reference. */
-.cmp { position:relative; padding:10px 12px 8px; border-radius:10px; background:var(--recess); transition:box-shadow var(--t-out) var(--ease); }
-.cmp:focus-within { box-shadow:0 0 0 1px var(--hair); }
+.cmp { position:relative; padding:10px 12px 8px; background:var(--recess); box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--ink) 14%, transparent); transition:box-shadow var(--t-out) var(--ease); }
+.cmp:focus-within { box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--ink) 40%, transparent); }
 .cmp textarea { display:block; width:100%; min-height:42px; max-height:180px; padding:0; border:0; outline:0; resize:none; background:transparent; font-size:13.5px; line-height:1.5; }
 .cmp textarea::placeholder { color:var(--ink-3); }
 .cmp-row { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:4px; color:var(--ink-3); font-size:12px; }
 .cmp-row .btn { height:24px; padding:0 6px; font-size:12px; }
 #refbox { display:flex; align-items:center; gap:10px; margin-bottom:8px; }
-#refbox img { width:56px; height:40px; object-fit:cover; border-radius:5px; background:#fff; box-shadow:0 0 0 1px var(--hair); }
+#refbox img { width:56px; height:40px; object-fit:cover; background:#fff; box-shadow:0 0 0 1px var(--hair); }
 #refbox span { flex:1; color:var(--ink-2); font-size:12px; }
-.slash { position:absolute; left:0; right:0; bottom:calc(100% + 6px); max-height:240px; overflow:auto; padding:4px; border-radius:10px; background:var(--raised); box-shadow:0 0 0 1px var(--hair), 0 8px 24px rgba(0,0,0,.08); }
-.slash button { display:flex; gap:10px; width:100%; padding:7px 8px; border-radius:7px; text-align:left; }
+.slash { position:absolute; left:0; right:0; bottom:calc(100% + 6px); max-height:240px; overflow:auto; padding:4px; background:var(--raised); box-shadow:0 0 0 1px color-mix(in srgb, var(--ink) 28%, transparent), 0 4px 16px rgba(28,43,38,.10); }
+.slash button { display:flex; gap:10px; width:100%; padding:7px 8px; text-align:left; }
 .slash button b { flex:none; min-width:72px; font:500 12px/1.5 var(--mono); }
 .slash button span { color:var(--ink-2); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .slash button.hi { background:var(--recess); }
@@ -209,7 +224,7 @@ body.open #insp { transform:none; visibility:visible; box-shadow:-16px 0 40px -2
 /* The proof slip: what was sent, set like a letterpress receipt. */
 #scrim { position:absolute; inset:0; z-index:9; background:color-mix(in srgb, var(--ink) 16%, transparent); opacity:0; transition:opacity var(--t-out) var(--ease); }
 #scrim.on { opacity:1; transition-duration:var(--t-in); }
-#receipt { position:absolute; z-index:10; left:50%; bottom:28px; width:min(380px, calc(100% - 32px)); padding:26px 26px 20px; border-radius:4px 4px 10px 10px; background:var(--raised); color:var(--ink); box-shadow:0 0 0 1px var(--hair), 0 2px 4px rgba(28,43,38,.05), 0 24px 56px -12px rgba(28,43,38,.32); transform:translate(-50%, calc(100% + 40px)); transition:transform var(--t-out) var(--ease); }
+#receipt { position:absolute; z-index:10; left:50%; bottom:28px; width:min(380px, calc(100% - 32px)); padding:26px 26px 20px; border-radius:0; background:var(--raised); color:var(--ink); box-shadow:0 0 0 1px color-mix(in srgb, var(--ink) 22%, transparent), 0 4px 16px rgba(28,43,38,.10), 0 24px 56px -12px rgba(28,43,38,.28); transform:translate(-50%, calc(100% + 40px)); transition:transform var(--t-out) var(--ease); }
 #receipt.on { transform:translate(-50%, 0); transition:transform 420ms var(--ease); }
 #receipt::before { content:""; position:absolute; left:14px; right:14px; top:9px; height:4px; background:radial-gradient(circle at 2px 2px, color-mix(in srgb, var(--ink) 16%, transparent) 1.3px, transparent 1.7px) 0 0 / 8px 4px repeat-x; }   /* the tear line */
 body.slip #dock { opacity:0; pointer-events:none; }
@@ -221,48 +236,48 @@ body.slip #dock { opacity:0; pointer-events:none; }
 .rc-rows { margin:20px 0 0; padding:14px 0 0; border-top:1px solid var(--hair); }
 .rc-rows div { display:flex; align-items:baseline; gap:8px; padding:3px 0; }
 .rc-rows dt { display:flex; align-items:center; gap:8px; }
-.rc-rows dt i { width:6px; height:6px; border-radius:50%; background:var(--c); }
+.rc-rows dt i { width:6px; height:6px; background:var(--c); }
 .rc-rows .lead { flex:1; border-bottom:1px dotted color-mix(in srgb, var(--ink) 30%, transparent); transform:translateY(-4px); }
 .rc-rows dd { margin:0; font:500 12.5px/1 var(--mono); font-variant-numeric:tabular-nums; }
 .rc-rows .alarm dd, .rc-rows .alarm dt { color:var(--alarm); }
 .rc-rows hr { margin:8px 0; border:0; border-top:1px dotted color-mix(in srgb, var(--ink) 25%, transparent); }
-.rc-path { margin:16px 0 0; padding:10px 12px; border-radius:7px; background:var(--recess); color:var(--ink-2); font:400 11.5px/1.5 var(--mono); overflow-wrap:anywhere; user-select:text; }
+.rc-path { margin:16px 0 0; padding:10px 12px; background:var(--recess); box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--ink) 12%, transparent); color:var(--ink-2); font:400 11.5px/1.5 var(--mono); overflow-wrap:anywhere; user-select:text; }
 .rc-line { margin:12px 0 0; color:var(--ink-2); }
 .rc-acts { display:flex; justify-content:flex-end; gap:6px; margin-top:18px; }
 
-/* The leader: one 1px line in the note's ink, from its dot on the page to a target ring seated on the inspector's edge. */
-#leader { position:absolute; inset:0; z-index:7; width:100%; height:100%; overflow:visible; pointer-events:none; opacity:0; transition:opacity var(--t-out) var(--ease); }
-#leader.on { opacity:1; transition-duration:var(--t-in); }
-#leader path { fill:none; stroke:var(--c); stroke-width:1; }
-#leader .ring { fill:var(--paper); stroke:var(--c); stroke-width:1; }
-#leader .dot { fill:var(--c); }
-#leader.broken { --c:var(--fix); }
+/* The leader: one 1.25px line in the note's ink, from its stamp on the page to a target ring seated on the inspector's edge.
+   The peek is the same line, fainter and dashed, for whatever pin or row the pointer rests on. */
+.leader { position:absolute; inset:0; z-index:7; width:100%; height:100%; overflow:visible; pointer-events:none; opacity:0; transition:opacity var(--t-out) var(--ease); }
+.leader.on { opacity:1; transition-duration:var(--t-in); }
+.leader path { fill:none; stroke:var(--c); stroke-width:1.25; }
+.leader .ring { fill:var(--paper); stroke:var(--c); stroke-width:1.25; }
+.leader .dot { fill:var(--c); }
+.leader.ask { --c:color-mix(in srgb, var(--ask) 75%, var(--ink)); }
+.leader.broken { --c:var(--fix); }
+#peek.on { opacity:.55; }
+#peek path { stroke-dasharray:3 3; }
 
 @media (max-width:760px) {
   #desk { padding:6px; }
-  #win { border-radius:10px; }
+  #win { border-radius:0; }
   #top { gap:12px; padding:0 14px; }
   #file { flex:1; max-width:none; }
   #status, .tgl.wide { display:none; }
   #tgls { gap:14px; }
   #stage { padding:12px 10px 112px; }
-  #dock { bottom:12px; gap:4px; padding:5px; }
-  .seg button { padding:0 9px; font-size:12.5px; }
-  .seg button::before { margin-right:5px; }
-  #notes { padding:0 8px; } #send { padding:0 12px; }
+  #dock { bottom:12px; height:40px; }
+  .seg { padding:0 4px; } .seg button { padding:0 7px; font-size:11px; }
+  #notes { padding:0 10px; } #send { height:28px; margin:0 5px; padding:0 10px; }
   body.open #dock { opacity:0; pointer-events:none; transform:translate(-50%, 16px); }
-  #insp { top:auto; left:0; bottom:var(--kb, 0px); width:auto; height:min(74dvh, 620px); border-left:0; border-radius:14px 14px 0 0; transform:translateY(100%); box-shadow:0 -1px 0 var(--hair); }
-  body.open #insp { box-shadow:0 -1px 0 var(--hair), 0 -16px 40px -20px rgba(28,43,38,.3); }
-  .grab { display:block; width:36px; height:4px; margin:8px auto -4px; border-radius:2px; background:var(--hair); }
+  #insp { top:auto; left:0; bottom:var(--kb, 0px); width:auto; height:min(74dvh, 620px); border-left:0; transform:translateY(100%); box-shadow:0 -1px 0 color-mix(in srgb, var(--ink) 32%, transparent); }
+  body.open #insp { box-shadow:0 -1px 0 color-mix(in srgb, var(--ink) 32%, transparent), 0 -16px 40px -20px rgba(28,43,38,.3); }
+  .grab { display:block; width:36px; height:3px; margin:8px auto -4px; background:color-mix(in srgb, var(--ink) 18%, transparent); }
   #i-head { padding:10px 10px 0 16px; } #i-body { padding:18px 16px 16px; } #i-foot { padding:0 12px calc(12px + env(safe-area-inset-bottom)); }
   #receipt { bottom:16px; padding:22px 20px 16px; }
-  #leader { display:none; }
+  .leader { display:none; }
 }
 @media (prefers-reduced-motion:reduce) {
   *, *::before, *::after { transition-duration:1ms !important; animation:none !important; }
-}
-@media (prefers-reduced-transparency:reduce) {
-  #dock { background:var(--paper); backdrop-filter:none; -webkit-backdrop-filter:none; }
 }
 </style>
 <link id="skin" rel="stylesheet" href="skins/default.css">   <!-- after the inline tokens, so a skin wins -->
@@ -288,7 +303,8 @@ body.slip #dock { opacity:0; pointer-events:none; }
       <button class="keep" data-kind="keep" title="Keep (3)">Keep</button>
     </div>
     <span class="sep"></span>
-    <button class="btn" id="notes" aria-pressed="false" title="All notes (N)">Notes<b>0</b></button>
+    <button class="btn" id="notes" aria-pressed="false" title="All notes (N)">Notes<b>00</b></button>
+    <span class="sep"></span>
     <button class="btn pri" id="send" disabled>Send</button>
   </div>
   <aside id="insp" aria-label="Inspector">
@@ -305,7 +321,8 @@ body.slip #dock { opacity:0; pointer-events:none; }
       </div>
     </div>
   </aside>
-  <svg id="leader" aria-hidden="true"><path/><circle class="ring" r="4.5"/><circle class="dot" r="1.5"/></svg>
+  <svg id="peek" class="leader" aria-hidden="true"><path/><circle class="ring" r="5"/><circle class="dot" r="1.75"/></svg>
+  <svg id="leader" class="leader" aria-hidden="true"><path/><circle class="ring" r="5"/><circle class="dot" r="1.75"/></svg>
   <div id="scrim" hidden></div>
   <section id="receipt" role="dialog" aria-modal="true" aria-labelledby="rc-name" hidden>
     <header class="rc-head"><div><h2 id="rc-name"></h2><p class="rc-sub" id="rc-sub"></p></div><span class="rc-stamp wd keep" id="rc-stamp">Sent</span></header>
@@ -327,6 +344,8 @@ const keep = { get:k => { try { return localStorage.getItem('pq.' + k); } catch 
 const WHAT = { fix:'Fix', ask:'Explain', keep:'Keep' };
 const HINT = { fix:'What is wrong here?', ask:'What should the agent explain?', keep:'What should stay as it is?' };
 const RADAR = { style:'Restyled', text:'New text', moved:'Moved' };
+const two = n => String(n).padStart(2, '0');   // stamps and counts read 01, 02, 03
+const tagOf = o => (o.element?.tag ? `${two(o.n)} · ${o.element.tag.toUpperCase()}` : two(o.n));
 const X = `<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>`;
 
 const pins = [];          // this round: {page, kind, note, x, y, w, h, from, ref}
@@ -360,7 +379,7 @@ const spot = p => (p.w ? p : under(p.page, p.x, p.y));
 function pick(k) {
   kind = k;
   if (live(current) && current.kind !== k) { current.kind = k; changed(); }
-  const cur = `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><circle cx="10" cy="10" r="5.5" fill="${token('--' + k)}" stroke="#fff" stroke-width="2"/></svg>`;
+  const cur = `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><rect x="4.5" y="4.5" width="11" height="11" fill="${token('--' + k)}" stroke="#fff" stroke-width="2"/></svg>`;
   sheets.forEach(s => s.style.cursor = `url("data:image/svg+xml,${encodeURIComponent(cur)}") 10 10, crosshair`);
   draw(); if (live(current)) renderInsp();
 }
@@ -393,28 +412,43 @@ function layout() {
 }
 addEventListener('resize', layout);
 
-// The leader: from the selected dot, a 45° run up or down to the inspector header's level, then level into a target ring
-// seated on the inspector's left hairline. Hidden while anything glides, during Wipe, on a phone, or off screen.
-let leaderRaf = 0, gliding = false, glideKey = '', glideT;
-function queueLeader() { cancelAnimationFrame(leaderRaf); leaderRaf = requestAnimationFrame(leader); }
-function leader() {
-  const svg = $('#leader'), p = current, m = p?.marker, head = $('#i-head .d-head');
-  const off = () => svg.classList.remove('on');
-  if (mode !== 'pin' || !m?.isConnected || !head || wipe || gliding || narrow.matches || document.body.classList.contains('slip')) return off();
+// The leader: from the selected stamp's left edge, a short step into the gutter, square up or down to the target's level,
+// then level into a target ring seated on the inspector's left hairline. Square turns keep it off the words of the page. Hidden while anything glides, during Wipe, on a phone, or off screen.
+// With the list open, the peek draws the same line, dashed, between the pin or row under the pointer and its partner.
+let leaderRaf = 0, gliding = false, glideKey = '', glideT, peek = null;
+function queueLeader() { cancelAnimationFrame(leaderRaf); leaderRaf = requestAnimationFrame(() => { leader(); peekLeader(); }); }
+function route(svg, p, target) {
+  const m = p?.marker;
+  if (!m?.isConnected || !target?.isConnected || wipe || gliding || narrow.matches || document.body.classList.contains('slip')) return false;
   // The ring's x comes from layout, not the transformed rect, so a glide still in flight can never throw it off.
-  const W = $('#win').getBoundingClientRect(), C = $('#canvas').getBoundingClientRect(), I = { left:W.left + $('#win').clientWidth - $('#insp').offsetWidth }, d = m.getBoundingClientRect(), h = head.getBoundingClientRect();
-  const px = d.left + d.width / 2 - W.left, py = d.top + d.height / 2 - W.top, r0 = d.width / 2 + 3;
-  const rx = Math.round(I.left - W.left) + .5, ry = Math.floor(h.top + h.height / 2 - W.top) + .5, end = rx - 4.5;
-  if (py < C.top - W.top + 8 || py > C.bottom - W.top - 8 || px > end - r0 - 12) return off();
-  // The angled run is 45° up to 48px across; a longer climb steepens so it stays near the margin instead of slashing the page.
-  const dy = ry - py, kx = px + Math.min(Math.abs(dy), 48), f = n => n.toFixed(2);
-  let path;
-  if (Math.abs(dy) > r0 + 6 && kx < end - 24) { const l = Math.hypot(kx - px, dy); path = `M${f(px + (kx - px) / l * r0)} ${f(py + dy / l * r0)}L${f(kx)} ${ry}H${end}`; }
-  else { const dx = end - px, l = Math.hypot(dx, dy) || 1; path = `M${f(px + dx / l * r0)} ${f(py + dy / l * r0)}L${end} ${ry}`; }
+  const W = $('#win').getBoundingClientRect(), C = $('#canvas').getBoundingClientRect(), I = { left:W.left + $('#win').clientWidth - $('#insp').offsetWidth }, d = m.getBoundingClientRect(), h = target.getBoundingClientRect(), B = $('#i-body').getBoundingClientRect();
+  const px = d.left + d.width / 2 - W.left, py = Math.round(d.top + d.height / 2 - W.top) + .5, hw = d.width / 2;
+  const rx = Math.round(I.left - W.left) + .5, ry = Math.floor(h.top + h.height / 2 - W.top) + .5, end = rx - 5;
+  if (py < C.top - W.top + 8 || py > C.bottom - W.top - 8 || px > end - hw - 12) return false;
+  if (target.closest('#i-body') && (h.top + h.height / 2 < B.top || h.top + h.height / 2 > B.bottom)) return false;   // a row scrolled out of the list
+  const gx = Math.round(px - hw - 8) + .5;
+  const path = Math.abs(ry - py) < 3 ? `M${(px + hw + 3).toFixed(1)} ${ry}H${end}` : `M${(px - hw - 3).toFixed(1)} ${py}H${gx}V${ry}H${end}`;
   svg.querySelector('path').setAttribute('d', path);
   svg.querySelectorAll('circle').forEach(c => { c.setAttribute('cx', rx); c.setAttribute('cy', ry); });
-  svg.setAttribute('class', `on ${p.keepBroken ? 'broken' : p.kind}`);
+  svg.setAttribute('class', `leader on ${p.keepBroken ? 'broken' : p.kind}`);
+  return true;
 }
+function leader() {
+  const svg = $('#leader');
+  if (!(mode === 'pin' && route(svg, current, $('#i-head .d-head')))) svg.classList.remove('on');
+}
+const rowOf = p => $(`#i-body .row[data-i="${order().indexOf(p)}"]`);
+function peekLeader() {
+  const svg = $('#peek'), p = peek;
+  document.querySelectorAll('.peek').forEach(n => n.classList.remove('peek'));
+  const target = p && mode === 'list' ? rowOf(p) : null;
+  if (!target || !route(svg, p, target)) return svg.classList.remove('on');
+  p.marker.classList.add('peek'); if (mode === 'list') target.classList.add('peek');
+}
+function setPeek(p) { if (peek !== p) { peek = p; queueLeader(); } }
+$('#i-body').addEventListener('pointerover', e => { const r = e.target.closest('.row'); setPeek(r && r.dataset.i !== 'overall' ? order()[+r.dataset.i] || null : null); });
+$('#i-body').addEventListener('pointerleave', () => setPeek(null));
+$('#i-body').addEventListener('scroll', queueLeader, { passive:true });
 $('#canvas').addEventListener('scroll', queueLeader, { passive:true });
 
 // The dither reveal: letters resolve left to right behind a 4-cell ░ ▒ ▓ █ front, 14ms a letter and never over 280ms in all.
@@ -444,26 +478,27 @@ function draw(fresh) {
     if (box) { const w = el('div', `wash ${look}${sel}`); place(w, box); sheet.append(w); }
     const b = el('button', `pin ${look}${sel}${fresh === p && !still.matches ? ' fresh' : ''}`, label);
     b.style.left = pct(o.x); b.style.top = pct(o.y); b.setAttribute('aria-label', text);
+    b.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') setPeek(p); }); b.addEventListener('pointerleave', () => setPeek(null));
     // A dot sits in the margin beside its wash, so it never covers the words. Notes on one spot line up side by side.
     const k = taken[key] = (taken[key] ?? -1) + 1;
-    if (box) Object.assign(b.style, { marginLeft:-30 - k * 28 + 'px', marginTop:'0px' }); else b.style.marginLeft = -12 + k * 28 + 'px';
+    if (box) Object.assign(b.style, { marginLeft:-31 - k * 28 + 'px', marginTop:'0px' }); else b.style.marginLeft = -12 + k * 28 + 'px';
     sheet.append(b);
     Object.defineProperty(p, 'marker', { value:b, writable:true, configurable:true });
     return b;
   };
   old.forEach(o => {
     if (o.state === 're') return;
-    const b = put(o, o.n, `old${o.keepBroken ? ' broken' : ''}${o.state === 'ok' ? ' ok' : ''}`, `Round ${o.originRound} note ${o.n}, ${WHAT[o.kind]}: ${o.note || 'no note'}`);
+    const b = put(o, two(o.n), `old${o.keepBroken ? ' broken' : ''}${o.state === 'ok' ? ' ok' : ''}`, `Round ${o.originRound} note ${o.n}, ${WHAT[o.kind]}: ${o.note || 'no note'}`);
     if (b) { b.onpointerdown = e => e.stopPropagation(); b.onclick = () => select(o); }
   });
-  pins.forEach((p, i) => { const b = put(p, i + 1, p.kind, `Note ${i + 1}, ${WHAT[p.kind]}: ${p.note || 'nothing written yet'}`); if (b) drag(b, p); });
+  pins.forEach((p, i) => { const b = put(p, two(i + 1), p.kind, `Note ${i + 1}, ${WHAT[p.kind]}: ${p.note || 'nothing written yet'}`); if (b) drag(b, p); });
   dock(); queueLeader();
 }
 function dock() {
   const n = pins.length + (overall.trim() ? 1 : 0), any = n || old.some(o => o.state);
   const s = $('#send'); s.disabled = !any || sent; s.textContent = sent ? 'Sent' : n ? `Send ${n}` : 'Send';
   s.title = `Send to the agent (${mac ? 'Cmd' : 'Ctrl'}+Enter)`;
-  $('#notes b').textContent = order().length + (overall.trim() ? 1 : 0);
+  $('#notes b').textContent = two(order().length + (overall.trim() ? 1 : 0));
   $('#notes').setAttribute('aria-pressed', mode === 'list');
   const k = live(current) ? current.kind : kind;
   document.querySelectorAll('#seg button, #i-head .seg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.kind === k));
@@ -489,24 +524,24 @@ function renderInsp() {
   $('#i-foot').hidden = !foot;
   if (mode === 'list') {
     const shown = old.filter(o => o.state !== 're'), todo = old.filter(o => !o.state).length;
-    H.innerHTML = `<div class="d-head"><span class="d-title">Notes</span><span class="d-status">${order().length + (overall.trim() ? 1 : 0)}</span>${close}</div>`;
+    H.innerHTML = `<div class="d-head"><span class="d-title">Notes</span><span class="d-status">${two(order().length + (overall.trim() ? 1 : 0))}</span>${close}</div>`;
     const row = (i, n, look, k, st, text, fill) => `<button class="row ${look}" data-act="row" data-i="${i}"><span class="n ${look}">${n}</span><span class="k">${k} <i class="${fill ? 'wd ' + fill : ''}">${st}</i></span><span class="t">${esc(text) || 'Nothing written yet'}</span></button>`;
     let h = notices.map(m => `<p class="i-msg ${m.alarm ? 'alarm' : ''}">${esc(m.text)}</p>`).join('');
     if (down) h += `<p class="i-msg"><button class="btn sec" data-act="astext">Copy notes as text</button></p>`;
-    if (shown.length) h += `<p class="i-group">${todo ? `To check, ${todo} left` : `Round ${info.round - 1}, all checked`}</p>` + shown.map(o => row(order().indexOf(o), o.n, o.state === 'ok' ? 'ok' : '', WHAT[o.kind], statusOf(o), o.note, fillOf(o))).join('');
-    if (pins.length || overall.trim()) h += `<p class="i-group">New this round</p>` + pins.map((q, i) => row(order().indexOf(q), i + 1, 'new ' + q.kind, WHAT[q.kind], q.from ? 'Follow up' : '', q.note)).join('') + (overall.trim() ? row('overall', '·', '', 'Overall', '', overall) : '');
+    if (shown.length) h += `<p class="i-group">${todo ? `To check, ${todo} left` : `Round ${info.round - 1}, all checked`}</p>` + shown.map(o => row(order().indexOf(o), two(o.n), o.state === 'ok' ? 'ok' : '', WHAT[o.kind], statusOf(o), o.note, fillOf(o))).join('');
+    if (pins.length || overall.trim()) h += `<p class="i-group">New this round</p>` + pins.map((q, i) => row(order().indexOf(q), two(i + 1), 'new ' + q.kind, WHAT[q.kind], q.from ? 'Follow up' : '', q.note)).join('') + (overall.trim() ? row('overall', '·', '', 'Overall', '', overall) : '');
     if (!shown.length && !pins.length && !overall.trim()) h += `<p class="d-reply">Click or drag on the page to leave a note. Anything not tied to a spot goes in the overall note below.</p>`;
     B.innerHTML = h;
   } else if (live(p)) {
     const i = pins.indexOf(p), o = p.from && old.find(q => q.n === p.from);
-    H.innerHTML = `<div class="d-head"><span class="d-num ${p.kind}" data-dither>${i + 1}</span><div class="seg sm" role="group" aria-label="Note type">${['fix', 'ask', 'keep'].map(k => `<button class="${k}" data-act="kind" data-kind="${k}" aria-pressed="${k === p.kind}">${WHAT[k]}</button>`).join('')}</div>${close}</div>`;
+    H.innerHTML = `<div class="d-head"><span class="d-num ${p.kind}" data-dither>${two(i + 1)}</span><div class="seg sm" role="group" aria-label="Note type">${['fix', 'ask', 'keep'].map(k => `<button class="${k}" data-act="kind" data-kind="${k}" aria-pressed="${k === p.kind}">${WHAT[k]}</button>`).join('')}</div>${close}</div>`;
     B.innerHTML = (o ? `<div class="tl"><div class="tl-i now"><i></i><div class="tl-h"><span>Round ${info.round}</span><span>Your follow up, below</span></div></div>
       <div class="tl-i"><i></i><div class="tl-h"><span>${roundOf(o)}</span><span class="wd ${o.kind}">${WHAT[o.kind]}</span></div><p class="d-note">${esc(o.note)}</p>${o.reply ? `<div class="d-block"><p class="d-meta">Agent reply</p><p class="d-reply">${esc(o.reply)}</p></div>` : ''}</div></div>`
       : `<p class="d-reply">${HINT[p.kind]} It goes to the agent with this element's code and styles.</p>`)
       + `<div class="d-acts"><button class="btn txt" data-act="remove">Remove</button><button class="btn txt" data-act="rule" ${p.note.trim() ? '' : 'disabled'}>Save as rule</button></div>`;
   } else {
     const [cls, proof] = proofOf(p) || [], broken = p.keepBroken;
-    H.innerHTML = `<div class="d-head"><span class="d-num old${broken ? ' broken' : ''}${p.state === 'ok' ? ' ok' : ''}">${p.n}</span><span class="wd ${p.kind}" data-dither>${WHAT[p.kind]}</span><span class="${fillOf(p) ? 'wd ' + fillOf(p) : 'd-status'}" data-dither>${statusOf(p)}</span>${close}</div>`;
+    H.innerHTML = `<div class="d-head"><span class="d-num old${broken ? ' broken' : ''}${p.state === 'ok' ? ' ok' : ''}" data-dither>${esc(tagOf(p))}</span><span class="wd ${p.kind}" data-dither>${WHAT[p.kind]}</span><span class="${fillOf(p) ? 'wd ' + fillOf(p) : 'd-status'}" data-dither>${statusOf(p)}</span>${close}</div>`;
     B.innerHTML = `<div class="tl">
       <div class="tl-i now"><i></i><div class="tl-h"><span>Round ${info.round}</span><span>Agent</span></div>
         <div class="d-block"><p class="d-reply">${p.reply ? esc(p.reply) : 'No reply from the agent yet.'}</p></div>
@@ -825,13 +860,14 @@ function mark(ctx, p, n, s, X, Y) {
   const b = spot(p), c = token('--' + p.kind) || '#B83B2A', size = 24 * s, x = X(p.x), y = Y(p.y);
   ctx.fillStyle = ctx.strokeStyle = c; ctx.lineWidth = 2 * s;
   if (b) { const r = [X(b.x), Y(b.y), X(b.x + b.w) - X(b.x), Y(b.y + b.h) - Y(b.y)]; ctx.globalAlpha = .18; ctx.fillRect(...r); ctx.globalAlpha = 1; ctx.strokeRect(...r); }
-  else { ctx.globalAlpha = .35; ctx.beginPath(); ctx.arc(x, y, 8 * s, 0, 7); ctx.fill(); ctx.globalAlpha = 1; }
+  else { ctx.globalAlpha = .35; ctx.fillRect(x - 7 * s, y - 7 * s, 14 * s, 14 * s); ctx.globalAlpha = 1; }
   // The number sits in the margin beside the wash when there is one, so it never covers the words.
   const tx = b ? Math.max(size / 2, X(b.x) - size / 2 - 2 * s) : x, ty = b ? Y(b.y) + size / 2 : y - size / 2 - 4 * s;
-  ctx.beginPath(); ctx.arc(tx, ty, size / 2, 0, 7); ctx.fill();
-  ctx.strokeStyle = '#fff'; ctx.lineWidth = 2 * s; ctx.stroke();
-  ctx.font = `500 ${12 * s}px "IBM Plex Mono", monospace`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#fff'; ctx.fillText(n, tx, ty + .5 * s);
+  const sw = size, sh = size * .84;   // a square-cut stamp, like the one on screen
+  ctx.fillRect(tx - sw / 2, ty - sh / 2, sw, sh);
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 2 * s; ctx.strokeRect(tx - sw / 2, ty - sh / 2, sw, sh);
+  ctx.font = `500 ${11 * s}px "IBM Plex Mono", monospace`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#fff'; ctx.fillText(two(n), tx, ty + .5 * s);
 }
 function pictures() {
   const marked = sheets.map((sheet, page) => {
@@ -955,9 +991,9 @@ const Demo = (() => {
     await Promise.all(['400 16px Inter', '500 16px Inter', '600 16px Inter', '500 12px "IBM Plex Mono"'].map(f => document.fonts.load(f).catch(() => {})));
     const now = sheet(2), was = sheet(1), plot = { x:(L + 44) / W, y:466 / H, w:(R - L - 44) / W, h:264 / H };
     const pinsWas = [
-      { n:1, kind:'fix', ...plot, note:'Bars are too heavy. Use one ink and lighter gridlines.', reply:'Bars are now one ink at 22px wide, and the gridlines dropped to 7% black.', unchanged:true, visualChanged:true },
-      { n:2, kind:'keep', x:(L + 239) / W, y:304 / H, w:210 / W, h:76 / H, note:'Keep this row exactly as it is.', reply:'', unchanged:true, visualChanged:true, keepBroken:true },
-      { n:3, kind:'ask', x:(L + 44 + 9 * 70.15) / W, y:560 / H, w:140 / W, h:150 / H, note:'Why do weeks 36 and 37 dip?', reply:'The Rotterdam lane closed from 2 to 10 September. A footnote under the chart now says so.', unchanged:true, visualChanged:true },
+      { n:1, kind:'fix', ...plot, element:{ tag:'svg' }, note:'Bars are too heavy. Use one ink and lighter gridlines.', reply:'Bars are now one ink at 22px wide, and the gridlines dropped to 7% black.', unchanged:true, visualChanged:true },
+      { n:2, kind:'keep', element:{ tag:'div', cls:'stat' }, x:(L + 239) / W, y:304 / H, w:210 / W, h:76 / H, note:'Keep this row exactly as it is.', reply:'', unchanged:true, visualChanged:true, keepBroken:true },
+      { n:3, kind:'ask', element:{ tag:'rect' }, x:(L + 44 + 9 * 70.15) / W, y:560 / H, w:140 / W, h:150 / H, note:'Why do weeks 36 and 37 dip?', reply:'The Rotterdam lane closed from 2 to 10 September. A footnote under the chart now says so.', unchanged:true, visualChanged:true },
     ].map(p => ({ ...p, page:0, id:`r1-p${p.n}`, originRound:1, origN:p.n, keepBroken:!!p.keepBroken, status:p.kind === 'keep' ? 'locked' : 'open' }));
     // Last round's close-ups, cut from the Round 1 sheet the way pictures() cuts them.
     const crops = Object.fromEntries(pinsWas.map(p => {
