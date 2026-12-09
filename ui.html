@@ -32,6 +32,16 @@ textarea { font:inherit; color:inherit; }
 :focus-visible { outline:2px solid color-mix(in srgb, var(--ink) 40%, transparent); outline-offset:2px; border-radius:6px; }
 [hidden] { display:none !important; }
 .fix { --c:var(--fix); } .ask { --c:var(--ask); } .keep { --c:var(--keep); }
+/* Word fills: one flat, square-cut block of ink behind a status word. Ochre is deepened a quarter toward ink so paper text holds 4.5:1. */
+.wd { display:inline-block; padding:1px 5px; border-radius:0; background:var(--c); color:var(--raised); font:500 12px/16px var(--sans); letter-spacing:0; white-space:nowrap; }
+.wd.ask { background:color-mix(in srgb, var(--ask) 75%, var(--ink)); }
+.wd.broken { --c:var(--fix); } .wd.ink { --c:var(--ink); }
+/* The dither reveal: each letter passes ░ ▒ ▓ █ in its own colour, so it reads on paper and on a word fill alike. */
+.ch[data-s] { -webkit-text-fill-color:transparent; text-shadow:none; }
+.ch[data-s="1"] { background:conic-gradient(currentColor 0 25%, transparent 0) 0 0 / 2px 2px; }
+.ch[data-s="2"] { background:repeating-conic-gradient(currentColor 0 25%, transparent 0 50%) 0 0 / 2px 2px; }
+.ch[data-s="3"] { background:conic-gradient(transparent 0 25%, currentColor 0) 0 0 / 2px 2px; }
+.ch[data-s="4"] { background:currentColor; }
 
 /* The desk and the window */
 #desk { height:100dvh; padding:12px; }
@@ -134,7 +144,6 @@ body.open #insp { transform:none; visibility:visible; box-shadow:-16px 0 40px -2
 .d-num.ok { color:var(--ink-3); box-shadow:inset 0 0 0 1px var(--hair); }
 .d-kind, .d-title { font-weight:500; font-size:14px; letter-spacing:-.005em; }
 .d-status { color:var(--ink-3); }
-.d-status.alarm { color:var(--alarm); }
 .d-x { margin-left:auto; flex:none; width:28px; height:28px; border-radius:7px; display:grid; place-items:center; color:var(--ink-3); transition:background var(--t-out) var(--ease), color var(--t-out) var(--ease); }
 .d-x:hover { background:var(--recess); color:var(--ink); }
 .d-meta { margin:0 0 4px; color:var(--ink-3); font-size:12px; }
@@ -153,6 +162,7 @@ body.open #insp { transform:none; visibility:visible; box-shadow:-16px 0 40px -2
 .tl-i.now > i { background:var(--ink); box-shadow:none; }
 .tl-h { display:flex; justify-content:space-between; margin-bottom:8px; color:var(--ink-2); font-size:12px; }
 .tl-h span + span { color:var(--ink-3); }
+.tl-h .wd { color:var(--raised); }
 .tl .d-note { font-size:14px; }
 .i-msg { margin:0 0 14px; color:var(--ink-2); line-height:1.5; }
 .i-msg.alarm { color:var(--alarm); }
@@ -164,7 +174,7 @@ body.open #insp { transform:none; visibility:visible; box-shadow:-16px 0 40px -2
 .row .n.new { color:var(--c); font-weight:500; }
 .row .k { font-size:13.5px; }
 .row .k i { font-style:normal; color:var(--ink-3); }
-.row .k i.alarm { color:var(--alarm); }
+.row .k i.wd { margin-left:2px; color:var(--raised); }
 .row .t { grid-column:2; margin-top:2px; color:var(--ink-3); font-size:12.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .row.ok .k { color:var(--ink-3); }
 
@@ -207,9 +217,7 @@ body.slip #dock { opacity:0; pointer-events:none; }
 .rc-head { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; }
 .rc-head h2 { margin:0; font-weight:500; font-size:16px; letter-spacing:-.01em; overflow-wrap:anywhere; }
 .rc-sub { margin:4px 0 0; color:var(--ink-3); font:400 11.5px/1.4 var(--mono); }
-.rc-stamp { flex:none; padding:4px 9px; border:1.5px solid color-mix(in srgb, var(--keep) 75%, transparent); border-radius:5px; color:var(--keep); font:500 12px/1 var(--mono); transform:rotate(-7deg); opacity:.9; }
-#receipt.on .rc-stamp { animation:stamp 300ms var(--ease) 260ms both; }
-@keyframes stamp { from { opacity:0; transform:rotate(-7deg) scale(1.35); } }
+.rc-stamp { flex:none; margin-top:2px; font-family:var(--mono); }
 .rc-rows { margin:20px 0 0; padding:14px 0 0; border-top:1px solid var(--hair); }
 .rc-rows div { display:flex; align-items:baseline; gap:8px; padding:3px 0; }
 .rc-rows dt { display:flex; align-items:center; gap:8px; }
@@ -221,6 +229,14 @@ body.slip #dock { opacity:0; pointer-events:none; }
 .rc-path { margin:16px 0 0; padding:10px 12px; border-radius:7px; background:var(--recess); color:var(--ink-2); font:400 11.5px/1.5 var(--mono); overflow-wrap:anywhere; user-select:text; }
 .rc-line { margin:12px 0 0; color:var(--ink-2); }
 .rc-acts { display:flex; justify-content:flex-end; gap:6px; margin-top:18px; }
+
+/* The leader: one 1px line in the note's ink, from its dot on the page to a target ring seated on the inspector's edge. */
+#leader { position:absolute; inset:0; z-index:7; width:100%; height:100%; overflow:visible; pointer-events:none; opacity:0; transition:opacity var(--t-out) var(--ease); }
+#leader.on { opacity:1; transition-duration:var(--t-in); }
+#leader path { fill:none; stroke:var(--c); stroke-width:1; }
+#leader .ring { fill:var(--paper); stroke:var(--c); stroke-width:1; }
+#leader .dot { fill:var(--c); }
+#leader.broken { --c:var(--fix); }
 
 @media (max-width:760px) {
   #desk { padding:6px; }
@@ -240,6 +256,7 @@ body.slip #dock { opacity:0; pointer-events:none; }
   .grab { display:block; width:36px; height:4px; margin:8px auto -4px; border-radius:2px; background:var(--hair); }
   #i-head { padding:10px 10px 0 16px; } #i-body { padding:18px 16px 16px; } #i-foot { padding:0 12px calc(12px + env(safe-area-inset-bottom)); }
   #receipt { bottom:16px; padding:22px 20px 16px; }
+  #leader { display:none; }
 }
 @media (prefers-reduced-motion:reduce) {
   *, *::before, *::after { transition-duration:1ms !important; animation:none !important; }
@@ -288,9 +305,10 @@ body.slip #dock { opacity:0; pointer-events:none; }
       </div>
     </div>
   </aside>
+  <svg id="leader" aria-hidden="true"><path/><circle class="ring" r="4.5"/><circle class="dot" r="1.5"/></svg>
   <div id="scrim" hidden></div>
   <section id="receipt" role="dialog" aria-modal="true" aria-labelledby="rc-name" hidden>
-    <header class="rc-head"><div><h2 id="rc-name"></h2><p class="rc-sub" id="rc-sub"></p></div><span class="rc-stamp" id="rc-stamp">Sent</span></header>
+    <header class="rc-head"><div><h2 id="rc-name"></h2><p class="rc-sub" id="rc-sub"></p></div><span class="rc-stamp wd keep" id="rc-stamp">Sent</span></header>
     <dl class="rc-rows" id="rc-rows"></dl>
     <p class="rc-path" id="rc-path"></p>
     <p class="rc-line" id="rc-line"></p>
@@ -369,8 +387,53 @@ function layout() {
   $('#stage').style.setProperty('--shift', shift + 'px');
   $('#dock').style.setProperty('--dshift', (wide ? -side / 2 : 0) + 'px');
   dock();
+  const key = `${!!mode}|${shift}`;   // the inspector or the page is about to glide: drop the leader until both settle
+  if (key !== glideKey) { glideKey = key; gliding = true; clearTimeout(glideT); glideT = setTimeout(() => { gliding = false; queueLeader(); }, still.matches ? 20 : 240); }
+  queueLeader();
 }
 addEventListener('resize', layout);
+
+// The leader: from the selected dot, a 45° run up or down to the inspector header's level, then level into a target ring
+// seated on the inspector's left hairline. Hidden while anything glides, during Wipe, on a phone, or off screen.
+let leaderRaf = 0, gliding = false, glideKey = '', glideT;
+function queueLeader() { cancelAnimationFrame(leaderRaf); leaderRaf = requestAnimationFrame(leader); }
+function leader() {
+  const svg = $('#leader'), p = current, m = p?.marker, head = $('#i-head .d-head');
+  const off = () => svg.classList.remove('on');
+  if (mode !== 'pin' || !m?.isConnected || !head || wipe || gliding || narrow.matches || document.body.classList.contains('slip')) return off();
+  // The ring's x comes from layout, not the transformed rect, so a glide still in flight can never throw it off.
+  const W = $('#win').getBoundingClientRect(), C = $('#canvas').getBoundingClientRect(), I = { left:W.left + $('#win').clientWidth - $('#insp').offsetWidth }, d = m.getBoundingClientRect(), h = head.getBoundingClientRect();
+  const px = d.left + d.width / 2 - W.left, py = d.top + d.height / 2 - W.top, r0 = d.width / 2 + 3;
+  const rx = Math.round(I.left - W.left) + .5, ry = Math.floor(h.top + h.height / 2 - W.top) + .5, end = rx - 4.5;
+  if (py < C.top - W.top + 8 || py > C.bottom - W.top - 8 || px > end - r0 - 12) return off();
+  // The angled run is 45° up to 48px across; a longer climb steepens so it stays near the margin instead of slashing the page.
+  const dy = ry - py, kx = px + Math.min(Math.abs(dy), 48), f = n => n.toFixed(2);
+  let path;
+  if (Math.abs(dy) > r0 + 6 && kx < end - 24) { const l = Math.hypot(kx - px, dy); path = `M${f(px + (kx - px) / l * r0)} ${f(py + dy / l * r0)}L${f(kx)} ${ry}H${end}`; }
+  else { const dx = end - px, l = Math.hypot(dx, dy) || 1; path = `M${f(px + dx / l * r0)} ${f(py + dy / l * r0)}L${end} ${ry}`; }
+  svg.querySelector('path').setAttribute('d', path);
+  svg.querySelectorAll('circle').forEach(c => { c.setAttribute('cx', rx); c.setAttribute('cy', ry); });
+  svg.setAttribute('class', `on ${p.keepBroken ? 'broken' : p.kind}`);
+}
+$('#canvas').addEventListener('scroll', queueLeader, { passive:true });
+
+// The dither reveal: letters resolve left to right behind a 4-cell ░ ▒ ▓ █ front, 14ms a letter and never over 280ms in all.
+const decoding = new WeakMap();
+function dither(node, text = node.textContent, delay = 0) {
+  cancelAnimationFrame(decoding.get(node));
+  node.textContent = text;
+  if (still.matches || !text.trim()) return;
+  const chars = [];
+  node.textContent = '';
+  for (const c of text) { if (c === ' ') { node.append(' '); continue; } const s = el('span', 'ch', c); s.dataset.s = '0'; chars.push(s); node.append(s); }
+  const ms = Math.min(14, 280 / (chars.length + 4)), t0 = performance.now() + delay;
+  const tick = now => {
+    const p = (now - t0) / ms;
+    chars.forEach((c, i) => { if (i < p - 4) c.removeAttribute('data-s'); else c.dataset.s = i < p ? 1 + Math.min(3, (p - i) | 0) : 0; });
+    if (p - 4 < chars.length) decoding.set(node, requestAnimationFrame(tick)); else decoding.delete(node);
+  };
+  decoding.set(node, requestAnimationFrame(tick));
+}
 
 function draw(fresh) {
   document.querySelectorAll('.wash,.pin').forEach(n => n.remove());
@@ -394,7 +457,7 @@ function draw(fresh) {
     if (b) { b.onpointerdown = e => e.stopPropagation(); b.onclick = () => select(o); }
   });
   pins.forEach((p, i) => { const b = put(p, i + 1, p.kind, `Note ${i + 1}, ${WHAT[p.kind]}: ${p.note || 'nothing written yet'}`); if (b) drag(b, p); });
-  dock();
+  dock(); queueLeader();
 }
 function dock() {
   const n = pins.length + (overall.trim() ? 1 : 0), any = n || old.some(o => o.state);
@@ -415,6 +478,8 @@ function proofOf(o) {
   return null;
 }
 const statusOf = o => (o.state === 'ok' ? 'Accepted' : o.keepBroken ? 'Keep broken' : o.kind === 'keep' ? 'Holding' : 'To check');
+const fillOf = o => (o.state === 'ok' ? 'ink' : o.keepBroken ? 'broken' : '');   // only settled or broken states get a word fill
+let headFor = null;
 const roundOf = o => `Round ${o.originRound || info.round - 1}`;
 
 function renderInsp() {
@@ -425,23 +490,23 @@ function renderInsp() {
   if (mode === 'list') {
     const shown = old.filter(o => o.state !== 're'), todo = old.filter(o => !o.state).length;
     H.innerHTML = `<div class="d-head"><span class="d-title">Notes</span><span class="d-status">${order().length + (overall.trim() ? 1 : 0)}</span>${close}</div>`;
-    const row = (i, n, look, k, st, text, alarm) => `<button class="row ${look}" data-act="row" data-i="${i}"><span class="n ${look}">${n}</span><span class="k">${k} <i class="${alarm ? 'alarm' : ''}">${st}</i></span><span class="t">${esc(text) || 'Nothing written yet'}</span></button>`;
+    const row = (i, n, look, k, st, text, fill) => `<button class="row ${look}" data-act="row" data-i="${i}"><span class="n ${look}">${n}</span><span class="k">${k} <i class="${fill ? 'wd ' + fill : ''}">${st}</i></span><span class="t">${esc(text) || 'Nothing written yet'}</span></button>`;
     let h = notices.map(m => `<p class="i-msg ${m.alarm ? 'alarm' : ''}">${esc(m.text)}</p>`).join('');
     if (down) h += `<p class="i-msg"><button class="btn sec" data-act="astext">Copy notes as text</button></p>`;
-    if (shown.length) h += `<p class="i-group">${todo ? `To check, ${todo} left` : `Round ${info.round - 1}, all checked`}</p>` + shown.map(o => row(order().indexOf(o), o.n, o.state === 'ok' ? 'ok' : '', WHAT[o.kind], statusOf(o), o.note, o.keepBroken)).join('');
+    if (shown.length) h += `<p class="i-group">${todo ? `To check, ${todo} left` : `Round ${info.round - 1}, all checked`}</p>` + shown.map(o => row(order().indexOf(o), o.n, o.state === 'ok' ? 'ok' : '', WHAT[o.kind], statusOf(o), o.note, fillOf(o))).join('');
     if (pins.length || overall.trim()) h += `<p class="i-group">New this round</p>` + pins.map((q, i) => row(order().indexOf(q), i + 1, 'new ' + q.kind, WHAT[q.kind], q.from ? 'Follow up' : '', q.note)).join('') + (overall.trim() ? row('overall', '·', '', 'Overall', '', overall) : '');
     if (!shown.length && !pins.length && !overall.trim()) h += `<p class="d-reply">Click or drag on the page to leave a note. Anything not tied to a spot goes in the overall note below.</p>`;
     B.innerHTML = h;
   } else if (live(p)) {
     const i = pins.indexOf(p), o = p.from && old.find(q => q.n === p.from);
-    H.innerHTML = `<div class="d-head"><span class="d-num ${p.kind}">${i + 1}</span><div class="seg sm" role="group" aria-label="Note type">${['fix', 'ask', 'keep'].map(k => `<button class="${k}" data-act="kind" data-kind="${k}" aria-pressed="${k === p.kind}">${WHAT[k]}</button>`).join('')}</div>${close}</div>`;
+    H.innerHTML = `<div class="d-head"><span class="d-num ${p.kind}" data-dither>${i + 1}</span><div class="seg sm" role="group" aria-label="Note type">${['fix', 'ask', 'keep'].map(k => `<button class="${k}" data-act="kind" data-kind="${k}" aria-pressed="${k === p.kind}">${WHAT[k]}</button>`).join('')}</div>${close}</div>`;
     B.innerHTML = (o ? `<div class="tl"><div class="tl-i now"><i></i><div class="tl-h"><span>Round ${info.round}</span><span>Your follow up, below</span></div></div>
-      <div class="tl-i"><i></i><div class="tl-h"><span>${roundOf(o)}</span><span>${WHAT[o.kind]}</span></div><p class="d-note">${esc(o.note)}</p>${o.reply ? `<div class="d-block"><p class="d-meta">Agent reply</p><p class="d-reply">${esc(o.reply)}</p></div>` : ''}</div></div>`
+      <div class="tl-i"><i></i><div class="tl-h"><span>${roundOf(o)}</span><span class="wd ${o.kind}">${WHAT[o.kind]}</span></div><p class="d-note">${esc(o.note)}</p>${o.reply ? `<div class="d-block"><p class="d-meta">Agent reply</p><p class="d-reply">${esc(o.reply)}</p></div>` : ''}</div></div>`
       : `<p class="d-reply">${HINT[p.kind]} It goes to the agent with this element's code and styles.</p>`)
       + `<div class="d-acts"><button class="btn txt" data-act="remove">Remove</button><button class="btn txt" data-act="rule" ${p.note.trim() ? '' : 'disabled'}>Save as rule</button></div>`;
   } else {
     const [cls, proof] = proofOf(p) || [], broken = p.keepBroken;
-    H.innerHTML = `<div class="d-head"><span class="d-num old${broken ? ' broken' : ''}${p.state === 'ok' ? ' ok' : ''}">${p.n}</span><span class="d-kind">${WHAT[p.kind]}</span><span class="d-status${broken ? ' alarm' : ''}">${statusOf(p)}</span>${close}</div>`;
+    H.innerHTML = `<div class="d-head"><span class="d-num old${broken ? ' broken' : ''}${p.state === 'ok' ? ' ok' : ''}">${p.n}</span><span class="wd ${p.kind}" data-dither>${WHAT[p.kind]}</span><span class="${fillOf(p) ? 'wd ' + fillOf(p) : 'd-status'}" data-dither>${statusOf(p)}</span>${close}</div>`;
     B.innerHTML = `<div class="tl">
       <div class="tl-i now"><i></i><div class="tl-h"><span>Round ${info.round}</span><span>Agent</span></div>
         <div class="d-block"><p class="d-reply">${p.reply ? esc(p.reply) : 'No reply from the agent yet.'}</p></div>
@@ -454,7 +519,9 @@ function renderInsp() {
     beforeAfter(p, $('#wp-slot'));
   }
   if (foot) composer();
-  dock();
+  if (mode === 'pin' && headFor !== p) H.querySelectorAll('[data-dither]').forEach(n => dither(n));   // a new pin's label decodes in
+  headFor = mode === 'pin' ? p : null;
+  dock(); queueLeader();
 }
 
 // Before and after for one old note: last round's close-up against the same crop of this round, marked the same way.
@@ -602,7 +669,9 @@ function notice(text, alarm) { notices = notices.filter(m => m.text !== text && 
 function link() {
   const s = $('#status'), first = notices[0];
   const conn = demo ? 'Demo. Run pin <file> to review your own page.' : down ? 'Disconnected' : sent && waiting ? 'Sent to the agent' : waiting ? 'Agent waiting' : 'No agent connected';
-  s.textContent = first ? first.text : conn; s.title = s.textContent; s.className = down || first?.alarm ? 'alarm' : '';
+  const text = first ? first.text : conn;
+  if (s.dataset.text !== text) { s.dataset.text = text; dither(s, text); }
+  s.title = text; s.className = down || first?.alarm ? 'alarm' : '';
 }
 
 const step = d => { const all = order(); if (all.length) select(all[(all.indexOf(current) + d + all.length) % all.length]); };
@@ -654,7 +723,7 @@ function drag(m, p) {
   m.onpointermove = e => {
     if (!start) return; const now = at(sheets[p.page], e); if (!moved && !far(start, now)) return;
     moved = true; p.x = Math.min(1 - p.w, Math.max(0, p.x + now.x - start.x)); p.y = Math.min(1 - p.h, Math.max(0, p.y + now.y - start.y)); start = now;
-    m.style.left = pct(p.x); m.style.top = pct(p.y);
+    m.style.left = pct(p.x); m.style.top = pct(p.y); queueLeader();
   };
   m.onpointerup = e => { e.stopPropagation(); if (!start) return; start = null; if (moved) { changed(); select(p); } else select(p, !narrow.matches); };
   m.onpointercancel = () => { start = null; draw(); };
@@ -682,7 +751,7 @@ $('#t-zoom').onclick = () => setZoom(ZOOMS[(ZOOMS.indexOf(zoom) + 1) % ZOOMS.len
 function setWipe(on, f = .5) {
   if (!info.hasOldPages) return;
   wipe = on; const paper = $('#paper');
-  paper.classList.toggle('wiping', on); paper.style.setProperty('--f', on ? f : 0); toggle('#t-wipe', on);
+  paper.classList.toggle('wiping', on); paper.style.setProperty('--f', on ? f : 0); toggle('#t-wipe', on); queueLeader();
 }
 function vellum() {
   const col = el('div'), paper = $('#paper'); col.id = 'vcol';
@@ -696,7 +765,7 @@ function vellum() {
     if (!knob.hasPointerCapture(e.pointerId)) return;
     if (!moved && Math.abs(e.clientX - x0) < 4) return;
     moved = true; const r = paper.getBoundingClientRect(), v = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
-    if (!wipe && v > .01) { wipe = true; paper.classList.add('wiping'); toggle('#t-wipe', true); }
+    if (!wipe && v > .01) { wipe = true; paper.classList.add('wiping'); toggle('#t-wipe', true); queueLeader(); }
     paper.style.setProperty('--f', v);
   };
   knob.onpointerup = () => { paper.classList.remove('drag'); if (!moved) return setWipe(!wipe); if (f() < .02) setWipe(false); };
@@ -812,8 +881,8 @@ function receipt(path, line, copied) {
   lastSave = { path, line };
   const count = k => pins.filter(p => p.kind === k).length, broken = old.filter(o => o.keepBroken).length, ok = old.filter(o => o.state === 'ok').length;
   const when = new Date(), date = when.toLocaleDateString('en-GB', { day:'numeric', month:'short', year:'numeric' }), time = when.toLocaleTimeString('en-GB', { hour:'2-digit', minute:'2-digit' });
-  $('#rc-name').textContent = info.name; $('#rc-sub').textContent = `Round ${info.round} · ${date}, ${time}`;
-  $('#rc-stamp').textContent = waiting || demo ? 'Sent' : 'Saved';
+  $('#rc-sub').textContent = `Round ${info.round} · ${date}, ${time}`;
+  dither($('#rc-name'), info.name, 120); dither($('#rc-stamp'), waiting || demo ? 'Sent' : 'Saved', 300);   // both decode as the slip rises
   const row = (label, n, cls = '', dot = '') => `<div class="${cls}"><dt>${dot ? `<i class="${dot}"></i>` : ''}${label}</dt><span class="lead"></span><dd>${n}</dd></div>`;
   $('#rc-rows').innerHTML = row('Fix', count('fix'), '', 'fix') + row('Explain', count('ask'), '', 'ask') + row('Keep', count('keep'), '', 'keep')
     + (overall.trim() ? row('Overall note', 1) : '') + '<hr>'
