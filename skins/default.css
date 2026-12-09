@@ -1,17 +1,17 @@
-/* Default skin: the v0.4 tokens from ui.html. Not loaded by ui.html yet; Phase 2 reads skins through GET /skins/<name>.css. Copy to ~/.pin-quiver/skins/<name>.css to make your own. */
+/* Porch Ink & Sage: the default skin. ui.html carries these same values inline, so the page never flashes unskinned.
+   Copy this file to ~/.pin-quiver/skins/<name>.css to make your own; every name below is one job. */
 :root {
-  --surface-stage:#d3e6fb;                                   /* light blue: where the reviewed page sits */
-  --surface-paper:#fff;
-  --surface-rail:#07040f; --surface-rail-top:#171031; --surface-raised:#241a4e; --surface-raised-top:#3b2d78; --surface-control:#1c1638; --surface-field:#000;   /* black glass: rail -> selected row and buttons */
-  --edge:#574c86; --shine:#ffffff40;                         /* the rim of a control, and light caught along its top */
-  --text:#fff; --text-quiet:#c3bde0; --ink:#05202b;
-  --accent:#7fe0ff;                                          /* lit cyan: what is selected, the way forward (Send) and keyboard focus */
-  --type-fix:#ff6f7d; --type-ask:#ffc24d; --type-keep:#57d19b;   /* what a note asks for */
-  --type-old:#a99dd6;                                        /* a note from last round */
-  --wash:22%; --wash-selected:36%;                           /* how strongly a mark tints the page */
-  --radius-control:.5rem; --radius-box:.75rem; --radius-mark:.1875rem;
-  --size-body:.9375rem; --size-small:.8125rem;
-  --lift-low:0 .125rem .375rem #1b124059;                    /* a number tag sitting on the page */
-  --font-text:"Exo 2", system-ui, sans-serif;           /* everything that is read or pressed */
-  --font-head:"Orbitron", var(--font-text);              /* the file name and the list headings */
+  --desk:#5E6F64;                      /* sage: the desk around the window */
+  --paper:#EFECE6;                     /* warm archival paper: the window itself */
+  --recess:#E5E2DB;                    /* recessed: the composer, the active row */
+  --raised:#FBFAF7;                    /* lifted: pressed segment, popover, the proof slip */
+  --ink:#1C2B26;                       /* deep forest ink: text, primary action, selection */
+  --ink-2:rgba(28,43,38,.66); --ink-3:rgba(28,43,38,.46); --hair:rgba(28,43,38,.10);
+  --on-ink:#EFECE6;                    /* text on ink */
+  --fix:#B83B2A;                       /* terracotta: a note that asks for a fix */
+  --ask:#B57A1A;                       /* ochre: a note that asks for an explanation */
+  --keep:#2E6F52;                      /* moss: a note that locks something as it is */
+  --alarm:#A4553A;                     /* clay: a Keep that broke, and radar or lint marks. The only alarm. */
+  --glass:rgba(239,236,230,.82);       /* the floating dock */
+  --window-edge:rgba(20,30,26,.32); --window-drop:rgba(20,30,26,.35);
 }

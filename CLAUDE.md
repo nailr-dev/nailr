@@ -8,9 +8,9 @@
   - `format.js`: `formatNotesMd` (<= 1.5 KB per pin), `validateReplies`, `appendDesignRule`.
   - `platform.js`: open URL and read clipboard on macOS, Linux and Windows.
   - `png.js`: pure-Node PNG decode/encode so KEEP pictures are measured in Node, the same way every round.
-- Flow: `pin.js` render() -> capture -> `roundHash` + `buildLedger(all rounds, pages, pixAt)` + `unrequestedChanges` -> `/info`. `/save` -> `formatNotesMd` + `pins.json` (schema 2: `boxes`, `pins[].pix/element/id`, `carried` ledger statuses).
-- `skins/default.css` and `macros.json`: Phase 2 seams, served by `/skins/:name.css` and `/info.macros`. User copies in `~/.pin-quiver/` win.
-- `ui.html`: Single-file vanilla JS review interface (Phase 2 UI/brand overhaul target; tokenized skin seam in `skins/` and `~/.pin-quiver/skins/`).
+- Flow: `pin.js` render() -> capture -> `roundHash` + `buildLedger(all rounds, pages, pixAt)` + `unrequestedChanges` -> `/info` (incl. `hasOldPages`). `/save` -> `formatNotesMd` + `pins.json` (schema 2: `boxes`, `pins[].pix/element/id`, `carried` ledger statuses) + unmarked `page-N.png` for next round's wipe, served by `GET /old-page/:i` (falls back to `marked-page-N.png`).
+- `skins/default.css` (Porch Ink & Sage) and `skins/alabaster.css` (Apple Alabaster), plus `macros.json`: served by `/skins/:name.css` and `/info.macros`. User copies in `~/.pin-quiver/` win. Every skin sets the same token names (`--desk --paper --recess --raised --ink* --fix --ask --keep --alarm --glass`).
+- `ui.html`: single-file vanilla JS. Sage desk, paper window, 44px top bar (Radar · Lint · Wipe · Skin · zoom), floating dock (Fix/Explain/Keep · Notes · Send), slide-over inspector (dotted Round timeline, inline before/after, `/` composer, ref paste), full-page vellum wipe (`--f` on `#paper`), proof slip on Send. No `?t=` = Demo Mode (canvas-drawn specimen, no network). Fonts: Inter 400/500/600 + IBM Plex Mono 400/500 in `fonts/` (OFL, from Fontsource), loaded by relative URL so file:// works.
 - `pdf.py`: Optional `pypdfium2` PDF renderer (fast path when `.venv` exists; Phase 1 adds zero-Python `pdfjs-dist` fallback inside Playwright Chrome).
 - `bench/run.js` + `bench/fixtures/`: zero-LLM deterministic tests (unit tests for `lib/`, Playwright capture smoke tests, a two-round `pin.js` server test).
 - `RESEARCH.md` & `BUILD-BRIEF.md`: Locked product research dossier and v1/v2 technical architecture.
@@ -30,6 +30,9 @@
 
 - 2026-12-09 · Claude Opus 5.5 · Phase 1 engine split into `lib/` with `bench/`. KEEP pictures (`pix`) are computed in Node from the unmarked page PNG on both rounds, not sent by `ui.html`, so both sides use one method (a canvas vs Node mismatch would raise false KEEP alarms). Ledger items are renumbered 1..k for the UI; last round's own pins come first so their numbers still match `replies.json`. Rollback: `git revert` the Phase 1 commit; pins.json v1 files still load in either version.
 
+- 2026-12-09 · Claude Opus 5.5 · Phase 2 UI: Option A shell (sage desk, dock, slide-over) blended with Option C's dotted Round timeline. Full-page wipe overlays last round's unmarked page per sheet with one CSS number `--f` (registered via `@property`) so drag, W and the edge tab share one state and the line never drifts from the clip. New-round pins are filled kind dots; last-round pins are hollow ink rings, a broken Keep a clay ring, so the only alarm colour stays on regressions. All font faces preload at start because a `--wait` send exits the server before the proof slip renders. Rollback: `git revert` the Phase 2 commit; pins.json is unchanged (only an extra `page-N.png` per round).
+
 ## VERIFY
 - `node pin.js --help` -> prints usage and exits 0.
 - `node bench/run.js` -> `24 passed, 0 failed, 0 skipped` in under 10 s, exit 0. Needs Chrome or Edge; otherwise set `PIN_CHROME_PATH` (for example Brave: `/Applications/Brave Browser.app/Contents/MacOS/Brave Browser`). Without a browser the 5 browser tests print SKIP loudly.
+- `ui.html` opened from disk (no `?t=`) -> Demo Mode on Round 2 with zero console errors; W pulls Round 1 over the page.

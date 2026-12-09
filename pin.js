@@ -151,6 +151,9 @@ const macros = () => readJson(path.join(home, 'macros.json')) || readJson(path.j
     last = { pins: ledger, overall: lastR.overall || '', overallReply: String(replies.overall ?? ''), changed: lastR.hash !== hash };
     unrequested = D.unrequestedChanges(lastR.boxes, pages, ledger.filter(p => own.has(p.id)));
   }
+  // Last round's unmarked pages, for the full-page wipe. Older rounds saved only marked pages, so those stand in.
+  const oldPage = i => lastDir && [`page-${i + 1}.png`, `marked-page-${i + 1}.png`].map(f => path.join(lastDir, f)).find(f => fs.existsSync(f));
+  const hasOldPages = pages.some((_, i) => oldPage(i));
   const labelOf = o => (o.originRound === lastR?.round ? String(o.origN) : `round ${o.originRound} pin ${o.origN}`);
   const r4 = v => +(+v).toFixed(4);
 
@@ -160,7 +163,7 @@ const macros = () => readJson(path.join(home, 'macros.json')) || readJson(path.j
       name: file ? path.basename(file) : target, wait, live, route, round: rounds().length + 1,
       pages: pages.map(p => ({ w: p.w || 0, joined: !!p.joined, boxes: p.boxes.map(b => [b.x, b.y, b.w, b.h].map(r4)) })),
       draft, last: last && { ...last, pins: last.pins.map(({ pix, anchor, ...p }) => p) },
-      unrequested, lint: lintList.map(l => ({ ...l, x: r4(l.x), y: r4(l.y), w: r4(l.w), h: r4(l.h) })), replyWarning, skins: skins(), macros: macros(),
+      unrequested, lint: lintList.map(l => ({ ...l, x: r4(l.x), y: r4(l.y), w: r4(l.w), h: r4(l.h) })), replyWarning, skins: skins(), macros: macros(), hasOldPages,
     };
   };
 
@@ -168,6 +171,7 @@ const macros = () => readJson(path.join(home, 'macros.json')) || readJson(path.j
     const round = rounds().length + 1, stamp = new Date().toISOString().replace(/[:.]/g, '-'), dir = path.join(store, `${name}-${stamp}`);
     fs.mkdirSync(dir, { recursive: true });
     sheets.forEach((s, i) => s && fs.writeFileSync(`${dir}/marked-page-${i + 1}.png`, png(s)));
+    pages.forEach((pg, i) => pg.type === 'image/png' && fs.writeFileSync(`${dir}/page-${i + 1}.png`, pg.data));   // unmarked, for next round's wipe
     const part = ext === '.pdf' || pages.length === 1 ? 'page' : 'part';
     const blocks = pins.map((p, i) => {
       const n = i + 1, all = pages[p.page].boxes, boxes = D.under(all, p), old = p.from && ledger.find(o => o.n === p.from);
@@ -237,10 +241,11 @@ const macros = () => readJson(path.join(home, 'macros.json')) || readJson(path.j
     clearTimeout(closing);
     const send = (type, body) => { res.writeHead(200, { 'content-type': type, 'cache-control': 'no-store' }); res.end(body); };
     const body = then => { const chunks = []; let size = 0; req.on('data', c => { size += c.length; if (size > 120e6) req.destroy(); else chunks.push(c); }); req.on('end', () => { try { then(JSON.parse(Buffer.concat(chunks))); } catch (e) { console.error(e); res.writeHead(500); res.end(e.message); } }); };
-    const m = u.pathname.match(/^\/page\/(\d+)$/), old = u.pathname.match(/^\/old\/(\d+)$/), ref = u.pathname.match(/^\/ref\/([^/]+)$/);
+    const m = u.pathname.match(/^\/page\/(\d+)$/), oldPg = u.pathname.match(/^\/old-page\/(\d+)$/), old = u.pathname.match(/^\/old\/(\d+)$/), ref = u.pathname.match(/^\/ref\/([^/]+)$/);
     if (u.pathname === '/') return send('text/html; charset=utf-8', fs.readFileSync(path.join(__dirname, 'ui.html')));
     if (u.pathname === '/info') return send('application/json', JSON.stringify(info()));
     if (m && pages[m[1]]) return send(pages[m[1]].type, pages[m[1]].data);
+    if (oldPg) { const f = oldPage(+oldPg[1]); return f ? send('image/png', fs.readFileSync(f)) : file404(); }
     if (old && req.method === 'GET') {   // last round's close-up, for the before/after view
       const o = ledger.find(p => p.n === +old[1]), f = o && all.some(r => r.src === o.src) && path.join(store, o.src, `pin-${o.origN}.png`);
       return f && fs.existsSync(f) ? send('image/png', fs.readFileSync(f)) : file404();

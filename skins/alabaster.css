@@ -1,0 +1,16 @@
+/* Apple Alabaster: neutral warm stone desk, frosted alabaster window, charcoal ink. Same names as default.css. */
+:root {
+  --desk:#E6E4DF;                      /* neutral warm stone */
+  --paper:#FAF9F6;                     /* frosted alabaster */
+  --recess:#EFEEEA;
+  --raised:#FFFFFF;
+  --ink:#18191A;                       /* charcoal */
+  --ink-2:rgba(24,25,26,.62); --ink-3:rgba(24,25,26,.42); --hair:rgba(24,25,26,.09);
+  --on-ink:#FAF9F6;
+  --fix:#D0432B;                       /* vermilion */
+  --ask:#C0831A;                       /* amber */
+  --keep:#2C5E4B;                      /* pine */
+  --alarm:#B4472F;
+  --glass:rgba(250,249,246,.84);
+  --window-edge:rgba(24,25,26,.10); --window-drop:rgba(24,25,26,.14);
+}

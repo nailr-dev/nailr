@@ -2,153 +2,334 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Pin Quiver</title>
 <style>
-@font-face { font-family:"Orbitron"; font-weight:400; font-display:swap; src:url(/fonts/orbitron-latin-400.woff2) format("woff2"); unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
-@font-face { font-family:"Orbitron"; font-weight:600; font-display:swap; src:url(/fonts/orbitron-latin-600.woff2) format("woff2"); unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
-@font-face { font-family:"Orbitron"; font-weight:700; font-display:swap; src:url(/fonts/orbitron-latin-700.woff2) format("woff2"); unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
-@font-face { font-family:"Exo 2"; font-weight:400; font-display:swap; src:url(/fonts/exo-latin-ext-400.woff2) format("woff2"); unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
-@font-face { font-family:"Exo 2"; font-weight:400; font-display:swap; src:url(/fonts/exo-latin-400.woff2) format("woff2"); unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
-@font-face { font-family:"Exo 2"; font-weight:600; font-display:swap; src:url(/fonts/exo-latin-ext-600.woff2) format("woff2"); unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
-@font-face { font-family:"Exo 2"; font-weight:600; font-display:swap; src:url(/fonts/exo-latin-600.woff2) format("woff2"); unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
-@font-face { font-family:"Exo 2"; font-weight:700; font-display:swap; src:url(/fonts/exo-latin-ext-700.woff2) format("woff2"); unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
-@font-face { font-family:"Exo 2"; font-weight:700; font-display:swap; src:url(/fonts/exo-latin-700.woff2) format("woff2"); unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
-/* Queue. A black glass rail lists every note; the page sits on light blue. A note marks its spot with a see-through wash of its type colour. */
+@font-face { font-family:"Inter"; font-weight:400; font-display:swap; src:url(fonts/inter-latin-400.woff2) format("woff2"); }
+@font-face { font-family:"Inter"; font-weight:500; font-display:swap; src:url(fonts/inter-latin-500.woff2) format("woff2"); }
+@font-face { font-family:"Inter"; font-weight:600; font-display:swap; src:url(fonts/inter-latin-600.woff2) format("woff2"); }
+@font-face { font-family:"IBM Plex Mono"; font-weight:400; font-display:swap; src:url(fonts/plex-mono-latin-400.woff2) format("woff2"); }
+@font-face { font-family:"IBM Plex Mono"; font-weight:500; font-display:swap; src:url(fonts/plex-mono-latin-500.woff2) format("woff2"); }
+@property --f { syntax:"<number>"; inherits:true; initial-value:0; }   /* how far Round 1 is pulled over the page, 0 to 1 */
+
+/* Porch Ink & Sage. skins/<name>.css sets the same names (it loads after this, so it wins); these keep the first paint right.
+   Motion: one curve, 220ms in, 160ms out. Only state changes move. */
 :root {
-  --surface-stage:#d3e6fb;                                   /* light blue: where the reviewed page sits */
-  --surface-paper:#fff;
-  --surface-rail:#07040f; --surface-rail-top:#171031; --surface-raised:#241a4e; --surface-raised-top:#3b2d78; --surface-control:#1c1638; --surface-field:#000;   /* black glass: rail -> selected row and buttons */
-  --edge:#574c86; --shine:#ffffff40;                         /* the rim of a control, and light caught along its top */
-  --text:#fff; --text-quiet:#c3bde0; --ink:#05202b;
-  --accent:#7fe0ff;                                          /* lit cyan: what is selected, the way forward (Send) and keyboard focus */
-  --type-fix:#ff6f7d; --type-ask:#ffc24d; --type-keep:#57d19b;   /* what a note asks for */
-  --type-old:#a99dd6;                                        /* a note from last round */
-  --wash:22%; --wash-selected:36%;                           /* how strongly a mark tints the page */
-  --radius-control:.5rem; --radius-box:.75rem; --radius-mark:.1875rem;
-  --size-body:.9375rem; --size-small:.8125rem;
-  --lift-low:0 .125rem .375rem #1b124059;                    /* a number tag sitting on the page */
-  --font-text:"Exo 2", system-ui, sans-serif;           /* everything that is read or pressed */
-  --font-head:"Orbitron", var(--font-text);              /* the file name and the list headings */
+  --desk:#5E6F64; --paper:#EFECE6; --recess:#E5E2DB; --raised:#FBFAF7;
+  --ink:#1C2B26; --ink-2:rgba(28,43,38,.66); --ink-3:rgba(28,43,38,.46); --hair:rgba(28,43,38,.10); --on-ink:#EFECE6;
+  --fix:#B83B2A; --ask:#B57A1A; --keep:#2E6F52; --alarm:#A4553A;
+  --glass:rgba(239,236,230,.82); --window-edge:rgba(20,30,26,.32); --window-drop:rgba(20,30,26,.35);
+  --sans:"Inter", sans-serif; --mono:"IBM Plex Mono", monospace;
+  --ease:cubic-bezier(.32,.72,0,1); --t-in:220ms; --t-out:160ms;
+  --insp:360px;
 }
 * { box-sizing:border-box; }
-body { margin:0; height:100dvh; display:grid; grid-template-columns:21rem 1fr; font:var(--size-body)/1.4 var(--font-text); background:var(--surface-stage); color:var(--text); overflow:hidden; }
-button, textarea { font:inherit; color:inherit; border:0; border-radius:var(--radius-control); }
-button { cursor:pointer; background:var(--surface-control); }
-button:disabled { opacity:.4; cursor:default; }
-button:focus-visible, textarea:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+html, body { margin:0; height:100%; }
+body { font:400 13px/1.45 var(--sans); color:var(--ink); background:var(--desk); -webkit-font-smoothing:antialiased; overflow:hidden; font-feature-settings:"cv11"; transition:background var(--t-in) var(--ease); }
+button { font:inherit; color:inherit; background:none; border:0; padding:0; cursor:pointer; }
+button:disabled { cursor:default; }
+textarea { font:inherit; color:inherit; }
+:focus-visible { outline:2px solid color-mix(in srgb, var(--ink) 40%, transparent); outline-offset:2px; border-radius:6px; }
 [hidden] { display:none !important; }
-.fix { --c:var(--type-fix); } .ask { --c:var(--type-ask); } .keep { --c:var(--type-keep); } .old { --c:var(--type-old); } .all { --c:var(--accent); }
+.fix { --c:var(--fix); } .ask { --c:var(--ask); } .keep { --c:var(--keep); }
 
-/* Rail */
-#rail { background:var(--surface-rail); display:flex; flex-direction:column; min-height:0; padding:1.25rem .75rem .75rem; }
-#rail header { padding:0 .5rem 1rem; }
-h1 { font:700 1.25rem/1.2 var(--font-head); margin:0; overflow-wrap:anywhere; }
-#state { margin:.25rem 0 0; color:var(--text-quiet); font-size:var(--size-small); }
-#state::before { content:""; display:inline-block; width:.5rem; height:.5rem; border-radius:50%; margin-right:.5rem; background:var(--text-quiet); }
-#state.live::before { background:var(--accent); } #state.down::before { background:var(--type-fix); }
-#list { flex:1; min-height:0; overflow:auto; padding-bottom:.5rem; }
-h2 { font:700 var(--size-body)/1 var(--font-head); margin:1.25rem .5rem .5rem; }
-h2:first-child { margin-top:0; }
-.hint { color:var(--text-quiet); margin:0 .5rem; }
-.row { border-radius:var(--radius-box); }
-.row.sel { background:var(--surface-raised); }
-.head { display:grid; grid-template-columns:1.5rem 1fr auto; gap:.75rem; align-items:start; width:100%; padding:.5rem; background:none; text-align:left; border-radius:var(--radius-box); }
-.tile, .tag { display:grid; place-items:center; min-width:1.5rem; height:1.5rem; padding:0 .25rem; background:var(--c); color:var(--ink); font:700 var(--size-small)/1 var(--font-text); border-radius:.375rem; }
-.text { overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow-wrap:anywhere; padding-top:.125rem; }
-.sel .text { display:block; }
-.word, .quiet { color:var(--text-quiet); } .word { font-size:var(--size-small); padding-top:.1875rem; }
-.row.ok .tile { opacity:.45; } .row.ok .text { color:var(--text-quiet); }
-.more { padding:0 .5rem .75rem 2.75rem; }
-.more p { margin:0 0 .5rem; overflow-wrap:anywhere; } #reply { color:var(--text-quiet); } #proof { font-weight:600; }
-.more p:empty { display:none; }
-.acts { display:flex; gap:.5rem; flex-wrap:wrap; }
-.acts button, #copy { padding:.5rem .75rem; min-height:2.25rem; font-weight:600; }
+/* The desk and the window */
+#desk { height:100dvh; padding:12px; }
+#win { position:relative; height:100%; border-radius:12px; background:var(--paper); overflow:hidden; box-shadow:0 0 0 1px var(--window-edge), 0 24px 48px -16px var(--window-drop); transition:background var(--t-in) var(--ease); }
+#top { position:relative; z-index:7; height:44px; display:flex; align-items:center; gap:16px; padding:0 20px; border-bottom:1px solid color-mix(in srgb, var(--ink) 7%, transparent); }
+#file { flex:none; max-width:34%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+#file span { color:var(--ink-3); }
+#status { flex:1; min-width:0; margin:0; text-align:center; color:var(--ink-3); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+#status.alarm { color:var(--alarm); }
+#tgls { flex:none; display:flex; gap:18px; }
+.tgl { height:28px; display:inline-flex; align-items:center; gap:6px; color:var(--ink-3); font-variant-numeric:tabular-nums; transition:color var(--t-out) var(--ease); }
+.tgl:hover, .tgl[aria-pressed="true"] { color:var(--ink); }
+.tgl i { width:8px; height:8px; border-radius:50%; background:var(--desk); box-shadow:0 0 0 1px var(--hair); }
 
-/* Composer */
-#comp { background:var(--surface-raised); border-radius:var(--radius-box); padding:.5rem; display:grid; gap:.5rem; }
-.seg { display:flex; gap:.25rem; }
-.seg button { flex:1; display:flex; align-items:center; justify-content:center; gap:.5rem; min-height:2.5rem; background:none; font-weight:600; }
-.seg button::before { content:""; width:.75rem; height:.75rem; border-radius:.1875rem .1875rem .1875rem 0; background:var(--c); }
-.seg button[aria-pressed="true"] { background:var(--surface-control); }
-#note { display:block; width:100%; min-height:4.5rem; max-height:12rem; resize:none; padding:.75rem; background:var(--surface-control); }
-#note::placeholder { color:var(--text-quiet); }
-#send { min-height:2.75rem; background:var(--accent); color:var(--ink); font-weight:700; }
-#status { margin:0 .25rem; font-size:var(--size-small); overflow-wrap:anywhere; user-select:text; }
-#status:empty { display:none; }
+/* The page being reviewed */
+#canvas { position:absolute; top:44px; left:0; right:0; bottom:0; overflow:auto; overflow-x:hidden; overscroll-behavior:contain; }
+#stage { padding:28px 24px 148px; transform:translateX(var(--shift, 0px)); transition:transform var(--t-out) var(--ease); }
+body.open #stage { transition-duration:var(--t-in); }
+#paper { position:relative; width:min(calc(var(--pw, 760px) * var(--zoom, 1)), 100%); margin:0 auto; opacity:0; transition:--f var(--t-in) var(--ease), opacity var(--t-in) var(--ease); }
+#paper.in { opacity:1; }
+#paper.drag { transition:none; }
+.sheet { position:relative; margin-bottom:24px; background:#fff; border-radius:4px; box-shadow:0 0 0 1px rgba(28,43,38,.05), 0 1px 2px rgba(28,43,38,.04), 0 12px 32px -8px rgba(28,43,38,.10); user-select:none; -webkit-user-select:none; touch-action:pan-x pan-y pinch-zoom; }
+.sheet.joined { margin-bottom:0; }
+.sheet > img { display:block; width:100%; border-radius:inherit; }
+.wash, .hover, .ghost { position:absolute; z-index:1; pointer-events:none; border-radius:3px; background:color-mix(in srgb, var(--c) 10%, transparent); transition:background var(--t-out) var(--ease), box-shadow var(--t-out) var(--ease); }
+.wash.sel { background:color-mix(in srgb, var(--c) 16%, transparent); box-shadow:0 0 0 1px color-mix(in srgb, var(--c) 55%, transparent); }
+.wash.old { --c:var(--ink); background:color-mix(in srgb, var(--ink) 4%, transparent); }
+.wash.old.sel { background:color-mix(in srgb, var(--ink) 8%, transparent); box-shadow:0 0 0 1px color-mix(in srgb, var(--ink) 30%, transparent); }
+.wash.broken { --c:var(--alarm); }
+.wash.ok { opacity:.4; }
+.hover { background:color-mix(in srgb, var(--c) 7%, transparent); }
+.ghost { box-shadow:0 0 0 1px var(--c); }
+.pin { position:absolute; z-index:3; width:24px; height:24px; margin:-12px 0 0 -12px; border-radius:50%; display:grid; place-items:center; font:500 11px/1 var(--mono); background:var(--c); color:#fff; box-shadow:0 0 0 2px #fff, 0 1px 3px rgba(0,0,0,.22); touch-action:none; transition:transform var(--t-out) var(--ease), box-shadow var(--t-out) var(--ease), opacity var(--t-out); }
+.pin:hover { transform:scale(1.08); }
+.pin.sel { transform:scale(1.12); box-shadow:0 0 0 2px #fff, 0 0 0 6px color-mix(in srgb, var(--c) 22%, transparent), 0 1px 3px rgba(0,0,0,.2); }
+.pin.old { --c:var(--ink); background:#fff; color:var(--ink); box-shadow:inset 0 0 0 1.25px var(--ink-2), 0 0 0 2px #fff, 0 1px 3px rgba(0,0,0,.14); }
+.pin.old.sel { box-shadow:inset 0 0 0 1.25px var(--ink), 0 0 0 2px #fff, 0 0 0 6px color-mix(in srgb, var(--ink) 14%, transparent), 0 1px 3px rgba(0,0,0,.16); }
+.pin.broken { --c:var(--alarm); color:var(--alarm); box-shadow:inset 0 0 0 1.5px var(--alarm), 0 0 0 2px #fff, 0 1px 3px rgba(0,0,0,.14); }
+.pin.broken.sel { box-shadow:inset 0 0 0 1.5px var(--alarm), 0 0 0 2px #fff, 0 0 0 6px color-mix(in srgb, var(--alarm) 20%, transparent); }
+.pin.ok { opacity:.45; }
+.pin.fresh { animation:pin-in var(--t-in) var(--ease); }
+@keyframes pin-in { from { transform:scale(.6); opacity:0; } }
+/* Radar and lint marks: only while their toggle is on. */
+.mk { position:absolute; z-index:2; pointer-events:none; border:1px solid color-mix(in srgb, var(--alarm) 60%, transparent); border-radius:4px; opacity:0; transform:scale(.98); transition:opacity var(--t-out) var(--ease), transform var(--t-out) var(--ease); }
+.mk.lint { border-style:dashed; }
+.mk em { position:absolute; left:-1px; bottom:calc(100% + 4px); padding:2px 4px; border-radius:3px; background:#fff; color:var(--alarm); font:400 10.5px/1 var(--mono); font-style:normal; white-space:nowrap; }
+.radar-on .mk.radar, .lint-on .mk.lint { opacity:1; transform:none; transition-duration:var(--t-in); }
 
-/* Page */
-main { overflow:auto; padding:1.5rem; }
-#stage.landing { overflow:hidden; }                          /* no scrollbars while the paper is in the air */
-.sheet { position:relative; margin:0 auto 1.5rem; min-width:min(var(--w, 0px), 34rem); touch-action:pan-x pan-y pinch-zoom; user-select:none; background:var(--surface-paper); }
-.sheet { box-shadow:0 .25rem 1rem #1b124026; }              /* the paper rests just above the blue */
-.sheet.joined { margin-bottom:0; }                           /* parts of one long page sit flush */
-.sheet img { display:block; width:100%; }
-.mark, .hover, .ghost { position:absolute; pointer-events:none; border-radius:var(--radius-mark); background:color-mix(in srgb, var(--c) var(--wash), transparent); }
-.mark.sel { background:color-mix(in srgb, var(--c) var(--wash-selected), transparent); outline:2px solid var(--c); }
-.mark.spot { width:1rem; height:1rem; border-radius:50%; transform:translate(-50%, -50%); }
-.mark.ok { opacity:.45; }
-.hover { background:color-mix(in srgb, var(--c) 12%, transparent); }
-.ghost { outline:2px solid var(--c); }
-/* A tag sits in the margin beside its wash, corner to corner, so it never covers the words. On bare picture it sits on the spot itself. */
-.tag { position:absolute; transform:translate(calc(-100% - var(--stack, 0) * 1.625rem), 0); transform-origin:100% 0; border-radius:.375rem 0 .375rem .375rem; box-shadow:var(--lift-low); touch-action:none; }
-.tag.free { transform:translate(0, -100%); transform-origin:0 100%; border-radius:.375rem .375rem .375rem 0; }
-.tag.ok { opacity:.45; }
+/* Full-page vellum wipe: Round 1 lies over Round 2 like tracing paper, left of one thin line. */
+.vel { position:absolute; inset:0; z-index:5; overflow:hidden; pointer-events:none; background:#fff; border-radius:inherit; clip-path:inset(0 calc((1 - var(--f)) * 100%) 0 0); }
+.vel img { display:block; width:100%; }
+.vel::after { content:""; position:absolute; inset:0; background:var(--paper); opacity:.22; mix-blend-mode:multiply; }
+#vcol { position:absolute; z-index:6; top:0; bottom:0; left:calc(var(--f) * 100%); width:0; pointer-events:none; }
+.v-line { position:absolute; top:0; bottom:0; left:-.5px; width:1px; background:var(--ink); opacity:0; transition:opacity var(--t-out) var(--ease); }
+.v-line::before { content:""; position:absolute; top:0; bottom:0; right:1px; width:20px; background:linear-gradient(to left, color-mix(in srgb, var(--ink) 9%, transparent), transparent); }
+.v-labs { position:sticky; top:12px; height:0; opacity:0; transition:opacity var(--t-out) var(--ease); }
+.v-labs span { position:absolute; top:0; padding:3px 6px; border-radius:4px; background:color-mix(in srgb, var(--raised) 90%, transparent); color:var(--ink-2); font-size:11px; line-height:1.2; white-space:nowrap; box-shadow:0 0 0 1px var(--hair); }
+.v-labs span:first-child { right:10px; } .v-labs span:last-child { left:10px; }
+.v-knob { position:sticky; top:calc(50% - 22px); display:grid; place-items:center; width:12px; height:44px; margin-top:40px; transform:translateX(-100%); border-radius:6px 0 0 6px; background:var(--raised); box-shadow:0 0 0 1px var(--hair), -2px 2px 6px rgba(28,43,38,.10); pointer-events:auto; cursor:ew-resize; touch-action:none; transition:width var(--t-out) var(--ease), height var(--t-out) var(--ease), border-radius var(--t-out) var(--ease), transform var(--t-out) var(--ease); }
+.v-knob:hover { width:16px; }
+.v-knob::before { content:""; width:4px; height:14px; border-left:1px solid var(--ink-3); border-right:1px solid var(--ink-3); }
+.wiping .v-line, .wiping .v-labs { opacity:1; transition-duration:var(--t-in); }
+.wiping .v-knob { width:28px; height:28px; top:calc(50% - 14px); border-radius:50%; transform:translateX(-50%); box-shadow:0 0 0 .5px rgba(0,0,0,.14), 0 2px 8px rgba(28,43,38,.18); }
+.wiping .v-knob::before { height:9px; border-color:var(--ink-2); }
 
-/* Black glass finish: one diagonal reflection on the rail, a rim and top shine on controls, cyan light on what is selected. */
-body { -webkit-font-smoothing:antialiased; }
-#rail { background:linear-gradient(158deg, #ffffff21, #ffffff0a 31%, transparent 31.2%) , linear-gradient(180deg, var(--surface-rail-top), var(--surface-rail)); box-shadow:inset -1px 0 0 var(--edge), inset 0 1px 0 var(--shine); }
-#state.live::before { box-shadow:0 0 .625rem var(--accent); }
-.row, .head { border-radius:var(--radius-control); }
-.row { border:1px solid transparent; }
-.row.sel { background:linear-gradient(180deg, var(--surface-raised-top), var(--surface-raised)); border-color:var(--accent); box-shadow:inset 0 1px 0 var(--shine); }
-.tile, .tag { background:linear-gradient(180deg, color-mix(in srgb, var(--c), #fff 45%), var(--c) 55%, color-mix(in srgb, var(--c), #000 15%)); }
-#comp { background:#ffffff12; box-shadow:inset 0 1px 0 var(--shine); }
-#rail button:not(.head) { border:1px solid var(--edge); background:linear-gradient(180deg, #ffffff26, #ffffff0d 50%, transparent 52%), var(--surface-control); }
-.seg button::before { border-radius:50%; }
-#rail .seg button[aria-pressed="true"] { border-color:var(--accent); box-shadow:0 0 .625rem #7fe0ff66; }
-#note { background:var(--surface-field); border:1px solid var(--edge); }
-#rail #send { color:var(--ink); border-color:#bff0ff; background:linear-gradient(180deg, #d9f7ff, var(--accent) 50%, #4fc9f0 52%, #8ae4ff); }
+/* The dock: the only standing control on the canvas. */
+#dock { position:absolute; z-index:5; left:50%; bottom:20px; display:flex; align-items:center; gap:6px; padding:6px; border-radius:13px; background:var(--glass); backdrop-filter:blur(20px) saturate(1.4); -webkit-backdrop-filter:blur(20px) saturate(1.4); box-shadow:0 0 0 1px var(--hair), 0 2px 6px rgba(28,43,38,.06), 0 16px 36px -8px rgba(28,43,38,.16); transform:translateX(calc(-50% + var(--dshift, 0px))); transition:transform var(--t-out) var(--ease), opacity var(--t-out) var(--ease); }
+body.open #dock { transition-duration:var(--t-in); }
+.sep { width:1px; height:18px; margin:0 4px; background:var(--hair); }
+.seg { display:inline-flex; padding:2px; border-radius:9px; background:color-mix(in srgb, var(--ink) 6%, transparent); }
+.seg button { height:30px; padding:0 12px; border-radius:7px; color:var(--ink-2); white-space:nowrap; transition:background var(--t-out) var(--ease), color var(--t-out) var(--ease); }
+.seg button::before { content:""; display:inline-block; width:6px; height:6px; margin-right:7px; border-radius:50%; background:var(--c); vertical-align:1px; }
+.seg button[aria-pressed="true"] { background:var(--raised); color:var(--ink); box-shadow:0 1px 2px rgba(0,0,0,.08), 0 0 0 .5px rgba(0,0,0,.05); }
+.seg.sm button { height:26px; padding:0 9px; font-size:12px; }
+.btn { height:32px; padding:0 12px; border-radius:8px; font-weight:500; white-space:nowrap; transition:transform 100ms ease-out, background var(--t-out) var(--ease), color var(--t-out), opacity var(--t-out); }
+.btn:active:not(:disabled) { transform:scale(.97); }
+.btn.pri { background:var(--ink); color:var(--on-ink); }
+.btn.pri:hover:not(:disabled) { background:color-mix(in srgb, var(--ink) 88%, #fff); }
+.btn.sec { background:var(--recess); }
+.btn.sec:hover:not(:disabled) { background:color-mix(in srgb, var(--recess) 88%, var(--ink)); }
+.btn.txt { padding:0 8px; color:var(--ink-2); font-weight:400; }
+.btn.txt:hover:not(:disabled) { color:var(--ink); }
+.btn:disabled { opacity:.45; }
+#send { padding:0 14px; font-variant-numeric:tabular-nums; }
+#notes { color:var(--ink-2); }
+#notes b { margin-left:5px; color:var(--ink); font:500 12px/1 var(--mono); }
+#notes[aria-pressed="true"] { background:color-mix(in srgb, var(--ink) 6%, transparent); color:var(--ink); }
+
+/* The slide-over inspector: one surface, one pin or the list of notes. */
+#insp { position:absolute; z-index:6; top:44px; right:0; bottom:0; width:var(--insp); display:flex; flex-direction:column; background:var(--paper); border-left:1px solid var(--hair); transform:translateX(100%); visibility:hidden; transition:transform var(--t-out) var(--ease), visibility 0s linear var(--t-out), box-shadow var(--t-out); }
+body.open #insp { transform:none; visibility:visible; box-shadow:-16px 0 40px -24px rgba(28,43,38,.22); transition:transform var(--t-in) var(--ease), visibility 0s, box-shadow var(--t-in); }
+#i-head { padding:16px 14px 0 20px; }
+#i-body { flex:1; min-height:0; overflow:auto; padding:22px 20px 20px; overscroll-behavior:contain; }
+#i-foot { padding:0 20px 20px; }
+.grab { display:none; }
+.d-head { display:flex; align-items:center; gap:10px; min-height:28px; }
+.d-num { flex:none; width:22px; height:22px; border-radius:50%; display:grid; place-items:center; background:var(--c); color:#fff; font:500 10.5px/1 var(--mono); }
+.d-num.old { background:transparent; color:var(--ink); box-shadow:inset 0 0 0 1.25px var(--ink-2); }
+.d-num.broken { color:var(--alarm); box-shadow:inset 0 0 0 1.5px var(--alarm); }
+.d-num.ok { color:var(--ink-3); box-shadow:inset 0 0 0 1px var(--hair); }
+.d-kind, .d-title { font-weight:500; font-size:14px; letter-spacing:-.005em; }
+.d-status { color:var(--ink-3); }
+.d-status.alarm { color:var(--alarm); }
+.d-x { margin-left:auto; flex:none; width:28px; height:28px; border-radius:7px; display:grid; place-items:center; color:var(--ink-3); transition:background var(--t-out) var(--ease), color var(--t-out) var(--ease); }
+.d-x:hover { background:var(--recess); color:var(--ink); }
+.d-meta { margin:0 0 4px; color:var(--ink-3); font-size:12px; }
+.d-note { margin:0; font-size:15px; line-height:1.45; letter-spacing:-.01em; overflow-wrap:anywhere; }
+.d-reply { margin:0; color:var(--ink-2); font-size:13.5px; line-height:1.55; overflow-wrap:anywhere; }
+.d-proof { margin:0; font-size:13px; line-height:1.5; color:var(--ink-2); }
+.d-proof.good { color:var(--keep); } .d-proof.alarm { color:var(--alarm); }
+.d-block + .d-block { margin-top:14px; }
+.d-acts { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-top:16px; }
+.d-acts .btn.txt:last-child { margin-left:auto; }
+.tl { position:relative; padding-left:20px; }
+.tl::before { content:""; position:absolute; left:3px; top:10px; bottom:6px; border-left:1px dotted color-mix(in srgb, var(--ink) 40%, transparent); }
+.tl-i { position:relative; }
+.tl-i + .tl-i { margin-top:26px; }
+.tl-i > i { position:absolute; left:-20px; top:5px; width:7px; height:7px; border-radius:50%; background:var(--paper); box-shadow:inset 0 0 0 1px var(--ink-2); }
+.tl-i.now > i { background:var(--ink); box-shadow:none; }
+.tl-h { display:flex; justify-content:space-between; margin-bottom:8px; color:var(--ink-2); font-size:12px; }
+.tl-h span + span { color:var(--ink-3); }
+.tl .d-note { font-size:14px; }
+.i-msg { margin:0 0 14px; color:var(--ink-2); line-height:1.5; }
+.i-msg.alarm { color:var(--alarm); }
+.i-group { margin:22px 0 6px; color:var(--ink-3); font-size:12px; }
+.i-group:first-child { margin-top:0; }
+.row { display:grid; grid-template-columns:30px 1fr; align-items:baseline; width:100%; padding:8px; border-radius:7px; text-align:left; transition:background var(--t-out) var(--ease); }
+.row:hover { background:color-mix(in srgb, var(--recess) 60%, transparent); }
+.row .n { font:400 11.5px/1 var(--mono); color:var(--ink-3); }
+.row .n.new { color:var(--c); font-weight:500; }
+.row .k { font-size:13.5px; }
+.row .k i { font-style:normal; color:var(--ink-3); }
+.row .k i.alarm { color:var(--alarm); }
+.row .t { grid-column:2; margin-top:2px; color:var(--ink-3); font-size:12.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.row.ok .k { color:var(--ink-3); }
+
+/* Before and after, inside the inspector: the last round on the left of the handle. */
+.wp { position:relative; border-radius:8px; overflow:hidden; background:#fff; touch-action:none; cursor:ew-resize; user-select:none; -webkit-user-select:none; aspect-ratio:2 / 1; --x:50%; }
+.wp::after { content:""; position:absolute; inset:0; border-radius:inherit; box-shadow:inset 0 0 0 1px var(--hair); pointer-events:none; }
+.wp img { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; pointer-events:none; }
+.wp-b { position:absolute; inset:0; background:#fff; clip-path:inset(0 calc(100% - var(--x)) 0 0); }
+.wp-h { position:absolute; top:0; bottom:0; left:var(--x); width:0; }
+.wp-h::before { content:""; position:absolute; top:0; bottom:0; left:-.5px; width:1px; background:var(--ink); opacity:.7; }
+.wp-h span { position:absolute; top:50%; left:0; width:22px; height:22px; margin:-11px 0 0 -11px; border-radius:50%; display:grid; place-items:center; background:#fff; box-shadow:0 0 0 .5px rgba(0,0,0,.12), 0 1px 3px rgba(0,0,0,.18); }
+.wp-h span::before { content:""; width:5px; height:8px; border-left:1px solid var(--ink-2); border-right:1px solid var(--ink-2); }
+.wp-lab { position:absolute; top:6px; padding:3px 5px; border-radius:4px; background:rgba(255,255,255,.9); color:var(--ink-2); font-size:11px; line-height:1; pointer-events:none; }
+.wp-lab.l { left:8px; } .wp-lab.r { right:8px; }
+
+/* The composer: recessed, with / critiques and a pasted reference. */
+.cmp { position:relative; padding:10px 12px 8px; border-radius:10px; background:var(--recess); transition:box-shadow var(--t-out) var(--ease); }
+.cmp:focus-within { box-shadow:0 0 0 1px var(--hair); }
+.cmp textarea { display:block; width:100%; min-height:42px; max-height:180px; padding:0; border:0; outline:0; resize:none; background:transparent; font-size:13.5px; line-height:1.5; }
+.cmp textarea::placeholder { color:var(--ink-3); }
+.cmp-row { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:4px; color:var(--ink-3); font-size:12px; }
+.cmp-row .btn { height:24px; padding:0 6px; font-size:12px; }
+#refbox { display:flex; align-items:center; gap:10px; margin-bottom:8px; }
+#refbox img { width:56px; height:40px; object-fit:cover; border-radius:5px; background:#fff; box-shadow:0 0 0 1px var(--hair); }
+#refbox span { flex:1; color:var(--ink-2); font-size:12px; }
+.slash { position:absolute; left:0; right:0; bottom:calc(100% + 6px); max-height:240px; overflow:auto; padding:4px; border-radius:10px; background:var(--raised); box-shadow:0 0 0 1px var(--hair), 0 8px 24px rgba(0,0,0,.08); }
+.slash button { display:flex; gap:10px; width:100%; padding:7px 8px; border-radius:7px; text-align:left; }
+.slash button b { flex:none; min-width:72px; font:500 12px/1.5 var(--mono); }
+.slash button span { color:var(--ink-2); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.slash button.hi { background:var(--recess); }
+
+/* The proof slip: what was sent, set like a letterpress receipt. */
+#scrim { position:absolute; inset:0; z-index:9; background:color-mix(in srgb, var(--ink) 16%, transparent); opacity:0; transition:opacity var(--t-out) var(--ease); }
+#scrim.on { opacity:1; transition-duration:var(--t-in); }
+#receipt { position:absolute; z-index:10; left:50%; bottom:28px; width:min(380px, calc(100% - 32px)); padding:26px 26px 20px; border-radius:4px 4px 10px 10px; background:var(--raised); color:var(--ink); box-shadow:0 0 0 1px var(--hair), 0 2px 4px rgba(28,43,38,.05), 0 24px 56px -12px rgba(28,43,38,.32); transform:translate(-50%, calc(100% + 40px)); transition:transform var(--t-out) var(--ease); }
+#receipt.on { transform:translate(-50%, 0); transition:transform 420ms var(--ease); }
+#receipt::before { content:""; position:absolute; left:14px; right:14px; top:9px; height:4px; background:radial-gradient(circle at 2px 2px, color-mix(in srgb, var(--ink) 16%, transparent) 1.3px, transparent 1.7px) 0 0 / 8px 4px repeat-x; }   /* the tear line */
+body.slip #dock { opacity:0; pointer-events:none; }
+#receipt h2, #receipt p, #receipt dd, #receipt dt { text-shadow:0 1px 0 rgba(255,255,255,.75); }
+.rc-head { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; }
+.rc-head h2 { margin:0; font-weight:500; font-size:16px; letter-spacing:-.01em; overflow-wrap:anywhere; }
+.rc-sub { margin:4px 0 0; color:var(--ink-3); font:400 11.5px/1.4 var(--mono); }
+.rc-stamp { flex:none; padding:4px 9px; border:1.5px solid color-mix(in srgb, var(--keep) 75%, transparent); border-radius:5px; color:var(--keep); font:500 12px/1 var(--mono); transform:rotate(-7deg); opacity:.9; }
+#receipt.on .rc-stamp { animation:stamp 300ms var(--ease) 260ms both; }
+@keyframes stamp { from { opacity:0; transform:rotate(-7deg) scale(1.35); } }
+.rc-rows { margin:20px 0 0; padding:14px 0 0; border-top:1px solid var(--hair); }
+.rc-rows div { display:flex; align-items:baseline; gap:8px; padding:3px 0; }
+.rc-rows dt { display:flex; align-items:center; gap:8px; }
+.rc-rows dt i { width:6px; height:6px; border-radius:50%; background:var(--c); }
+.rc-rows .lead { flex:1; border-bottom:1px dotted color-mix(in srgb, var(--ink) 30%, transparent); transform:translateY(-4px); }
+.rc-rows dd { margin:0; font:500 12.5px/1 var(--mono); font-variant-numeric:tabular-nums; }
+.rc-rows .alarm dd, .rc-rows .alarm dt { color:var(--alarm); }
+.rc-rows hr { margin:8px 0; border:0; border-top:1px dotted color-mix(in srgb, var(--ink) 25%, transparent); }
+.rc-path { margin:16px 0 0; padding:10px 12px; border-radius:7px; background:var(--recess); color:var(--ink-2); font:400 11.5px/1.5 var(--mono); overflow-wrap:anywhere; user-select:text; }
+.rc-line { margin:12px 0 0; color:var(--ink-2); }
+.rc-acts { display:flex; justify-content:flex-end; gap:6px; margin-top:18px; }
 
 @media (max-width:760px) {
-  body { grid-template-columns:1fr; grid-template-rows:1fr auto; }
-  #rail { order:2; padding:.5rem; max-height:62dvh; } #rail header { display:none; }
-  #list { max-height:9rem; flex:none; } main { padding:.5rem; }
+  #desk { padding:6px; }
+  #win { border-radius:10px; }
+  #top { gap:12px; padding:0 14px; }
+  #file { flex:1; max-width:none; }
+  #status, .tgl.wide { display:none; }
+  #tgls { gap:14px; }
+  #stage { padding:12px 10px 112px; }
+  #dock { bottom:12px; gap:4px; padding:5px; }
+  .seg button { padding:0 9px; font-size:12.5px; }
+  .seg button::before { margin-right:5px; }
+  #notes { padding:0 8px; } #send { padding:0 12px; }
+  body.open #dock { opacity:0; pointer-events:none; transform:translate(-50%, 16px); }
+  #insp { top:auto; left:0; bottom:var(--kb, 0px); width:auto; height:min(74dvh, 620px); border-left:0; border-radius:14px 14px 0 0; transform:translateY(100%); box-shadow:0 -1px 0 var(--hair); }
+  body.open #insp { box-shadow:0 -1px 0 var(--hair), 0 -16px 40px -20px rgba(28,43,38,.3); }
+  .grab { display:block; width:36px; height:4px; margin:8px auto -4px; border-radius:2px; background:var(--hair); }
+  #i-head { padding:10px 10px 0 16px; } #i-body { padding:18px 16px 16px; } #i-foot { padding:0 12px calc(12px + env(safe-area-inset-bottom)); }
+  #receipt { bottom:16px; padding:22px 20px 16px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  *, *::before, *::after { transition-duration:1ms !important; animation:none !important; }
+}
+@media (prefers-reduced-transparency:reduce) {
+  #dock { background:var(--paper); backdrop-filter:none; -webkit-backdrop-filter:none; }
 }
 </style>
+<link id="skin" rel="stylesheet" href="skins/default.css">   <!-- after the inline tokens, so a skin wins -->
 </head>
 <body>
-<aside id="rail" aria-label="Notes">
-  <header><h1 id="name">Pin Quiver</h1><p id="state" role="status">Opening</p></header>
-  <div id="list"></div>
-  <div id="comp">
-    <div class="seg" role="group" aria-label="Note type">
+<div id="desk"><div id="win">
+  <header id="top">
+    <div id="file"><span id="name">Pin Quiver</span><span id="round"></span></div>
+    <p id="status" role="status"></p>
+    <nav id="tgls" aria-label="View">
+      <button class="tgl" id="t-radar" aria-pressed="false" title="Changes nobody asked for (R)" hidden>Radar</button>
+      <button class="tgl" id="t-lint" aria-pressed="false" title="Lint findings (L)" hidden>Lint</button>
+      <button class="tgl" id="t-wipe" aria-pressed="false" title="Pull last round over the page (W)" hidden>Wipe</button>
+      <button class="tgl wide" id="t-skin" title="Skin">Skin<i></i></button>
+      <button class="tgl wide" id="t-zoom" title="Zoom">100%</button>
+    </nav>
+  </header>
+  <main id="canvas"><div id="stage"><div id="paper"></div></div></main>
+  <div id="dock">
+    <div class="seg" id="seg" role="group" aria-label="Note type">
       <button class="fix" data-kind="fix" title="Fix (1)">Fix</button>
       <button class="ask" data-kind="ask" title="Explain (2)">Explain</button>
       <button class="keep" data-kind="keep" title="Keep (3)">Keep</button>
     </div>
-    <textarea id="note" aria-label="Note"></textarea>
-    <button id="send" disabled title="Send (Cmd+Enter)">Send</button>
-    <p id="status" role="status"></p>
-    <button id="copy" hidden>Copy notes as text</button>
+    <span class="sep"></span>
+    <button class="btn" id="notes" aria-pressed="false" title="All notes (N)">Notes<b>0</b></button>
+    <button class="btn pri" id="send" disabled>Send</button>
   </div>
-</aside>
-<main id="stage"><div id="paper"></div></main>
+  <aside id="insp" aria-label="Inspector">
+    <span class="grab"></span>
+    <div id="i-head"></div>
+    <div id="i-body"></div>
+    <div id="i-foot">
+      <div class="cmp">
+        <div class="slash" id="slash" role="listbox" hidden></div>
+        <div id="refbox" hidden><img id="refimg" alt="Pasted reference"><span>Reference attached</span><button class="btn txt" data-act="refx">Remove</button></div>
+        <textarea id="note" rows="2" aria-label="Note"></textarea>
+        <div class="cmp-row"><span id="kbd"></span><button class="btn txt" id="paste" data-act="paste" title="Attach a reference picture (or paste one)">Paste ref</button></div>
+        <input type="file" id="file-in" accept="image/*" hidden>
+      </div>
+    </div>
+  </aside>
+  <div id="scrim" hidden></div>
+  <section id="receipt" role="dialog" aria-modal="true" aria-labelledby="rc-name" hidden>
+    <header class="rc-head"><div><h2 id="rc-name"></h2><p class="rc-sub" id="rc-sub"></p></div><span class="rc-stamp" id="rc-stamp">Sent</span></header>
+    <dl class="rc-rows" id="rc-rows"></dl>
+    <p class="rc-path" id="rc-path"></p>
+    <p class="rc-line" id="rc-line"></p>
+    <div class="rc-acts"><button class="btn sec" id="rc-copy">Copy</button><button class="btn pri" id="rc-close">Close</button></div>
+  </section>
+</div></div>
 <script>
 const $ = s => document.querySelector(s);
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
-const t = new URLSearchParams(location.search).get('t');
-const api = p => `${p}?t=${t}`;
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
+const t = new URLSearchParams(location.search).get('t'), demo = !t;   // no token: a standalone demo, nothing leaves the page
+const still = matchMedia('(prefers-reduced-motion: reduce)'), narrow = matchMedia('(max-width: 760px)');
+const mac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 const token = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
-const colour = { fix:token('--type-fix'), ask:token('--type-ask'), keep:token('--type-keep') }, ink = token('--ink');
-const still = matchMedia('(prefers-reduced-motion: reduce)');
-const pins = [];          // this round: {page, kind, note, x, y, w, h, from}
-let old = [];             // last round's notes: {n, kind, note, reply, unchanged, ..., state: '' | 'ok' | 're'}
+const keep = { get:k => { try { return localStorage.getItem('pq.' + k); } catch { return null; } }, set:(k, v) => { try { localStorage.setItem('pq.' + k, v); } catch {} } };
+const WHAT = { fix:'Fix', ask:'Explain', keep:'Keep' };
+const HINT = { fix:'What is wrong here?', ask:'What should the agent explain?', keep:'What should stay as it is?' };
+const RADAR = { style:'Restyled', text:'New text', moved:'Moved' };
+const X = `<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>`;
+
+const pins = [];          // this round: {page, kind, note, x, y, w, h, from, ref}
+let old = [];             // last round's ledger: {n, kind, note, reply, keepBroken, ..., state: '' | 'ok' | 're'}
 let kind = 'fix', sheets = [], boxes = [], current = null, overall = '', info = {}, waiting = false, sent = false, down = false;
+let mode = null;          // the inspector: null, 'pin' or 'list'
+let rules = 0, wipe = false, zoom = 1, skin = 'default', notices = [], lastSave = null;
 
 const live = p => pins.includes(p);
 const pct = v => v * 100 + '%';
 const place = (n, b) => Object.assign(n.style, { left:pct(b.x), top:pct(b.y), width:pct(b.w), height:pct(b.h) });
+const order = () => [...old.filter(o => o.state !== 're'), ...pins];
+
+async function call(path, body) {
+  if (demo) return Demo.call(path, body);
+  const r = await fetch(`${path}?t=${t}`, body === undefined ? undefined : { method:'POST', body:JSON.stringify(body) });
+  if (!r.ok) throw new Error((await r.text()) || 'HTTP ' + r.status);
+  return r.json();
+}
+const src = path => (demo ? Demo.src(path) : `${path}?t=${t}`);
+
 // The piece of the page under a point: the smallest text or picture there, unless it is most of the page.
 function under(page, x, y) {
   let best = null;
@@ -157,121 +338,274 @@ function under(page, x, y) {
 }
 const spot = p => (p.w ? p : under(p.page, p.x, p.y));
 
-// Picking a type sets the next note's type, and retypes the note you have selected. The cursor carries its colour.
+// Picking a type sets the next note's type, and retypes the selected note. The cursor carries its colour.
 function pick(k) {
   kind = k;
   if (live(current) && current.kind !== k) { current.kind = k; changed(); }
-  const cur = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"><path d="M1 23V7a6 6 0 0 1 6-6h10a6 6 0 0 1 6 6v10a6 6 0 0 1-6 6z" fill="${colour[k]}" stroke="${ink}" stroke-width="1.5"/></svg>`;
-  sheets.forEach(s => s.style.cursor = `url("data:image/svg+xml,${encodeURIComponent(cur)}") 1 23, crosshair`);
-  draw();
+  const cur = `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><circle cx="10" cy="10" r="5.5" fill="${token('--' + k)}" stroke="#fff" stroke-width="2"/></svg>`;
+  sheets.forEach(s => s.style.cursor = `url("data:image/svg+xml,${encodeURIComponent(cur)}") 10 10, crosshair`);
+  draw(); if (live(current)) renderInsp();
 }
-document.querySelectorAll('.seg button').forEach(b => b.onclick = () => pick(b.dataset.kind));
-
-const HINT = { fix:'What is wrong here?', ask:'What should the agent explain?', keep:'What should stay as it is?' };
-const WHAT = { fix:'Fix', ask:'Explain', keep:'Keep' };
-const order = () => [...old.filter(o => o.state !== 're'), ...pins];
+document.querySelectorAll('#seg button').forEach(b => b.onclick = () => pick(b.dataset.kind));
 
 function select(p, focus) {
-  current = p || null; draw();
-  p?.marker?.scrollIntoView({ block:'nearest' });
-  $('#list .sel')?.scrollIntoView({ block:'nearest' });
-  if (!focus) return;
-  if (!p || live(p)) $('#note').focus({ preventScroll:true }); else $('#ok')?.focus({ preventScroll:true });
+  current = p || null;
+  if (p) mode = 'pin'; else if (mode === 'pin') mode = null;
+  draw(); renderInsp(); layout();
+  p?.marker?.scrollIntoView({ block:'nearest', inline:'nearest' });
+  if (focus && p) (live(p) ? $('#note') : $('#i-body .btn.pri'))?.focus({ preventScroll:true });
 }
+function openList(on = mode !== 'list') { current = null; mode = on ? 'list' : null; draw(); renderInsp(); layout(); }
+
+// The inspector glides in from the right and the page steps aside just enough to stay readable.
+function layout() {
+  document.body.classList.toggle('open', !!mode);
+  const wide = mode && !narrow.matches, side = parseFloat(token('--insp')) || 360;
+  let shift = 0;
+  if (wide) {
+    const c = $('#canvas').clientWidth, w = $('#paper').offsetWidth, left = (c - w) / 2;
+    shift = -Math.max(0, Math.min(left + w - (c - side - 24), left - 16));
+  }
+  $('#stage').style.setProperty('--shift', shift + 'px');
+  $('#dock').style.setProperty('--dshift', (wide ? -side / 2 : 0) + 'px');
+  dock();
+}
+addEventListener('resize', layout);
 
 function draw(fresh) {
-  document.querySelectorAll('.mark,.tag').forEach(n => n.remove());
-  const taken = {};                                            // notes on the same piece of the page line their tags up
-  const put = (p, n, look, label) => {
+  document.querySelectorAll('.wash,.pin').forEach(n => n.remove());
+  const taken = {};
+  const put = (p, label, look, text) => {
     const sheet = sheets[p.page]; if (!sheet) return;
-    const box = spot(p), cls = ` ${look}${p === current ? ' sel' : ''}`;
-    const m = el('div', 'mark' + cls + (box ? '' : ' spot')); box ? place(m, box) : Object.assign(m.style, { left:pct(p.x), top:pct(p.y) });
-    const tag = el('button', 'tag' + cls + (box ? '' : ' free'), n), o = box || p, key = [p.page, o.x, o.y].join();
-    tag.style.left = pct(o.x); tag.style.top = pct(o.y); tag.style.setProperty('--stack', taken[key] = (taken[key] ?? -1) + 1); tag.setAttribute('aria-label', label);
-    sheet.append(m, tag);
-    Object.defineProperty(p, 'marker', { value:tag, writable:true, configurable:true });
-    if (fresh === p && !still.matches) {                       // the wash settles in and the tag grows from its corner
-      const o = { duration:180, easing:'cubic-bezier(.2,.9,.2,1)' };
-      m.animate([{ opacity:0 }, { opacity:1 }], o);
-      tag.animate([{ scale:.4, opacity:0 }, { scale:1, opacity:1 }], o);
-    }
-    return tag;
+    const box = spot(p), sel = p === current ? ' sel' : '', o = box || p, key = [p.page, o.x, o.y].join();
+    if (box) { const w = el('div', `wash ${look}${sel}`); place(w, box); sheet.append(w); }
+    const b = el('button', `pin ${look}${sel}${fresh === p && !still.matches ? ' fresh' : ''}`, label);
+    b.style.left = pct(o.x); b.style.top = pct(o.y); b.setAttribute('aria-label', text);
+    // A dot sits in the margin beside its wash, so it never covers the words. Notes on one spot line up side by side.
+    const k = taken[key] = (taken[key] ?? -1) + 1;
+    if (box) Object.assign(b.style, { marginLeft:-30 - k * 28 + 'px', marginTop:'0px' }); else b.style.marginLeft = -12 + k * 28 + 'px';
+    sheet.append(b);
+    Object.defineProperty(p, 'marker', { value:b, writable:true, configurable:true });
+    return b;
   };
   old.forEach(o => {
     if (o.state === 're') return;
-    const tag = put(o, o.n, 'old' + (o.state === 'ok' ? ' ok' : ''), `Last round, note ${o.n}, ${WHAT[o.kind]}: ${o.note || 'no note'}`); if (!tag) return;
-    tag.onpointerdown = e => e.stopPropagation(); tag.onclick = () => select(o, true);
+    const b = put(o, o.n, `old${o.keepBroken ? ' broken' : ''}${o.state === 'ok' ? ' ok' : ''}`, `Round ${o.originRound} note ${o.n}, ${WHAT[o.kind]}: ${o.note || 'no note'}`);
+    if (b) { b.onpointerdown = e => e.stopPropagation(); b.onclick = () => select(o); }
   });
-  pins.forEach((p, i) => { const tag = put(p, i + 1, p.kind, `Note ${i + 1}, ${WHAT[p.kind]}: ${p.note || 'nothing written yet'}`); if (tag) drag(tag, p); });
-  list();
-
-  const note = $('#note'), v = live(current) ? current.note : overall, isOld = current && !live(current);
-  document.querySelectorAll('.seg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.kind === (live(current) ? current.kind : kind)));
-  if (note.value !== v) note.value = v;
-  note.placeholder = live(current) ? (current.from ? 'What is still wrong, or your answer?' : HINT[current.kind]) : 'An overall note, not tied to a spot';
-  note.disabled = !!isOld; fit();
+  pins.forEach((p, i) => { const b = put(p, i + 1, p.kind, `Note ${i + 1}, ${WHAT[p.kind]}: ${p.note || 'nothing written yet'}`); if (b) drag(b, p); });
+  dock();
+}
+function dock() {
   const n = pins.length + (overall.trim() ? 1 : 0), any = n || old.some(o => o.state);
-  $('#send').disabled = !any || sent;
-  $('#send').textContent = (waiting ? 'Send' : 'Copy') + (n ? ` ${n} note${n === 1 ? '' : 's'}` : '') + (waiting ? '' : ' for the agent');
+  const s = $('#send'); s.disabled = !any || sent; s.textContent = sent ? 'Sent' : n ? `Send ${n}` : 'Send';
+  s.title = `Send to the agent (${mac ? 'Cmd' : 'Ctrl'}+Enter)`;
+  $('#notes b').textContent = order().length + (overall.trim() ? 1 : 0);
+  $('#notes').setAttribute('aria-pressed', mode === 'list');
+  const k = live(current) ? current.kind : kind;
+  document.querySelectorAll('#seg button, #i-head .seg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.kind === k));
 }
-function fit() { const n = $('#note'); n.style.height = ''; if (n.scrollHeight > n.clientHeight) n.style.height = n.scrollHeight + 2 + 'px'; }
 
-// The rail: every note as a row. The selected one opens.
-function list() {
-  const L = $('#list'), shown = old.filter(o => o.state !== 're'), todo = old.filter(o => !o.state).length; L.textContent = '';
-  if (shown.length) {
-    L.append(el('h2', '', todo ? `To check, ${todo} left` : 'Last round, all checked'));
-    shown.forEach(o => L.append(row(o, o.n, 'old' + (o.state === 'ok' ? ' ok' : ''), o.note, o.state === 'ok' ? 'Accepted' : WHAT[o.kind])));
-  }
-  if (pins.length || overall.trim()) {
-    L.append(el('h2', '', 'New'));
-    pins.forEach((p, i) => L.append(row(p, i + 1, p.kind, p.note, WHAT[p.kind])));
-    if (overall.trim()) L.append(row(null, '', 'all', overall, 'Overall'));
-  }
-  if (!L.children.length) L.append(el('p', 'hint', 'Click or drag on the page to leave a note.'));
+// What the page itself shows about an old note, whatever the agent says. A Keep is judged by its picture, never by text alone.
+function proofOf(o) {
+  if (o.keepBroken) return ['alarm', 'Keep broken: this area changed since you pinned it.'];
+  if (o.kind === 'keep') return o.visualChanged === false ? ['good', 'This area looks the same as when you pinned it.'] : ['', 'The picture here could not be compared. Check it by eye.'];
+  if (o.unchanged === false) return ['', 'The text here has changed.'];
+  if (o.unchanged && o.kind === 'fix') return ['', o.visualChanged ? 'The text here is the same, but it looks different.' : 'The text here is the same as before.'];
+  return null;
 }
-function row(p, n, look, text, word) {
-  const sel = p ? p === current : !current, r = el('div', `row ${look}${sel ? ' sel' : ''}`), head = el('button', 'head');
-  head.append(el('span', 'tile', n), el('span', 'text' + (text.trim() ? '' : ' quiet'), text.trim() || 'Nothing written yet'), el('span', 'word', word));
-  head.onclick = () => select(p, true);
-  r.append(head);
-  if (!sel || !p) return r;
-  const more = el('div', 'more'), acts = el('div', 'acts'), btn = (id, label, act) => { const b = el('button', '', label); b.id = id; b.onclick = act; acts.append(b); };
-  if (live(p)) btn('remove', 'Remove', () => remove(p));
-  else {
-    const reply = el('p', '', p.reply ? `Agent: ${p.reply}` : 'No reply from the agent yet.'); reply.id = 'reply';
-    // What the page itself shows, whatever the agent says.
-    // A KEEP is judged by its picture, never by its text alone.
-    const proof = el('p', '', p.keepBroken ? 'KEEP broken: this area changed since you pinned it.' : p.kind === 'keep' && p.visualChanged === false ? 'This area looks the same as when you pinned it.' : p.kind === 'keep' && p.visualChanged == null ? 'The picture here could not be compared. Check it by eye.' : p.unchanged === false ? 'The text here has changed.' : p.unchanged && p.kind === 'fix' ? (p.visualChanged ? 'The text here is the same, but it looks different.' : 'The text here is the same as before.') : ''); proof.id = 'proof';
-    more.append(reply, proof);
-    btn('ok', p.state === 'ok' ? 'Accepted, undo' : 'Looks right', () => { p.state = p.state === 'ok' ? '' : 'ok'; changed(); const next = old.find(o => !o.state); select(p.state && next ? next : p, true); });
-    btn('redo', 'Follow up', () => { p.state = 're'; const f = { page:p.page, kind:'fix', note:'', x:p.x, y:p.y, w:p.w, h:p.h, from:p.n }; pins.push(f); changed(); select(f, true); });
+const statusOf = o => (o.state === 'ok' ? 'Accepted' : o.keepBroken ? 'Keep broken' : o.kind === 'keep' ? 'Holding' : 'To check');
+const roundOf = o => `Round ${o.originRound || info.round - 1}`;
+
+function renderInsp() {
+  if (!mode) return;
+  const H = $('#i-head'), B = $('#i-body'), p = current, close = `<button class="d-x" data-act="close" aria-label="Close (Esc)">${X}</button>`;
+  const foot = mode === 'list' || live(p);
+  $('#i-foot').hidden = !foot;
+  if (mode === 'list') {
+    const shown = old.filter(o => o.state !== 're'), todo = old.filter(o => !o.state).length;
+    H.innerHTML = `<div class="d-head"><span class="d-title">Notes</span><span class="d-status">${order().length + (overall.trim() ? 1 : 0)}</span>${close}</div>`;
+    const row = (i, n, look, k, st, text, alarm) => `<button class="row ${look}" data-act="row" data-i="${i}"><span class="n ${look}">${n}</span><span class="k">${k} <i class="${alarm ? 'alarm' : ''}">${st}</i></span><span class="t">${esc(text) || 'Nothing written yet'}</span></button>`;
+    let h = notices.map(m => `<p class="i-msg ${m.alarm ? 'alarm' : ''}">${esc(m.text)}</p>`).join('');
+    if (down) h += `<p class="i-msg"><button class="btn sec" data-act="astext">Copy notes as text</button></p>`;
+    if (shown.length) h += `<p class="i-group">${todo ? `To check, ${todo} left` : `Round ${info.round - 1}, all checked`}</p>` + shown.map(o => row(order().indexOf(o), o.n, o.state === 'ok' ? 'ok' : '', WHAT[o.kind], statusOf(o), o.note, o.keepBroken)).join('');
+    if (pins.length || overall.trim()) h += `<p class="i-group">New this round</p>` + pins.map((q, i) => row(order().indexOf(q), i + 1, 'new ' + q.kind, WHAT[q.kind], q.from ? 'Follow up' : '', q.note)).join('') + (overall.trim() ? row('overall', '·', '', 'Overall', '', overall) : '');
+    if (!shown.length && !pins.length && !overall.trim()) h += `<p class="d-reply">Click or drag on the page to leave a note. Anything not tied to a spot goes in the overall note below.</p>`;
+    B.innerHTML = h;
+  } else if (live(p)) {
+    const i = pins.indexOf(p), o = p.from && old.find(q => q.n === p.from);
+    H.innerHTML = `<div class="d-head"><span class="d-num ${p.kind}">${i + 1}</span><div class="seg sm" role="group" aria-label="Note type">${['fix', 'ask', 'keep'].map(k => `<button class="${k}" data-act="kind" data-kind="${k}" aria-pressed="${k === p.kind}">${WHAT[k]}</button>`).join('')}</div>${close}</div>`;
+    B.innerHTML = (o ? `<div class="tl"><div class="tl-i now"><i></i><div class="tl-h"><span>Round ${info.round}</span><span>Your follow up, below</span></div></div>
+      <div class="tl-i"><i></i><div class="tl-h"><span>${roundOf(o)}</span><span>${WHAT[o.kind]}</span></div><p class="d-note">${esc(o.note)}</p>${o.reply ? `<div class="d-block"><p class="d-meta">Agent reply</p><p class="d-reply">${esc(o.reply)}</p></div>` : ''}</div></div>`
+      : `<p class="d-reply">${HINT[p.kind]} It goes to the agent with this element's code and styles.</p>`)
+      + `<div class="d-acts"><button class="btn txt" data-act="remove">Remove</button><button class="btn txt" data-act="rule" ${p.note.trim() ? '' : 'disabled'}>Save as rule</button></div>`;
+  } else {
+    const [cls, proof] = proofOf(p) || [], broken = p.keepBroken;
+    H.innerHTML = `<div class="d-head"><span class="d-num old${broken ? ' broken' : ''}${p.state === 'ok' ? ' ok' : ''}">${p.n}</span><span class="d-kind">${WHAT[p.kind]}</span><span class="d-status${broken ? ' alarm' : ''}">${statusOf(p)}</span>${close}</div>`;
+    B.innerHTML = `<div class="tl">
+      <div class="tl-i now"><i></i><div class="tl-h"><span>Round ${info.round}</span><span>Agent</span></div>
+        <div class="d-block"><p class="d-reply">${p.reply ? esc(p.reply) : 'No reply from the agent yet.'}</p></div>
+        ${proof ? `<div class="d-block"><p class="d-proof ${cls}">${esc(proof)}</p></div>` : ''}
+        <div class="d-block" id="wp-slot"></div>
+        <div class="d-acts"><button class="btn pri" data-act="ok">${p.state === 'ok' ? 'Undo accept' : 'Looks right'}</button><button class="btn sec" data-act="follow">Follow up</button><button class="btn txt" data-act="rule">Save as rule</button></div>
+      </div>
+      <div class="tl-i"><i></i><div class="tl-h"><span>${roundOf(p)}</span><span>You</span></div><p class="d-note">${esc(p.note) || 'No note'}</p></div>
+    </div>`;
+    beforeAfter(p, $('#wp-slot'));
   }
-  more.append(acts); r.append(more);
-  return r;
+  if (foot) composer();
+  dock();
 }
+
+// Before and after for one old note: last round's close-up against the same crop of this round, marked the same way.
+function cropOf(W, H, p) {
+  const s = Math.max(1, W / 1100), w = Math.min(W, Math.max(p.w * W + 80 * s, 600 * s)), h = Math.min(H, Math.max(p.h * H + 100 * s, 300 * s));
+  return { s, w, h, left:Math.max(0, Math.min(W - w, (p.x + p.w / 2) * W - w / 2)), top:Math.max(0, Math.min(H - h, (p.y + p.h / 2) * H - h / 2)) };
+}
+async function beforeAfter(o, slot) {
+  const img = sheets[o.page]?.querySelector('img'); if (!img || !slot) return;
+  await img.decode().catch(() => {});
+  if (!img.naturalWidth || !slot.isConnected) return;
+  const W = img.naturalWidth, H = img.naturalHeight, r = cropOf(W, H, o), c = canvas(r.w, r.h), ctx = c.getContext('2d');
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, r.w, r.h); ctx.drawImage(img, -r.left, -r.top, W, H);
+  mark(ctx, o, o.origN ?? o.n, r.s, v => v * W - r.left, v => v * H - r.top);
+  const prev = info.round - 1;
+  slot.innerHTML = `<div class="wp" role="slider" tabindex="0" aria-label="Round ${prev} against Round ${info.round}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50">
+    <img alt="Round ${info.round}" src="${c.toDataURL('image/png')}"><div class="wp-b"><img alt="Round ${prev}"></div>
+    <div class="wp-h"><span></span></div><span class="wp-lab l">Round ${prev}</span><span class="wp-lab r">Round ${info.round}</span></div>`;
+  const wp = slot.firstElementChild, before = wp.querySelector('.wp-b img');
+  wp.style.aspectRatio = `${r.w} / ${r.h}`;
+  before.onerror = () => slot.remove();
+  before.src = src('/old/' + o.n);
+  const set = v => { v = Math.max(0, Math.min(100, v)); wp.style.setProperty('--x', v + '%'); wp.setAttribute('aria-valuenow', Math.round(v)); };
+  const at = e => { const b = wp.getBoundingClientRect(); set((e.clientX - b.left) / b.width * 100); };
+  const b = spot(o) || o; set(Math.max(15, Math.min(85, ((b.x + b.w / 2) * W - r.left) / r.w * 100)));   // the handle starts on the note itself
+  wp.onpointerdown = e => { wp.setPointerCapture(e.pointerId); at(e); };
+  wp.onpointermove = e => { if (wp.hasPointerCapture(e.pointerId)) at(e); };
+  wp.onkeydown = e => { const d = { ArrowLeft:-5, ArrowRight:5 }[e.key]; if (d) { e.preventDefault(); e.stopPropagation(); set(parseFloat(wp.style.getPropertyValue('--x') || 50) + d); } };
+}
+
+// Inspector actions, one listener for all of them.
+$('#insp').onclick = e => {
+  const a = e.target.closest('[data-act]'); if (!a || a.disabled) return;
+  const p = current;
+  ({
+    close:() => { mode = null; current = null; draw(); layout(); },
+    row:() => { const i = a.dataset.i; if (i === 'overall') return $('#note').focus(); select(order()[+i], true); },
+    kind:() => pick(a.dataset.kind),
+    remove:() => remove(p),
+    ok:() => accept(p),
+    follow:() => follow(p),
+    rule:() => saveRule(p, a),
+    paste:() => $('#file-in').click(),
+    refx:() => { if (live(p)) { p.ref = null; changed(); composer(); } },
+    astext:() => copyText(),
+  })[a.dataset.act]?.();
+};
+function accept(o) {
+  o.state = o.state === 'ok' ? '' : 'ok'; changed();
+  const next = old.find(q => !q.state);
+  select(o.state && next ? next : o, true);
+}
+function follow(o) {
+  o.state = 're';
+  const f = { page:o.page, kind:'fix', note:'', x:o.x, y:o.y, w:o.w, h:o.h, from:o.n, ref:null };
+  pins.push(f); changed(); select(f, true);
+}
+// Taste Compiler: an approved note becomes one line in DESIGN.md.
+async function saveRule(p, btn) {
+  btn.disabled = true;
+  try {
+    const body = live(p) ? { pin:{ page:p.page, x:p.x, y:p.y, w:p.w, h:p.h, kind:p.kind, note:p.note }, target:'design' } : { n:p.n, target:'design' };
+    const r = await call('/rule', body);
+    if (r.added) rules++;
+    btn.textContent = r.added ? 'Saved to DESIGN.md' : 'Already in DESIGN.md';
+  } catch { btn.textContent = 'Not saved'; btn.disabled = false; }
+}
+
+// The composer: the selected note, or the overall note when the list is open.
+function composer() {
+  const n = $('#note'), p = live(current) ? current : null, v = p ? p.note : overall;
+  if (n.value !== v) n.value = v;
+  n.placeholder = p ? (p.from ? 'What is still wrong, or your answer?' : HINT[p.kind]) : 'An overall note, not tied to a spot';
+  $('#kbd').textContent = `Type / for critiques · ${mac ? '⌘' : 'Ctrl+'}Enter`;
+  $('#paste').hidden = !p;
+  const rb = $('#refbox'); rb.hidden = !p?.ref; if (p?.ref) $('#refimg').src = src('/ref/' + p.ref);
+  fit(); slash();
+}
+function fit() { const n = $('#note'); n.style.height = ''; if (n.scrollHeight > n.clientHeight) n.style.height = n.scrollHeight + 'px'; }
+$('#note').oninput = e => {
+  if (live(current)) current.note = e.target.value; else overall = e.target.value;
+  changed(); fit(); slash(); dock();
+  if (live(current)) { current.marker?.setAttribute('aria-label', `Note ${pins.indexOf(current) + 1}, ${WHAT[current.kind]}: ${current.note}`); const r = $('#i-body [data-act="rule"]'); if (r && !/DESIGN/.test(r.textContent)) r.disabled = !current.note.trim(); }
+  else if (mode === 'list') { const keepFocus = document.activeElement; renderInsp(); keepFocus?.focus(); }
+};
+
+// `/` critiques: type a slash at the start of a word, pick one, and its sentence replaces it.
+let slashList = [], slashHi = 0, slashAt = -1;
+function slash() {
+  const ta = $('#note'), before = ta.value.slice(0, ta.selectionStart), m = document.activeElement === ta && before.match(/(?:^|\s)\/([\w-]*)$/);
+  const q = m ? m[1].toLowerCase() : '';
+  slashList = m ? (info.macros || []).filter(x => (x.key + ' ' + x.label).toLowerCase().includes(q)) : [];
+  slashAt = m ? ta.selectionStart - q.length - 1 : -1; slashHi = Math.min(slashHi, Math.max(0, slashList.length - 1));
+  const box = $('#slash'); box.hidden = !slashList.length;
+  box.innerHTML = slashList.map((x, i) => `<button role="option" class="${i === slashHi ? 'hi' : ''}" data-i="${i}" tabindex="-1"><b>/${esc(x.key)}</b><span>${esc(x.text)}</span></button>`).join('');
+}
+function useMacro(x) {
+  const ta = $('#note'), end = ta.selectionStart, v = ta.value.slice(0, slashAt) + x.text + ta.value.slice(end);
+  ta.value = v; ta.selectionStart = ta.selectionEnd = slashAt + x.text.length;
+  if (live(current) && x.kind && WHAT[x.kind] && x.kind !== current.kind) pick(x.kind);
+  ta.dispatchEvent(new Event('input')); slashList = []; $('#slash').hidden = true;
+}
+$('#slash').onpointerdown = e => { e.preventDefault(); const b = e.target.closest('button'); if (b) useMacro(slashList[+b.dataset.i]); };
+$('#note').addEventListener('keydown', e => {
+  if (!slashList.length) return;
+  const d = { ArrowDown:1, ArrowUp:-1 }[e.key];
+  if (d) { e.preventDefault(); slashHi = (slashHi + d + slashList.length) % slashList.length; slash(); }
+  else if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); e.stopPropagation(); useMacro(slashList[slashHi]); }
+  else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); slashList = []; $('#slash').hidden = true; }
+});
+$('#note').addEventListener('keyup', e => { if (/Arrow(Left|Right)|Home|End/.test(e.key)) slash(); });
+$('#note').addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== $('#note')) $('#slash').hidden = true; }, 0));
+
+// A reference picture: pasted anywhere while a note is open, or picked from a file. It is uploaded once as PNG.
+async function attachRef(blob) {
+  const p = live(current) ? current : null; if (!p || !blob) return;
+  try {
+    let data;
+    if (blob.type === 'image/png') data = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(blob); });
+    else { const b = await createImageBitmap(blob), c = canvas(b.width, b.height); c.getContext('2d').drawImage(b, 0, 0); data = c.toDataURL('image/png'); }
+    const { file } = await call('/ref', { data });
+    p.ref = file; changed(); if (current === p) composer();
+  } catch { notice('That picture could not be attached. Use a PNG under 20 MB.', true); }
+}
+$('#file-in').onchange = e => { attachRef(e.target.files[0]); e.target.value = ''; };
+addEventListener('paste', e => {
+  const f = [...(e.clipboardData?.items || [])].find(i => i.type.startsWith('image/'))?.getAsFile();
+  if (f && live(current)) { e.preventDefault(); attachRef(f); }
+});
 
 // Every change is kept by the pin command, so a reload or a crash loses nothing.
 let timer;
-const plain = () => pins.map(({ page, kind, note, x, y, w, h, from }) => ({ page, kind, note, x, y, w, h, from }));
+const plain = () => pins.map(({ page, kind, note, x, y, w, h, from, ref }) => ({ page, kind, note, x, y, w, h, from, ref: ref || null }));
 const ghosts = () => Object.fromEntries(old.filter(o => o.state).map(o => [o.n, o.state]));
 function changed() {
-  sent = false; $('#status').textContent = ''; $('#copy').hidden = true;
-  clearTimeout(timer);
+  sent = false; clearTimeout(timer);
   timer = setTimeout(async () => {
-    let ok = true; try { ok = (await fetch(api('/draft'), { method:'POST', body:JSON.stringify({ pins:plain(), overall, ghosts:ghosts() }) })).ok; } catch { ok = false; }
+    let ok = true; try { await call('/draft', { pins:plain(), overall, ghosts:ghosts() }); } catch { ok = false; }
     if (ok === !down) return;
     down = !ok; link();
-    if (down) { $('#status').textContent = 'The pin command has stopped, so nothing can be sent. Copy your notes, or run the command again.'; $('#copy').hidden = false; }
+    if (down) notice('The pin command has stopped, so nothing can be sent. Copy your notes, or run the command again.', true);
   }, 300);
 }
+function notice(text, alarm) { notices = notices.filter(m => m.text !== text && (m.alarm !== !!alarm || !alarm)); if (text) notices.unshift({ text, alarm:!!alarm }); link(); if (mode === 'list') renderInsp(); }
 function link() {
-  const s = down ? 'disconnected' : sent && waiting ? 'sent to the agent' : waiting ? 'agent waiting' : 'no agent connected', lead = info.round > 1 ? `Round ${info.round}, ${s}` : s[0].toUpperCase() + s.slice(1);
-  $('#state').className = down ? 'down' : waiting && !sent ? 'live' : ''; $('#state').textContent = lead;
+  const s = $('#status'), first = notices[0];
+  const conn = demo ? 'Demo. Run pin <file> to review your own page.' : down ? 'Disconnected' : sent && waiting ? 'Sent to the agent' : waiting ? 'Agent waiting' : 'No agent connected';
+  s.textContent = first ? first.text : conn; s.title = s.textContent; s.className = down || first?.alarm ? 'alarm' : '';
 }
 
-$('#note').oninput = e => { if (live(current)) current.note = e.target.value; else overall = e.target.value; changed(); draw(); };
-const step = d => { const all = order(); if (all.length) select(all[(all.indexOf(current) + d + all.length) % all.length], true); };
+const step = d => { const all = order(); if (all.length) select(all[(all.indexOf(current) + d + all.length) % all.length]); };
 function remove(p) {
   const i = pins.indexOf(p); if (i < 0) return;
   pins.splice(i, 1);
@@ -279,18 +613,20 @@ function remove(p) {
   changed(); select(back || null);
 }
 
+// Pointing: a click leaves a note on what is under it, a drag marks an area. A finger drag scrolls.
 const at = (sheet, e) => { const r = sheet.getBoundingClientRect(); return { x:Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), y:Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)), px:e.clientX, py:e.clientY }; };
 const far = (a, b) => Math.hypot(a.px - b.px, a.py - b.py) > 6;
 function add(page, where) {
-  const p = { page, kind, note:'', ...where };
+  const p = { page, kind, note:'', ref:null, ...where };
   Object.defineProperty(p, 'fresh', { value:true, writable:true });
-  pins.push(p); current = p; changed(); draw(p); $('#note').focus({ preventScroll:true });
+  pins.push(p); current = p; mode = 'pin'; changed(); draw(p); renderInsp(); layout();
+  $('#note').focus({ preventScroll:true });
 }
 function wire(sheet, page) {
   let start, ghost;
   const hover = el('div', 'hover'); hover.hidden = true; sheet.append(hover);
   const rect = (a, b) => ({ x:Math.min(a.x, b.x), y:Math.min(a.y, b.y), w:Math.abs(a.x - b.x), h:Math.abs(a.y - b.y) });
-  sheet.onpointerdown = e => { if (e.button) return; if (e.pointerType === 'mouse') e.preventDefault(); document.activeElement.blur(); start = at(sheet, e); };
+  sheet.onpointerdown = e => { if (e.button) return; if (e.pointerType === 'mouse') e.preventDefault(); document.activeElement?.blur?.(); start = at(sheet, e); };
   sheet.onpointermove = e => {
     const now = at(sheet, e);
     if (!start) {                                            // show what a click here would mark
@@ -307,87 +643,141 @@ function wire(sheet, page) {
   sheet.onpointerup = e => {
     if (!start) return; const end = at(sheet, e), dragged = far(start, end);
     const from = start; start = null; ghost?.remove(); ghost = null; hover.hidden = true;
-    if (dragged && e.pointerType === 'touch') return;          // a finger drag is a scroll
+    if (dragged && e.pointerType === 'touch') return;
     add(page, dragged ? rect(from, end) : { x:from.x, y:from.y, w:0, h:0 });
   };
 }
-// A note's tag can be picked up and moved. A plain click selects it.
+// A note's dot can be picked up and moved. A plain click selects it.
 function drag(m, p) {
   let start, moved;
   m.onpointerdown = e => { e.stopPropagation(); if (e.button) return; start = at(sheets[p.page], e); moved = false; m.setPointerCapture(e.pointerId); };
   m.onpointermove = e => {
     if (!start) return; const now = at(sheets[p.page], e); if (!moved && !far(start, now)) return;
     moved = true; p.x = Math.min(1 - p.w, Math.max(0, p.x + now.x - start.x)); p.y = Math.min(1 - p.h, Math.max(0, p.y + now.y - start.y)); start = now;
-    m.style.left = pct(p.x); m.style.top = pct(p.y); m.classList.add('free');
+    m.style.left = pct(p.x); m.style.top = pct(p.y);
   };
-  m.onpointerup = e => { e.stopPropagation(); if (!start) return; start = null; if (moved) { changed(); select(p); } else select(p, true); };
+  m.onpointerup = e => { e.stopPropagation(); if (!start) return; start = null; if (moved) { changed(); select(p); } else select(p, !narrow.matches); };
   m.onpointercancel = () => { start = null; draw(); };
   m.onclick = e => { if (!e.detail) select(p, true); };        // keyboard activation
 }
 
+// View toggles: Radar, Lint, Wipe, Skin, Zoom. Each one is quiet until pressed.
+function toggle(id, on) { $(id).setAttribute('aria-pressed', on); }
+function setRadar(on) { $('#paper').classList.toggle('radar-on', on); toggle('#t-radar', on); }
+function setLint(on) { $('#paper').classList.toggle('lint-on', on); toggle('#t-lint', on); }
+$('#t-radar').onclick = () => setRadar(!$('#paper').classList.contains('radar-on'));
+$('#t-lint').onclick = () => setLint(!$('#paper').classList.contains('lint-on'));
+$('#t-wipe').onclick = () => setWipe(!wipe);
+function useSkin(name) {
+  const link = $('#skin'), next = `skins/${name}.css`;
+  if (!link.getAttribute('href')?.endsWith(next)) { link.onload = () => pick(kind); link.href = next; }
+  skin = name; $('#t-skin').title = `Skin: ${name}`; keep.set('skin', name);
+}
+$('#t-skin').onclick = () => { const list = info.skins?.length ? info.skins : ['default']; useSkin(list[(list.indexOf(skin) + 1) % list.length]); };
+const ZOOMS = [1, .75, .5];
+function setZoom(z) { zoom = ZOOMS.includes(z) ? z : 1; $('#paper').style.setProperty('--zoom', zoom); $('#t-zoom').textContent = Math.round(zoom * 100) + '%'; keep.set('zoom', zoom); layout(); }
+$('#t-zoom').onclick = () => setZoom(ZOOMS[(ZOOMS.indexOf(zoom) + 1) % ZOOMS.length]);
+
+// Wow 1, the full-page vellum wipe: W, the edge tab, or a drag pulls last round over this one across every sheet.
+function setWipe(on, f = .5) {
+  if (!info.hasOldPages) return;
+  wipe = on; const paper = $('#paper');
+  paper.classList.toggle('wiping', on); paper.style.setProperty('--f', on ? f : 0); toggle('#t-wipe', on);
+}
+function vellum() {
+  const col = el('div'), paper = $('#paper'); col.id = 'vcol';
+  const prev = info.round - 1;
+  col.innerHTML = `<div class="v-line"></div><div class="v-labs"><span>Round ${prev}</span><span>Round ${info.round}</span></div><button class="v-knob" aria-label="Pull Round ${prev} over the page (W)"></button>`;
+  paper.append(col);
+  const knob = col.querySelector('.v-knob'); let x0 = 0, moved = false;
+  const f = () => parseFloat(paper.style.getPropertyValue('--f')) || 0;
+  knob.onpointerdown = e => { e.preventDefault(); e.stopPropagation(); knob.setPointerCapture(e.pointerId); x0 = e.clientX; moved = false; paper.classList.add('drag'); };
+  knob.onpointermove = e => {
+    if (!knob.hasPointerCapture(e.pointerId)) return;
+    if (!moved && Math.abs(e.clientX - x0) < 4) return;
+    moved = true; const r = paper.getBoundingClientRect(), v = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+    if (!wipe && v > .01) { wipe = true; paper.classList.add('wiping'); toggle('#t-wipe', true); }
+    paper.style.setProperty('--f', v);
+  };
+  knob.onpointerup = () => { paper.classList.remove('drag'); if (!moved) return setWipe(!wipe); if (f() < .02) setWipe(false); };
+  knob.onkeydown = e => {
+    const d = { ArrowLeft:-.05, ArrowRight:.05 }[e.key];
+    if (d) { e.preventDefault(); e.stopPropagation(); const v = Math.max(0, Math.min(1, f() + d)); v < .02 ? setWipe(false) : setWipe(true, v); }
+    else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setWipe(!wipe); }
+  };
+}
+
 addEventListener('keydown', e => {
-  const typing = e.target.tagName === 'TEXTAREA', arrow = { ArrowLeft:[-1, 0], ArrowRight:[1, 0], ArrowUp:[0, -1], ArrowDown:[0, 1] }[e.key];
-  if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); return $('#send').click(); }
+  if (!$('#receipt').hidden) { if (e.key === 'Escape') closeReceipt(); return; }
+  const typing = /TEXTAREA|INPUT/.test(e.target.tagName), arrow = { ArrowLeft:[-1, 0], ArrowRight:[1, 0], ArrowUp:[0, -1], ArrowDown:[0, 1] }[e.key];
+  if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); return send(); }
   if (e.altKey && arrow && live(current)) {                    // Alt+arrows nudge the selected note, Shift for bigger steps
     e.preventDefault(); const r = sheets[current.page].getBoundingClientRect(), d = e.shiftKey ? 20 : 4;
     current.x = Math.min(1 - current.w, Math.max(0, current.x + arrow[0] * d / r.width)); current.y = Math.min(1 - current.h, Math.max(0, current.y + arrow[1] * d / r.height));
-    changed(); draw(); return current.marker.scrollIntoView({ block:'nearest' });
+    changed(); draw(); return current.marker?.scrollIntoView({ block:'nearest' });
   }
   if (typing) {
     if (e.key === 'Escape' && live(current) && current.fresh && !current.note.trim()) { e.preventDefault(); return remove(current); }
-    if (e.key === 'Escape' || (e.key === 'Enter' && !e.shiftKey)) { e.preventDefault(); if (current) current.fresh = false; e.target.blur(); select(null); }
+    if (e.key === 'Escape' || (e.key === 'Enter' && !e.shiftKey)) {
+      e.preventDefault(); if (current) current.fresh = false; e.target.blur();
+      if (live(current)) select(null); else if (e.key === 'Escape') openList(false);
+    }
     return;
   }
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   const k = { 1:'fix', 2:'ask', 3:'keep' }[e.key];
-  if (k) pick(k);
-  else if (e.key === '.') step(1);
-  else if (e.key === ',') step(-1);
-  else if (e.key === 'Escape') select(null);
-  else if ((e.key === 'Backspace' || e.key === 'Delete') && live(current) && e.target.tagName !== 'BUTTON') remove(current);
-  else if (e.key === 'p' || e.key === 'P') {                   // leave a note in the middle of what is on screen
-    const y = innerHeight / 2, i = sheets.findIndex(s => { const r = s.getBoundingClientRect(); return r.top <= y && r.bottom >= y; });
-    if (i < 0) return; e.preventDefault(); const r = sheets[i].getBoundingClientRect();
-    add(i, { x:.5, y:(y - r.top) / r.height, w:0, h:0 });
-  }
+  if (k) return pick(k);
+  const o = current && !live(current) ? current : null;
+  const act = {
+    j:() => step(1), '.':() => step(1), k:() => step(-1), ',':() => step(-1),
+    a:() => o && accept(o), f:() => o && follow(o),
+    w:() => setWipe(!wipe), r:() => !$('#t-radar').hidden && $('#t-radar').click(), l:() => !$('#t-lint').hidden && $('#t-lint').click(), n:() => openList(),
+    escape:() => { if (mode) { current = null; mode = null; draw(); layout(); } },
+    backspace:() => live(current) && e.target.tagName !== 'BUTTON' && remove(current), delete:() => live(current) && e.target.tagName !== 'BUTTON' && remove(current),
+    p:() => {                                                   // leave a note in the middle of what is on screen
+      const y = innerHeight / 2, i = sheets.findIndex(s => { const r = s.getBoundingClientRect(); return r.top <= y && r.bottom >= y; });
+      if (i < 0) return; const r = sheets[i].getBoundingClientRect(); add(i, { x:.5, y:(y - r.top) / r.height, w:0, h:0 });
+    },
+  }[e.key.toLowerCase()];
+  if (act) { e.preventDefault(); act(); }
 });
 addEventListener('beforeunload', e => { if ((pins.length || overall.trim()) && !sent && down) e.preventDefault(); });
-addEventListener('pagehide', () => navigator.sendBeacon(api('/bye')));
-$('#stage').addEventListener('touchmove', () => document.activeElement.blur(), { passive:true });
+addEventListener('pagehide', () => { if (!demo && !(sent && waiting)) navigator.sendBeacon(`/bye?t=${t}`); });   // after a --wait send the command has already exited
+// On a phone, scrolling or tapping the page puts the keyboard away.
+$('#canvas').addEventListener('touchmove', () => document.activeElement?.blur?.(), { passive:true });
+$('#canvas').addEventListener('pointerdown', e => { if (e.pointerType === 'touch' && document.activeElement?.tagName === 'TEXTAREA') document.activeElement.blur(); });
+$('#notes').onclick = () => openList();
+$('#send').onclick = () => send();
+if (window.visualViewport) visualViewport.addEventListener('resize', () => document.documentElement.style.setProperty('--kb', Math.max(0, innerHeight - visualViewport.height - visualViewport.offsetTop) + 'px'));
 
 // Pictures for the agent: each marked page with the washes and numbers burned in, plus a close-up per note.
-function mark(ctx, p, n, s, X, Y) {                            // X, Y turn page fractions into canvas positions
-  const b = spot(p), c = colour[p.kind], size = 24 * s, x = X(p.x), y = Y(p.y);
-  ctx.fillStyle = ctx.strokeStyle = c; ctx.lineWidth = 2 * s;
-  if (b) { const r = [X(b.x), Y(b.y), X(b.x + b.w) - X(b.x), Y(b.y + b.h) - Y(b.y)]; ctx.globalAlpha = .22; ctx.fillRect(...r); ctx.globalAlpha = 1; ctx.strokeRect(...r); }
-  else { ctx.globalAlpha = .4; ctx.beginPath(); ctx.arc(x, y, 8 * s, 0, 7); ctx.fill(); ctx.globalAlpha = 1; }
-  // The number tile: in the margin beside the wash when there is one, on the spot when not.
-  const tx = b ? Math.max(0, X(b.x) - size) : x, ty = b ? Y(b.y) : y - size;
-  ctx.beginPath(); ctx.roundRect(tx, ty, size, size, b ? [6 * s, 0, 6 * s, 6 * s] : [6 * s, 6 * s, 6 * s, 0]); ctx.fill();
-  ctx.strokeStyle = ink; ctx.lineWidth = s; ctx.stroke();
-  ctx.font = `700 ${14 * s}px "Exo 2", system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillStyle = ink; ctx.fillText(n, tx + size / 2, ty + size / 2 + s);
-}
 function canvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+function mark(ctx, p, n, s, X, Y) {
+  const b = spot(p), c = token('--' + p.kind) || '#B83B2A', size = 24 * s, x = X(p.x), y = Y(p.y);
+  ctx.fillStyle = ctx.strokeStyle = c; ctx.lineWidth = 2 * s;
+  if (b) { const r = [X(b.x), Y(b.y), X(b.x + b.w) - X(b.x), Y(b.y + b.h) - Y(b.y)]; ctx.globalAlpha = .18; ctx.fillRect(...r); ctx.globalAlpha = 1; ctx.strokeRect(...r); }
+  else { ctx.globalAlpha = .35; ctx.beginPath(); ctx.arc(x, y, 8 * s, 0, 7); ctx.fill(); ctx.globalAlpha = 1; }
+  // The number sits in the margin beside the wash when there is one, so it never covers the words.
+  const tx = b ? Math.max(size / 2, X(b.x) - size / 2 - 2 * s) : x, ty = b ? Y(b.y) + size / 2 : y - size / 2 - 4 * s;
+  ctx.beginPath(); ctx.arc(tx, ty, size / 2, 0, 7); ctx.fill();
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 2 * s; ctx.stroke();
+  ctx.font = `500 ${12 * s}px "IBM Plex Mono", monospace`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#fff'; ctx.fillText(n, tx, ty + .5 * s);
+}
 function pictures() {
   const marked = sheets.map((sheet, page) => {
     if (!pins.some(p => p.page === page)) return null;
     const img = sheet.querySelector('img'), k = Math.min(1, 2200 / img.naturalWidth, 8000 / img.naturalHeight);
     const c = canvas(img.naturalWidth * k, img.naturalHeight * k), ctx = c.getContext('2d'), s = Math.max(1, c.width / 1100);
-    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
-    ctx.drawImage(img, 0, 0, c.width, c.height);
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height); ctx.drawImage(img, 0, 0, c.width, c.height);
     pins.forEach((p, i) => p.page === page && mark(ctx, p, i + 1, s, v => v * c.width, v => v * c.height));
     return c.toDataURL('image/png');
   });
   const crops = pins.map((p, i) => {
-    const img = sheets[p.page].querySelector('img'), W = img.naturalWidth || 1100, H = img.naturalHeight || 800;
-    const s = Math.max(1, W / 1100);
-    const w = Math.min(W, Math.max(p.w * W + 80 * s, 600 * s)), h = Math.min(H, Math.max(p.h * H + 100 * s, 300 * s));
-    const left = Math.max(0, Math.min(W - w, (p.x + p.w / 2) * W - w / 2)), top = Math.max(0, Math.min(H - h, (p.y + p.h / 2) * H - h / 2));
-    const c = canvas(w, h), ctx = c.getContext('2d');
-    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h);
-    ctx.drawImage(img, -left, -top, W, H);
-    mark(ctx, p, i + 1, s, v => v * W - left, v => v * H - top);
+    const img = sheets[p.page].querySelector('img'), W = img.naturalWidth || 1100, H = img.naturalHeight || 800, r = cropOf(W, H, p);
+    const c = canvas(r.w, r.h), ctx = c.getContext('2d');
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, r.w, r.h); ctx.drawImage(img, -r.left, -r.top, W, H);
+    mark(ctx, p, i + 1, r.s, v => v * W - r.left, v => v * H - r.top);
     return c.toDataURL('image/png');
   });
   return { marked, crops };
@@ -396,70 +786,193 @@ function pictures() {
 // The same notes as plain text, for when the pin command is gone and nothing can be saved.
 const asText = () => [`Review of ${info.name}`, overall.trim() && `Overall: ${overall.trim()}`,
   ...pins.map((p, i) => `Note ${i + 1} (${WHAT[p.kind]}), ${sheets.length > 1 ? `part ${p.page + 1}, ` : ''}${Math.round(p.x * 100)}% across, ${Math.round(p.y * 100)}% down: ${p.note.trim() || '(nothing written)'}`)].filter(Boolean).join('\n');
-$('#copy').onclick = async () => { try { await navigator.clipboard.writeText(asText()); $('#status').textContent = 'Copied your notes as text.'; } catch { $('#status').textContent = asText(); } };
+async function copyText() { try { await navigator.clipboard.writeText(asText()); notice('Copied your notes as text.'); } catch { notice(asText()); } }
 
-$('#send').onclick = async () => {
-  const status = $('#status'); if ($('#send').disabled) return;
+async function send() {
+  const s = $('#send'); if (s.disabled) return;
   const empty = pins.find(p => p.kind !== 'keep' && !p.note.trim());
-  if (empty) { select(empty, true); status.textContent = `Note ${pins.indexOf(empty) + 1} is empty. Write it, or remove it.`; return; }
-  $('#send').disabled = true; clearTimeout(timer);
+  if (empty) { select(empty, true); notice(`Note ${pins.indexOf(empty) + 1} is empty. Write it, or remove it.`, true); return; }
+  s.disabled = true; clearTimeout(timer);
   try {
     const { marked, crops } = pictures();
-    const r = await fetch(api('/save'), { method:'POST', body:JSON.stringify({ marked, overall, checked:{ ok:old.filter(o => o.state === 'ok').map(o => o.n) }, pins:plain().map((p, i) => ({ ...p, crop:crops[i] })) }) });
-    if (!r.ok) throw new Error(await r.text());
-    const { path } = await r.json(), line = `Read ${path} and act on each pin.`;
-    sent = true; link(); select(null);
-    if (waiting) { status.textContent = 'The agent has your notes. You can close this tab.'; return; }
-    let copied = true; try { await navigator.clipboard.writeText(line); } catch { copied = false; }
-    status.textContent = (copied ? 'Copied. Paste into your agent chat: ' : 'Saved. Copy this into your agent chat: ') + line;
-  } catch (e) {
-    down = true; link(); $('#send').disabled = false; $('#copy').hidden = false;
-    status.textContent = 'Not sent: the pin command has stopped. Copy your notes, or run the command again.';
+    const { path } = await call('/save', { marked, overall, checked:{ ok:old.filter(o => o.state === 'ok').map(o => o.n) }, pins:plain().map((p, i) => ({ ...p, crop:crops[i] })) });
+    const line = `Read ${path} and act on each pin.`;
+    sent = true; notices = notices.filter(m => !m.alarm); current = null; mode = null; draw(); layout(); link();
+    let copied = false;
+    if (!waiting) try { await navigator.clipboard.writeText(line); copied = true; } catch {}
+    receipt(path, line, copied);
+  } catch {
+    down = true; link(); s.disabled = false;
+    notice('Not sent: the pin command has stopped. Copy your notes, or run the command again.', true); openList(true);
   }
-};
+}
 
-(async () => {
-  try { info = await (await fetch(api('/info'))).json(); }
-  catch { down = true; link(); $('#status').textContent = 'The pin command has stopped. Run it again to review this.'; return; }
-  waiting = info.wait;
-  $('#name').textContent = info.name; document.title = info.name + ' · Pin Quiver';
-  info.pages.forEach((pg, i) => {
-    const sheet = el('div', 'sheet' + (pg.joined ? ' joined' : '')), img = el('img');
-    img.src = api('/page/' + i); img.alt = `${info.name}, part ${i + 1}`; img.draggable = false;
-    if (pg.w) { sheet.style.maxWidth = pg.w + 'px'; sheet.style.setProperty('--w', pg.w + 'px'); } else img.onload = () => sheet.style.maxWidth = Math.min(1100, Math.max(480, img.naturalWidth)) + 'px';
-    img.onerror = () => { $('#status').textContent = 'A picture of the page did not load. Run the pin command again.'; };
-    sheet.append(img); $('#paper').append(sheet); sheets.push(sheet); boxes.push(pg.boxes || []); wire(sheet, i);
-  });
-  old = (info.last?.pins || []).map(o => ({ ...o, state:'' }));
-  if (info.draft) {
-    pins.push(...info.draft.pins); overall = info.draft.overall || '';
-    old.forEach(o => o.state = info.draft.ghosts?.[o.n] || '');
-    $('#status').textContent = info.draft.moved ? 'Your unsent notes are back. The file changed since, so check they still sit in the right place.' : 'Your unsent notes are back.';
-  } else if (old.length) $('#status').textContent = [!info.last.changed && 'Nothing has changed since you sent last round.', info.last.overallReply && `Agent, on your overall note: ${info.last.overallReply}`, info.replyWarning].filter(Boolean).join(' ');
-  link(); pick(kind);
-  arrive();
+// Wow 2, the proof slip: what went to the agent, set like a letterpress receipt.
+function receipt(path, line, copied) {
+  lastSave = { path, line };
+  const count = k => pins.filter(p => p.kind === k).length, broken = old.filter(o => o.keepBroken).length, ok = old.filter(o => o.state === 'ok').length;
+  const when = new Date(), date = when.toLocaleDateString('en-GB', { day:'numeric', month:'short', year:'numeric' }), time = when.toLocaleTimeString('en-GB', { hour:'2-digit', minute:'2-digit' });
+  $('#rc-name').textContent = info.name; $('#rc-sub').textContent = `Round ${info.round} · ${date}, ${time}`;
+  $('#rc-stamp').textContent = waiting || demo ? 'Sent' : 'Saved';
+  const row = (label, n, cls = '', dot = '') => `<div class="${cls}"><dt>${dot ? `<i class="${dot}"></i>` : ''}${label}</dt><span class="lead"></span><dd>${n}</dd></div>`;
+  $('#rc-rows').innerHTML = row('Fix', count('fix'), '', 'fix') + row('Explain', count('ask'), '', 'ask') + row('Keep', count('keep'), '', 'keep')
+    + (overall.trim() ? row('Overall note', 1) : '') + '<hr>'
+    + (old.length ? row('Accepted from last round', ok) : '') + row('Keeps broken', broken, broken ? 'alarm' : '') + row('Rules saved to DESIGN.md', rules);
+  $('#rc-path').textContent = path;
+  $('#rc-line').textContent = waiting ? 'The agent has your notes. You can close this tab.' : copied ? 'Copied. Paste it into your agent chat.' : 'Copy the line below the path into your agent chat.';
+  $('#rc-copy').textContent = 'Copy';
+  const sc = $('#scrim'), rc = $('#receipt'); sc.hidden = rc.hidden = false; document.body.classList.add('slip');
+  requestAnimationFrame(() => requestAnimationFrame(() => { sc.classList.add('on'); rc.classList.add('on'); $('#rc-close').focus({ preventScroll:true }); }));
+}
+function closeReceipt() {
+  const sc = $('#scrim'), rc = $('#receipt'); sc.classList.remove('on'); rc.classList.remove('on'); document.body.classList.remove('slip');
+  setTimeout(() => { sc.hidden = rc.hidden = true; }, still.matches ? 0 : 170);
+}
+$('#rc-close').onclick = closeReceipt; $('#scrim').onclick = closeReceipt;
+$('#rc-copy').onclick = async () => { try { await navigator.clipboard.writeText(lastSave.line); $('#rc-copy').textContent = 'Copied'; } catch { $('#rc-copy').textContent = 'Select the path'; } };
+
+// Demo: opened without a token (or straight from disk), the page reviews a built-in report on Round 2. Nothing is saved.
+const Demo = (() => {
+  const W = 1100, H = 1130, S = 2, refs = {}, L = 72, R = 1028;
+  let built;
+  const WEEKS = [2980, 3120, 3050, 3260, 3310, 3400, 3280, 3450, 3520, 2410, 2380, 3390, 3730];
+  const LANES = [['Hamburg to Gdańsk', '6,420', '97.8%', '€1,620'], ['Antwerp to Lyon', '5,980', '95.1%', '€1,910'], ['Rotterdam to Leeds', '4,870', '93.4%', '€2,140'], ['Bremen to Poznań', '4,310', '98.2%', '€1,490'], ['Le Havre to Basel', '3,760', '96.0%', '€2,060']];
+  const frac = (x, y, w, h) => [x / W, y / H, w / W, h / H];
+  function sheet(round) {
+    const c = canvas(W * S, H * S), g = c.getContext('2d'), boxes = [], r1 = round === 1;
+    g.scale(S, S); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
+    const text = (s, x, y, font, color, align = 'left') => { g.font = font; g.fillStyle = color; g.textAlign = align; g.fillText(s, x, y); const w = g.measureText(s).width; return align === 'right' ? x - w : x; };
+    const box = (x, y, w, h) => boxes.push(frac(x, y, w, h));
+    g.fillStyle = '#15171A'; g.beginPath(); g.roundRect(L, 46, 16, 4, 2); g.roundRect(L, 54, 10, 4, 2); g.fill();
+    text('Fernway', L + 24, 58, '600 15px Inter', '#15171A'); box(L, 42, 90, 22);
+    const hx = text('Q3 2026 freight report · Prepared 8 December 2026', R, 58, '400 12px Inter', '#7A7F86', 'right'); box(hx, 46, R - hx, 16);
+    ['Fernway moved 41,280 tonnes in Q3,', '8% more than in Q2.'].forEach((s, i) => { text(s, L, 140 + i * 42, '500 34px Inter', '#15171A'); g.font = '500 34px Inter'; box(L, 112 + i * 42, g.measureText(s).width, 40); });
+    ['Volume grew on the northern lanes while the cost per lane held flat.', 'September dipped while the Rotterdam lane was closed.'].forEach((s, i) => text(s, L, 230 + i * 24, '400 16px Inter', '#5A6068'));
+    box(L, 212, 560, 50);
+    g.fillStyle = '#ECEDEF'; g.fillRect(L, 290, R - L, 1); g.fillRect(L, 392, R - L, 1);
+    [['Tonnes moved', '41,280'], ['On-time delivery', '96.4%'], ['Average lane cost', '€1,840'], ['Active lanes', '23']].forEach(([k, v], i) => {
+      const x = L + i * 239, moved = !r1 && i === 1;
+      text(k, x, 322, '400 12px Inter', '#7A7F86');
+      text(v, x, moved ? 374 : 362, moved ? '500 32px Inter' : '500 28px Inter', moved ? '#1F8A4C' : '#15171A');
+      box(x, 304, 210, 76);
+    });
+    text('Tonnes moved per week', L, 446, '500 15px Inter', '#15171A'); box(L, 432, 180, 20);
+    text('Q3 2026, all lanes', R, 446, '400 12px Inter', '#7A7F86', 'right');
+    const PL = L + 44, PT = 470, PB = 700, slot = (R - PL) / 13;
+    for (let i = 0; i <= 4; i++) {
+      const y = PB - i * 1000 / 4000 * (PB - PT);
+      g.fillStyle = r1 ? '#C9CED6' : 'rgba(0,0,0,.07)'; g.fillRect(PL, y, R - PL, 1);
+      text((i * 1000).toLocaleString('en-US'), PL - 10, y + 4, `${r1 ? 600 : 400} 11px Inter`, r1 ? '#4B5563' : '#8A9099', 'right');
+    }
+    WEEKS.forEach((v, i) => {
+      const bw = r1 ? 40 : 22, x = PL + i * slot + (slot - bw) / 2, h = v / 4000 * (PB - PT);
+      g.fillStyle = r1 ? '#2F6FE4' : '#2F3A45'; g.beginPath(); g.roundRect(x, PB - h, bw, h, r1 ? 0 : 2); g.fill();
+      text('W' + (27 + i), PL + i * slot + slot / 2, 724, `${r1 ? 600 : 400} 11px Inter`, r1 ? '#4B5563' : '#8A9099', 'center');
+    });
+    box(PL, PT - 4, R - PL, PB - PT + 30);
+    if (!r1) { const s = 'Weeks 36 and 37 exclude the Rotterdam lane, closed from 2 to 10 September.'; text(s, L, 756, '400 12px Inter', '#A3A8AE'); g.font = '400 12px Inter'; box(L, 744, g.measureText(s).width, 16); }
+    text('Busiest lanes', L, 812, '500 15px Inter', '#15171A'); box(L, 798, 110, 20);
+    const cols = [L, 640, 820, R];
+    ['Lane', 'Tonnes', 'On time', 'Cost per trip'].forEach((s, i) => text(s, cols[i], 846, '600 12px Inter', '#6B7178', i ? 'right' : 'left'));
+    box(L, 832, R - L, 20); g.fillStyle = '#ECEDEF'; g.fillRect(L, 858, R - L, 1);
+    LANES.forEach((row, j) => {
+      const y = 890 + j * 42;
+      row.forEach((s, i) => text(s, cols[i], y, '400 13.5px Inter', '#15171A', i ? 'right' : 'left'));
+      g.fillStyle = '#F3F3F4'; g.fillRect(L, y + 16, R - L, 1); box(L, y - 20, R - L, 36);
+    });
+    return { c, url:c.toDataURL('image/png'), boxes };
+  }
+  async function build() {
+    await Promise.all(['400 16px Inter', '500 16px Inter', '600 16px Inter', '500 12px "IBM Plex Mono"'].map(f => document.fonts.load(f).catch(() => {})));
+    const now = sheet(2), was = sheet(1), plot = { x:(L + 44) / W, y:466 / H, w:(R - L - 44) / W, h:264 / H };
+    const pinsWas = [
+      { n:1, kind:'fix', ...plot, note:'Bars are too heavy. Use one ink and lighter gridlines.', reply:'Bars are now one ink at 22px wide, and the gridlines dropped to 7% black.', unchanged:true, visualChanged:true },
+      { n:2, kind:'keep', x:(L + 239) / W, y:304 / H, w:210 / W, h:76 / H, note:'Keep this row exactly as it is.', reply:'', unchanged:true, visualChanged:true, keepBroken:true },
+      { n:3, kind:'ask', x:(L + 44 + 9 * 70.15) / W, y:560 / H, w:140 / W, h:150 / H, note:'Why do weeks 36 and 37 dip?', reply:'The Rotterdam lane closed from 2 to 10 September. A footnote under the chart now says so.', unchanged:true, visualChanged:true },
+    ].map(p => ({ ...p, page:0, id:`r1-p${p.n}`, originRound:1, origN:p.n, keepBroken:!!p.keepBroken, status:p.kind === 'keep' ? 'locked' : 'open' }));
+    // Last round's close-ups, cut from the Round 1 sheet the way pictures() cuts them.
+    const crops = Object.fromEntries(pinsWas.map(p => {
+      const r = cropOf(W * S, H * S, p), c = canvas(r.w, r.h), g = c.getContext('2d');
+      g.fillStyle = '#fff'; g.fillRect(0, 0, r.w, r.h); g.drawImage(was.c, -r.left, -r.top);
+      mark(g, p, p.n, r.s, v => v * W * S - r.left, v => v * H * S - r.top);
+      return [p.n, c.toDataURL('image/png')];
+    }));
+    built = {
+      now, was, crops,
+      info:{
+        name:'report.html', wait:true, live:false, route:'', round:2, hasOldPages:true, skins:['alabaster', 'default'],
+        pages:[{ w:W, joined:false, boxes:now.boxes }], draft:null, replyWarning:'',
+        last:{ pins:pinsWas, overall:'', overallReply:'', changed:true },
+        unrequested:[{ page:0, ...{ x:L / W, y:744 / H, w:440 / W, h:16 / H }, kind:'text' }, { page:0, x:(L + 239) / W, y:304 / H, w:210 / W, h:76 / H, kind:'style' }],
+        lint:[{ page:0, x:L / W, y:832 / H, w:(R - L) / W, h:20 / H, rule:'contrast', detail:'Header text is 3.9:1 against white' }],
+        macros:[
+          { key:'generic', label:'Generic', kind:'fix', text:'This looks generic. Give it a specific point of view that fits this product.' },
+          { key:'spacing', label:'Spacing', kind:'fix', text:'The spacing is uneven here. Put it on the same rhythm as the rest of the page.' },
+          { key:'hierarchy', label:'Hierarchy', kind:'fix', text:'Nothing leads here. Make the most important thing clearly the first thing I read.' },
+          { key:'contrast', label:'Contrast', kind:'fix', text:'This is hard to read. Raise the contrast to at least 4.5:1.' },
+          { key:'why', label:'Why', kind:'ask', text:'Why is it like this? Explain the choice before changing anything.' },
+          { key:'keep', label:'Keep', kind:'keep', text:'This is right. Keep the size, colour and spacing exactly as they are.' },
+        ],
+      },
+    };
+  }
+  return {
+    async call(path, body) {
+      if (path === '/info') { if (!built) await build(); return built.info; }
+      if (path === '/ref') { const file = `ref-demo${Object.keys(refs).length + 1}.png`; refs[file] = body.data; return { file }; }
+      if (path === '/rule') return { added:true, line:'', path:'DESIGN.md' };
+      if (path === '/save') return { path:`.pins/report.html-${new Date().toISOString().replace(/[:.]/g, '-')}/notes.md` };
+      return {};
+    },
+    src(path) {
+      const [, what, n] = path.split('/');
+      return what === 'page' ? built.now.url : what === 'old-page' ? built.was.url : what === 'old' ? built.crops[n] : what === 'ref' ? refs[n] : '';
+    },
+  };
 })();
 
-// The page floats in from above and settles: it says "here is the new thing to review". Any click or key lands it at once.
-async function arrive() {
-  const paper = $('#paper'), stage = $('#stage');
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  paper.style.visibility = 'hidden';
+(async () => {
+  // Every face loads now: after a --wait send the command exits, so a face first needed by the proof slip could not load.
+  ['400', '500', '600'].forEach(w => document.fonts.load(`${w} 13px Inter`).catch(() => {})); ['400', '500'].forEach(w => document.fonts.load(`${w} 12px "IBM Plex Mono"`).catch(() => {}));
+  useSkin(keep.get('skin') || 'default'); setZoom(+keep.get('zoom') || 1);
+  try { info = await call('/info'); }
+  catch { down = true; notice('The pin command has stopped. Run it again to review this.', true); return; }
+  if (!(info.skins || []).includes(skin)) useSkin('default');
+  waiting = info.wait;
+  $('#name').textContent = info.name; $('#round').textContent = ` · Round ${info.round}`; document.title = `${info.name} · Pin Quiver`;
+  const paper = $('#paper');
+  info.pages.forEach((pg, i) => {
+    const sheet = el('div', 'sheet' + (pg.joined ? ' joined' : '')), img = el('img');
+    img.src = src('/page/' + i); img.alt = `${info.name}, part ${i + 1}`; img.draggable = false;
+    img.onerror = () => notice('A picture of the page did not load. Run the pin command again.', true);
+    sheet.append(img);
+    if (info.hasOldPages) { const v = el('div', 'vel'), o = el('img'); o.alt = ''; o.draggable = false; o.onerror = () => v.remove(); o.src = src('/old-page/' + i); v.append(o); sheet.append(v); }
+    paper.append(sheet); sheets.push(sheet); boxes.push(pg.boxes || []); wire(sheet, i);
+  });
+  const pw = Math.max(0, ...info.pages.map(p => p.w || 0));
+  if (pw) paper.style.setProperty('--pw', pw + 'px');
+  else sheets[0]?.querySelector('img').addEventListener('load', e => { paper.style.setProperty('--pw', Math.min(1100, Math.max(480, e.target.naturalWidth)) + 'px'); layout(); });
+  // Radar (changes nobody asked for) and lint marks sit on the page, hidden until their toggle is on.
+  const mk = (m, cls, label, title) => { const s = sheets[m.page]; if (!s) return; const n = el('div', 'mk ' + cls); place(n, m); n.title = title; n.append(el('em', '', label)); s.append(n); };
+  (info.unrequested || []).forEach(u => mk(u, 'radar', RADAR[u.kind] || u.kind, 'Changed without a note asking for it'));
+  (info.lint || []).forEach(l => mk(l, 'lint', l.rule, l.detail || l.rule));
+  $('#t-radar').hidden = !info.unrequested?.length; $('#t-lint').hidden = !info.lint?.length; $('#t-wipe').hidden = !info.hasOldPages;
+  if (info.hasOldPages) vellum();
+  old = (info.last?.pins || []).map(o => ({ ...o, state:'' }));
+  if (info.last && !info.last.changed) notice('Nothing has changed since you sent last round.');
+  if (info.replyWarning) notice(info.replyWarning);
+  if (info.last?.overallReply) notice(`Agent, on your overall note: ${info.last.overallReply}`);
+  if (info.draft) {
+    pins.push(...info.draft.pins.map(p => ({ ref:null, ...p }))); overall = info.draft.overall || '';
+    old.forEach(o => o.state = info.draft.ghosts?.[o.n] || '');
+    notice(info.draft.moved ? 'Your unsent notes are back. The file changed since, so check they still sit in the right place.' : 'Your unsent notes are back.');
+  }
+  if (!old.length && !pins.length && !notices.length && !demo) notice('Click or drag on the page to leave a note.');
+  link(); pick(kind); layout();
+  // The sheet settles in once its picture is ready. Nothing else moves on arrival.
   await sheets[0]?.querySelector('img').decode().catch(() => {});
-  paper.style.visibility = '';
-  stage.classList.add('landing');
-  paper.style.transformOrigin = `50% ${innerHeight / 2}px`;
-  const at = (x, y, turn, tip) => `perspective(1400px) translate(${x}%, ${y}px) rotateZ(${turn}deg) rotateX(${tip}deg)`, h = innerHeight;
-  const fall = paper.animate([
-    { transform:at(-5, -1.15 * h, -9, 35), easing:'cubic-bezier(.35,.1,.5,1)' },
-    { transform:at(4, -.5 * h, 5, -18), offset:.45, easing:'ease-in-out' },
-    { transform:at(-1.5, -.1 * h, -2, 10), offset:.75, easing:'cubic-bezier(.2,.7,.3,1)' },
-    { transform:at(0, 0, 0, 0) },
-  ], { duration:1300 });
-  const land = () => fall.finish();
-  addEventListener('pointerdown', land, true); addEventListener('keydown', land, true);
-  fall.finished.finally(() => { stage.classList.remove('landing'); removeEventListener('pointerdown', land, true); removeEventListener('keydown', land, true); });
-}
+  paper.classList.add('in'); layout();
+})();
 </script>
 </body>
 </html>

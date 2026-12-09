@@ -260,7 +260,7 @@ function call(s, method, pathName, body, { token = s.token, host = `127.0.0.1:${
 }
 const json = r => JSON.parse(r.body.toString());
 const tinyPng = 'data:image/png;base64,' + solid(2, 2, () => [255, 255, 255]).toString('base64');
-test('pin.js server: security, /info, /ref, /rule, /save, then Round 2 with ledger, KEEP proof, radar and /old', async () => {
+test('pin.js server: security, /info, /ref, /rule, /save, then Round 2 with ledger, KEEP proof, radar, /old and /old-page', async () => {
   const d = tmpdir(), f = path.join(d, 'report.html');
   fs.copyFileSync(fx('report.html'), f);
   const s = await startPin(f, ['--lint']);
@@ -271,7 +271,7 @@ test('pin.js server: security, /info, /ref, /rule, /save, then Round 2 with ledg
     assert.equal((await call(s, 'GET', '/skins/..%2Fpin.css', undefined, { token: '' })).status, 403);
     const info = json(await call(s, 'GET', '/info'));
     for (const k of ['pages', 'unrequested', 'lint', 'replyWarning', 'skins', 'macros', 'round']) assert.ok(k in info, `/info lacks ${k}`);
-    assert.equal(info.round, 1); assert.ok(info.skins.includes('default')); assert.ok(info.macros.length >= 5);
+    assert.equal(info.round, 1); assert.equal(info.hasOldPages, false); assert.ok(info.skins.includes('default')); assert.ok(info.macros.length >= 5);
     const ref = json(await call(s, 'POST', '/ref', { data: tinyPng }));
     assert.match(ref.file, /^ref-[0-9a-f]{12}\.png$/);
     assert.equal((await call(s, 'GET', '/ref/' + ref.file)).type, 'image/png');
@@ -286,7 +286,7 @@ test('pin.js server: security, /info, /ref, /rule, /save, then Round 2 with ledg
     const saved = json(await call(s, 'POST', '/save', { marked: [tinyPng], overall: '', checked: {}, pins: [fix, keep].map(p => ({ ...p, crop: tinyPng })) }));
     const dir = path.dirname(saved.path), md = fs.readFileSync(saved.path, 'utf8'), pj = JSON.parse(fs.readFileSync(path.join(dir, 'pins.json'), 'utf8'));
     assert.match(md, /- Element: `<h1>`/); assert.match(md, /- Style: 40px\/700 /); assert.match(md, /- Reference: pin-1-ref\.png/);
-    assert.ok(fs.existsSync(path.join(dir, 'pin-1-ref.png')));
+    assert.ok(fs.existsSync(path.join(dir, 'pin-1-ref.png'))); assert.ok(fs.existsSync(path.join(dir, 'page-1.png')), 'the unmarked page is kept for the next wipe');
     assert.equal(pj.schema, 2); assert.equal(pj.pins[1].pix.length, 768); assert.equal(pj.pins[1].element.tag, 'button'); assert.ok(pj.boxes.length > 5);
     assert.match(md, /--lint --wait/);
   } finally { s.p.kill(); }
@@ -306,6 +306,9 @@ test('pin.js server: security, /info, /ref, /rule, /save, then Round 2 with ledg
     assert.ok(!('pix' in keep));
     const old = await call(s2, 'GET', '/old/2'); assert.equal(old.status, 200); assert.equal(old.type, 'image/png');
     assert.equal((await call(s2, 'GET', '/old/9')).status, 404);
+    assert.equal(info.hasOldPages, true);
+    const op = await call(s2, 'GET', '/old-page/0'); assert.equal(op.status, 200); assert.equal(op.type, 'image/png');
+    assert.equal((await call(s2, 'GET', '/old-page/9')).status, 404); assert.equal((await call(s2, 'GET', '/old-page/0', undefined, { token: '' })).status, 403);
     const saved = json(await call(s2, 'POST', '/save', { marked: [], overall: '', checked: { ok: [1] }, pins: [] }));
     const pj = JSON.parse(fs.readFileSync(path.join(path.dirname(saved.path), 'pins.json'), 'utf8'));
     assert.deepEqual(pj.carried.map(c => [c.id, c.status]), [['r1-p1', 'accepted'], ['r1-p2', 'locked']]);
