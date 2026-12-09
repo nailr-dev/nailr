@@ -16,6 +16,7 @@
 - `RESEARCH.md` & `BUILD-BRIEF.md`: Locked product research dossier and v1/v2 technical architecture.
 
 ## CONSTRAINTS
+- Before UI work, read `design/thesis.md`, `design/refs.md`, and `design/bans.md` (Apple × SANROK Porch light-table system).
 - Zero-install target experience: never require edits to the reviewed app's source code.
 - Keep engine (`pin.js` + `lib/`) strictly decoupled from `ui.html` so Julian can cherry-pick core upgrades onto `main`.
 - Security: HTTP server binds only to `127.0.0.1`, enforces `Host` header + random 128-bit `?t=` token on every route except `/favicon.ico`, `/fonts/*`, and `/skins/*`.
