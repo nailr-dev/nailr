@@ -161,7 +161,7 @@ const macros = () => readJson(path.join(home, 'macros.json')) || readJson(path.j
     const d = readJson(draftFile), draft = d && { ...d, pins: d.hash === hash ? d.pins : D.carry(d.pins, pages), moved: d.hash !== hash };
     return {
       name: file ? path.basename(file) : target, wait, live, route, round: rounds().length + 1,
-      pages: pages.map(p => ({ w: p.w || 0, joined: !!p.joined, boxes: p.boxes.map(b => [b.x, b.y, b.w, b.h].map(r4)) })),
+      pages: pages.map(p => ({ w: p.w || 0, joined: !!p.joined, boxes: p.boxes.map(b => [...[b.x, b.y, b.w, b.h].map(r4), b.tag || '']) })),
       draft, last: last && { ...last, pins: last.pins.map(({ pix, anchor, ...p }) => p) },
       unrequested, lint: lintList.map(l => ({ ...l, x: r4(l.x), y: r4(l.y), w: r4(l.w), h: r4(l.h) })), replyWarning, skins: skins(), macros: macros(), hasOldPages,
     };

@@ -21,7 +21,7 @@
   --glass:rgba(239,236,230,.82); --window-edge:rgba(20,30,26,.32); --window-drop:rgba(20,30,26,.35);
   --sans:"Inter", sans-serif; --mono:"IBM Plex Mono", monospace;
   --ease:cubic-bezier(.32,.72,0,1); --t-in:220ms; --t-out:160ms;
-  --insp:360px;
+  --insp:360px; --rule:38px; --qw:160px;   /* the bottom drafting rule, and the left margin kept clear for the quiver */
 }
 * { box-sizing:border-box; }
 html, body { margin:0; height:100%; }
@@ -34,7 +34,7 @@ textarea { font:inherit; color:inherit; }
 .fix { --c:var(--fix); } .ask { --c:var(--ask); } .keep { --c:var(--keep); }
 /* One geometry: every edge in the shell is square-cut. Controls and labels speak mono caps; notes and replies stay in Inter. */
 /* Word fills: one flat, square-cut block of ink behind a status word. Ochre is deepened a quarter toward ink so paper text holds 4.5:1. */
-.wd { display:inline-block; padding:2px 6px; border-radius:0; background:var(--c); color:var(--on-ink); font:500 11px/14px var(--mono); letter-spacing:.06em; text-transform:uppercase; white-space:nowrap; }
+.wd { display:inline-block; padding:2px 5px; border-radius:0; background:var(--c); color:var(--on-ink); font:500 11px/14px var(--mono); letter-spacing:.06em; text-transform:uppercase; white-space:nowrap; }
 .wd.ask { background:color-mix(in srgb, var(--ask) 75%, var(--ink)); }
 .wd.broken { --c:var(--fix); } .wd.ink { --c:var(--ink); }
 /* The dither reveal: each letter passes ░ ▒ ▓ █ in its own colour, so it reads on paper and on a word fill alike. */
@@ -60,8 +60,8 @@ textarea { font:inherit; color:inherit; }
 .tgl i { width:7px; height:7px; background:var(--desk); box-shadow:0 0 0 1px var(--hair); }
 
 /* The page being reviewed */
-#canvas { position:absolute; top:44px; left:0; right:0; bottom:0; overflow:auto; overflow-x:hidden; overscroll-behavior:contain; }
-#stage { padding:28px 24px 148px; transform:translateX(var(--shift, 0px)); transition:transform var(--t-out) var(--ease); }
+#canvas { position:absolute; top:44px; left:0; right:0; bottom:var(--rule); overflow:auto; overflow-x:hidden; overscroll-behavior:contain; }
+#stage { padding:28px 24px 40px var(--qw); transform:translateX(var(--shift, 0px)); transition:transform var(--t-out) var(--ease); }
 body.open #stage { transition-duration:var(--t-in); }
 #paper { position:relative; width:min(calc(var(--pw, 760px) * var(--zoom, 1)), 100%); margin:0 auto; opacity:0; transition:--f var(--t-in) var(--ease), opacity var(--t-in) var(--ease); }
 #paper.in { opacity:1; }
@@ -112,40 +112,61 @@ body.open #stage { transition-duration:var(--t-in); }
 .wiping .v-knob { width:24px; height:24px; top:calc(50% - 12px); transform:translateX(-50%); box-shadow:0 0 0 1px var(--ink), 0 4px 12px rgba(28,43,38,.14); }
 .wiping .v-knob::before { height:9px; border-color:var(--ink-2); }
 
-/* The dock: the only standing control on the canvas. */
-#dock { position:absolute; z-index:5; left:50%; bottom:20px; height:44px; display:flex; align-items:stretch; border-radius:0; background:var(--paper); box-shadow:0 0 0 1px color-mix(in srgb, var(--ink) 32%, transparent), 0 4px 16px rgba(28,43,38,.10); transform:translateX(calc(-50% + var(--dshift, 0px))); transition:transform var(--t-out) var(--ease), opacity var(--t-out) var(--ease); }
-body.open #dock { transition-duration:var(--t-in); }
-#dock .sep { width:1px; background:color-mix(in srgb, var(--ink) 32%, transparent); }
-/* Kind words: quiet ink text; the active one becomes a flat word fill in its own colour. */
-.seg { display:inline-flex; align-items:center; gap:2px; padding:0 8px; }
-.seg button { height:26px; padding:0 9px; color:var(--ink-2); font:500 12px/1 var(--mono); letter-spacing:.06em; text-transform:uppercase; white-space:nowrap; transition:background var(--t-out) var(--ease), color var(--t-out) var(--ease); }
-.seg button:hover { color:var(--ink); }
-.seg button[aria-pressed="true"] { background:var(--c); color:var(--on-ink); }
-.seg button.ask[aria-pressed="true"] { background:color-mix(in srgb, var(--ask) 75%, var(--ink)); }
-.seg.sm { padding:0; }
-.seg.sm button { height:22px; padding:0 7px; font-size:11px; }
-/* Buttons: square-cut. Primary is a flat ink block, secondary a hairline frame that fills on hover. Press sinks 1px, never scales. */
-.btn { height:30px; padding:0 12px; border-radius:0; font-weight:500; white-space:nowrap; transition:transform 80ms ease-out, background var(--t-out) var(--ease), color var(--t-out), box-shadow var(--t-out), opacity var(--t-out); }
+/* The quiver: bare words in the left margin beside the sheet. No box, no frame, no shadow.
+   The active word takes a tight accent fill and a short ink tick that points at the sheet. */
+#quiver { position:absolute; z-index:4; top:72px; left:0; width:max-content; display:flex; flex-direction:column; align-items:flex-start; transform:translateX(var(--qx, 20px)); transition:transform var(--t-out) var(--ease), opacity var(--t-out) var(--ease); }
+body.open #quiver { transition-duration:var(--t-in); }
+#quiver > [role="group"] { display:flex; flex-direction:column; align-items:flex-start; }
+.q { position:relative; height:26px; display:inline-flex; align-items:center; gap:8px; color:var(--ink-2); font:500 13px/1 var(--sans); letter-spacing:-.005em; white-space:nowrap; }
+.q kbd { width:8px; font:400 11px/1 var(--mono); color:var(--ink-3); }
+.q span { padding:3px 4px; margin:0 -4px; transition:background var(--t-out) var(--ease), color var(--t-out) var(--ease); }
+.q:hover span { color:var(--ink); }
+.q[aria-pressed="true"] span { background:var(--c, var(--ink)); color:var(--on-ink); }
+.q.ask[aria-pressed="true"] span { background:color-mix(in srgb, var(--ask) 75%, var(--ink)); }
+.q::after { content:""; position:absolute; left:calc(100% + 6px); top:50%; width:0; height:1px; background:var(--ink); transition:width var(--t-out) var(--ease); }
+#quiver .q[aria-pressed="true"]::after { width:20px; transition-duration:var(--t-in); }
+.q b { font:400 11px/1 var(--mono); color:var(--ink-3); font-variant-numeric:tabular-nums; }
+.q-rule { width:14px; height:1px; margin:12px 0 10px 16px; background:color-mix(in srgb, var(--ink) 28%, transparent); }
+.q-notes { padding-left:16px; }
+/* One stamp per note in the round: filled ink once accepted, terracotta for a broken Keep, a hollow square while it waits. */
+.stamps { display:grid; grid-template-columns:repeat(8, 6px); gap:3px; margin:8px 0 0 16px; }
+.stamps i { width:6px; height:6px; box-shadow:inset 0 0 0 1px var(--ink-3); }
+.stamps i.ok { background:var(--ink); box-shadow:none; }
+.stamps i.broken { background:var(--fix); box-shadow:none; }
+
+/* The drafting rule: the frame's own bottom edge, with whisper ticks along its top. The readout is on the left, Send on the right. */
+#rule { position:absolute; z-index:7; left:0; right:0; bottom:0; height:var(--rule); display:flex; align-items:center; gap:16px; padding:0 6px 0 20px; background:var(--paper); border-top:1px solid var(--hair); }
+#rule::before { content:""; position:absolute; left:0; right:0; top:0; height:4px; pointer-events:none;
+  background:repeating-linear-gradient(to right, color-mix(in srgb, var(--ink) 20%, transparent) 0 1px, transparent 1px 40px) 0 0 / 100% 4px no-repeat,
+             repeating-linear-gradient(to right, color-mix(in srgb, var(--ink) 11%, transparent) 0 1px, transparent 1px 8px) 0 0 / 100% 2px no-repeat; }
+#readout { flex:1; min-width:0; margin:0; color:var(--ink-3); font:400 11.5px/1 var(--mono); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+#readout b { color:var(--ink-2); font-weight:500; }
+#rule-ctl { display:none; flex:1; min-width:0; align-items:center; gap:12px; }
+#rule-ctl .q { gap:5px; font-size:12.5px; }
+/* Buttons: 4px corners. Primary is a flat ink block that shows a 3px stepped fringe on hover; secondary a hairline frame. Press sinks 1px, never scales. */
+.btn { height:30px; padding:0 12px; border-radius:4px; font-weight:500; white-space:nowrap; transition:transform 80ms ease-out, background var(--t-out) var(--ease), color var(--t-out), box-shadow var(--t-out), opacity var(--t-out); }
 .btn:active:not(:disabled) { transform:translateY(1px); }
 .btn.pri { background:var(--ink); color:var(--on-ink); }
-.btn.pri:hover:not(:disabled) { background:color-mix(in srgb, var(--ink) 86%, var(--paper)); }
+.btn.pri:hover:not(:disabled) { box-shadow:1px 1px 0 color-mix(in srgb, var(--ink) 46%, transparent), 2px 2px 0 color-mix(in srgb, var(--ink) 26%, transparent), 3px 3px 0 color-mix(in srgb, var(--ink) 12%, transparent); }
+.btn.pri:active:not(:disabled) { box-shadow:1px 1px 0 color-mix(in srgb, var(--ink) 26%, transparent); }
 .btn.sec { box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--ink) 28%, transparent); }
 .btn.sec:hover:not(:disabled) { background:color-mix(in srgb, var(--ink) 7%, transparent); box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--ink) 45%, transparent); }
 .btn.txt { padding:0 8px; color:var(--ink-2); font-weight:400; }
 .btn.txt:hover:not(:disabled) { color:var(--ink); }
 .btn:disabled { opacity:.45; }
-#dock .btn { font:500 12px/1 var(--mono); letter-spacing:.06em; text-transform:uppercase; font-variant-numeric:tabular-nums; }
-#notes { height:auto; padding:0 16px; color:var(--ink-2); }
-#notes:hover { color:var(--ink); }
-#notes b { margin-left:8px; color:var(--ink); font-weight:500; }
-#notes[aria-pressed="true"] { background:var(--ink); color:var(--on-ink); }
-#notes[aria-pressed="true"] b { color:var(--on-ink); }
-/* Send is the one solid ink block on the canvas. With nothing to send it is only a ruled frame. */
-#send { align-self:center; height:32px; margin:0 6px; padding:0 16px; }
+/* Send is the one solid ink block in the frame. With nothing to send it is only a ruled frame. */
+#send { flex:none; height:28px; display:inline-flex; align-items:center; gap:7px; padding:0 11px 0 13px; font-size:13px; font-variant-numeric:tabular-nums; }
+#send svg { flex:none; }
 #send:disabled { opacity:1; background:transparent; color:var(--ink-3); box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--ink) 22%, transparent); }
+/* The type words in the inspector head: quiet mono text; the active one becomes a flat word fill in its own colour. */
+.seg { display:inline-flex; align-items:center; gap:2px; }
+.seg button { height:22px; padding:0 7px; color:var(--ink-2); font:500 11px/1 var(--mono); letter-spacing:.06em; text-transform:uppercase; white-space:nowrap; transition:background var(--t-out) var(--ease), color var(--t-out) var(--ease); }
+.seg button:hover { color:var(--ink); }
+.seg button[aria-pressed="true"] { background:var(--c); color:var(--on-ink); }
+.seg button.ask[aria-pressed="true"] { background:color-mix(in srgb, var(--ask) 75%, var(--ink)); }
 
-/* The slide-over inspector: one surface, one pin or the list of notes. */
-#insp { position:absolute; z-index:6; top:44px; right:0; bottom:0; width:var(--insp); display:flex; flex-direction:column; background:var(--paper); border-left:1px solid var(--hair); transform:translateX(100%); visibility:hidden; transition:transform var(--t-out) var(--ease), visibility 0s linear var(--t-out), box-shadow var(--t-out); }
+/* The slide-over inspector: one surface, one pin or the list of notes. It stops at the drafting rule, so Send never hides. */
+#insp { position:absolute; z-index:6; top:44px; right:0; bottom:var(--rule); width:var(--insp); display:flex; flex-direction:column; background:var(--paper); border-left:1px solid var(--hair); transform:translateX(100%); visibility:hidden; transition:transform var(--t-out) var(--ease), visibility 0s linear var(--t-out), box-shadow var(--t-out); }
 body.open #insp { transform:none; visibility:visible; box-shadow:-16px 0 40px -24px rgba(28,43,38,.22); transition:transform var(--t-in) var(--ease), visibility 0s, box-shadow var(--t-in); }
 #i-head { padding:16px 14px 0 16px; }
 #i-body { flex:1; min-height:0; overflow:auto; padding:22px 20px 20px; overscroll-behavior:contain; }
@@ -166,6 +187,7 @@ body.open #insp { transform:none; visibility:visible; box-shadow:-16px 0 40px -2
 .d-reply { margin:0; color:var(--ink-2); font-size:13.5px; line-height:1.55; overflow-wrap:anywhere; }
 .d-proof { margin:0; font-size:13px; line-height:1.5; color:var(--ink-2); }
 .d-proof.good { color:var(--keep); } .d-proof.alarm { color:var(--alarm); }
+.d-proof .wd { margin-right:8px; vertical-align:1px; }   /* the verdict word gets the fill; the sentence stays in Inter */
 .d-block + .d-block { margin-top:14px; }
 .d-acts { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-top:16px; }
 .d-acts .btn.txt:last-child { margin-left:auto; }
@@ -224,10 +246,9 @@ body.open #insp { transform:none; visibility:visible; box-shadow:-16px 0 40px -2
 /* The proof slip: what was sent, set like a letterpress receipt. */
 #scrim { position:absolute; inset:0; z-index:9; background:color-mix(in srgb, var(--ink) 16%, transparent); opacity:0; transition:opacity var(--t-out) var(--ease); }
 #scrim.on { opacity:1; transition-duration:var(--t-in); }
-#receipt { position:absolute; z-index:10; left:50%; bottom:28px; width:min(380px, calc(100% - 32px)); padding:26px 26px 20px; border-radius:0; background:var(--raised); color:var(--ink); box-shadow:0 0 0 1px color-mix(in srgb, var(--ink) 22%, transparent), 0 4px 16px rgba(28,43,38,.10), 0 24px 56px -12px rgba(28,43,38,.28); transform:translate(-50%, calc(100% + 40px)); transition:transform var(--t-out) var(--ease); }
+#receipt { position:absolute; z-index:10; left:50%; bottom:calc(var(--rule) + 20px); width:min(380px, calc(100% - 32px)); padding:26px 26px 20px; border-radius:0; background:var(--raised); color:var(--ink); box-shadow:0 0 0 1px color-mix(in srgb, var(--ink) 22%, transparent), 0 4px 16px rgba(28,43,38,.10), 0 24px 56px -12px rgba(28,43,38,.28); transform:translate(-50%, calc(100% + 40px)); transition:transform var(--t-out) var(--ease); }
 #receipt.on { transform:translate(-50%, 0); transition:transform 420ms var(--ease); }
 #receipt::before { content:""; position:absolute; left:14px; right:14px; top:9px; height:4px; background:radial-gradient(circle at 2px 2px, color-mix(in srgb, var(--ink) 16%, transparent) 1.3px, transparent 1.7px) 0 0 / 8px 4px repeat-x; }   /* the tear line */
-body.slip #dock { opacity:0; pointer-events:none; }
 #receipt h2, #receipt p, #receipt dd, #receipt dt { text-shadow:0 1px 0 rgba(255,255,255,.75); }
 .rc-head { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; }
 .rc-head h2 { margin:0; font-weight:500; font-size:16px; letter-spacing:-.01em; overflow-wrap:anywhere; }
@@ -245,8 +266,7 @@ body.slip #dock { opacity:0; pointer-events:none; }
 .rc-line { margin:12px 0 0; color:var(--ink-2); }
 .rc-acts { display:flex; justify-content:flex-end; gap:6px; margin-top:18px; }
 
-/* The leader: one 1.25px line in the note's ink, from its stamp on the page to a target ring seated on the inspector's edge.
-   The peek is the same line, fainter and dashed, for whatever pin or row the pointer rests on. */
+/* The leader: one 1.25px straight line in the note's ink, from its stamp on the page to a target ring seated on the inspector's edge. */
 .leader { position:absolute; inset:0; z-index:7; width:100%; height:100%; overflow:visible; pointer-events:none; opacity:0; transition:opacity var(--t-out) var(--ease); }
 .leader.on { opacity:1; transition-duration:var(--t-in); }
 .leader path { fill:none; stroke:var(--c); stroke-width:1.25; }
@@ -254,8 +274,23 @@ body.slip #dock { opacity:0; pointer-events:none; }
 .leader .dot { fill:var(--c); }
 .leader.ask { --c:color-mix(in srgb, var(--ask) 75%, var(--ink)); }
 .leader.broken { --c:var(--fix); }
-#peek.on { opacity:.55; }
-#peek path { stroke-dasharray:3 3; }
+/* Strands: with the list open, one soft cubic curve per visible pin sweeps into a small ring beside its row, like the labels of an anatomy plate.
+   At rest they whisper at .28; the pin or row under the pointer draws its strand at full ink. */
+#strands { position:absolute; inset:0; z-index:7; width:100%; height:100%; overflow:visible; pointer-events:none; opacity:0; transition:opacity var(--t-out) var(--ease); }
+#strands.on { opacity:1; transition-duration:var(--t-in); }
+#strands g.ask { --c:color-mix(in srgb, var(--ask) 75%, var(--ink)); } #strands g.broken { --c:var(--fix); }
+#strands path { fill:none; stroke:var(--c); stroke-width:1.1; stroke-opacity:.28; transition:stroke-opacity var(--t-out) var(--ease), stroke-width var(--t-out) var(--ease); }
+#strands .ring { fill:var(--paper); stroke:var(--c); stroke-width:1.1; stroke-opacity:.7; transition:stroke-opacity var(--t-out) var(--ease); }
+#strands .dot { fill:var(--c); opacity:.7; }
+#strands g.hot path { stroke-width:1.5; stroke-opacity:1; transition-duration:var(--t-in); }
+#strands g.hot .ring, #strands g.hot .dot { stroke-opacity:1; opacity:1; }
+
+/* At 960px and under, the quiver folds into the drafting rule and the margin goes back to the page. */
+@media (max-width:960px) {
+  #quiver, #readout { display:none; }
+  #rule-ctl { display:flex; }
+  #stage { padding-left:24px; }
+}
 
 @media (max-width:760px) {
   #desk { padding:6px; }
@@ -264,17 +299,15 @@ body.slip #dock { opacity:0; pointer-events:none; }
   #file { flex:1; max-width:none; }
   #status, .tgl.wide { display:none; }
   #tgls { gap:14px; }
-  #stage { padding:12px 10px 112px; }
-  #dock { bottom:12px; height:40px; }
-  .seg { padding:0 4px; } .seg button { padding:0 7px; font-size:11px; }
-  #notes { padding:0 10px; } #send { height:28px; margin:0 5px; padding:0 10px; }
-  body.open #dock { opacity:0; pointer-events:none; transform:translate(-50%, 16px); }
-  #insp { top:auto; left:0; bottom:var(--kb, 0px); width:auto; height:min(74dvh, 620px); border-left:0; transform:translateY(100%); box-shadow:0 -1px 0 color-mix(in srgb, var(--ink) 32%, transparent); }
+  #stage { padding:12px 10px 24px; }
+  #rule { gap:10px; padding:0 5px 0 12px; }
+  #rule-ctl { gap:10px; } #send { padding:0 9px 0 11px; }
+  #insp { top:auto; left:0; bottom:max(var(--rule), var(--kb, 0px)); width:auto; height:min(74dvh, 620px); border-left:0; transform:translateY(100%); box-shadow:0 -1px 0 color-mix(in srgb, var(--ink) 32%, transparent); }
   body.open #insp { box-shadow:0 -1px 0 color-mix(in srgb, var(--ink) 32%, transparent), 0 -16px 40px -20px rgba(28,43,38,.3); }
   .grab { display:block; width:36px; height:3px; margin:8px auto -4px; background:color-mix(in srgb, var(--ink) 18%, transparent); }
   #i-head { padding:10px 10px 0 16px; } #i-body { padding:18px 16px 16px; } #i-foot { padding:0 12px calc(12px + env(safe-area-inset-bottom)); }
-  #receipt { bottom:16px; padding:22px 20px 16px; }
-  .leader { display:none; }
+  #receipt { bottom:calc(var(--rule) + 10px); padding:22px 20px 16px; }
+  .leader, #strands { display:none; }
 }
 @media (prefers-reduced-motion:reduce) {
   *, *::before, *::after { transition-duration:1ms !important; animation:none !important; }
@@ -296,17 +329,26 @@ body.slip #dock { opacity:0; pointer-events:none; }
     </nav>
   </header>
   <main id="canvas"><div id="stage"><div id="paper"></div></div></main>
-  <div id="dock">
-    <div class="seg" id="seg" role="group" aria-label="Note type">
-      <button class="fix" data-kind="fix" title="Fix (1)">Fix</button>
-      <button class="ask" data-kind="ask" title="Explain (2)">Explain</button>
-      <button class="keep" data-kind="keep" title="Keep (3)">Keep</button>
+  <nav id="quiver" aria-label="Note type and notes">
+    <div role="group" aria-label="Note type">
+      <button class="q fix" data-kind="fix" title="Fix (1)"><kbd>1</kbd><span>Fix</span></button>
+      <button class="q ask" data-kind="ask" title="Explain (2)"><kbd>2</kbd><span>Explain</span></button>
+      <button class="q keep" data-kind="keep" title="Keep (3)"><kbd>3</kbd><span>Keep</span></button>
     </div>
-    <span class="sep"></span>
-    <button class="btn" id="notes" aria-pressed="false" title="All notes (N)">Notes<b>00</b></button>
-    <span class="sep"></span>
+    <i class="q-rule"></i>
+    <button class="q q-notes notes" aria-pressed="false" title="All notes (N)"><span>Notes</span><b>00</b></button>
+    <div class="stamps" id="stamps"></div>
+  </nav>
+  <footer id="rule">
+    <p id="readout" aria-live="polite"></p>
+    <div id="rule-ctl" role="group" aria-label="Note type">
+      <button class="q fix" data-kind="fix" title="Fix (1)"><kbd>1</kbd><span>Fix</span></button>
+      <button class="q ask" data-kind="ask" title="Explain (2)"><kbd>2</kbd><span>Explain</span></button>
+      <button class="q keep" data-kind="keep" title="Keep (3)"><kbd>3</kbd><span>Keep</span></button>
+      <button class="q notes" aria-pressed="false" title="All notes (N)"><span>Notes</span></button>
+    </div>
     <button class="btn pri" id="send" disabled>Send</button>
-  </div>
+  </footer>
   <aside id="insp" aria-label="Inspector">
     <span class="grab"></span>
     <div id="i-head"></div>
@@ -321,7 +363,7 @@ body.slip #dock { opacity:0; pointer-events:none; }
       </div>
     </div>
   </aside>
-  <svg id="peek" class="leader" aria-hidden="true"><path/><circle class="ring" r="5"/><circle class="dot" r="1.75"/></svg>
+  <svg id="strands" aria-hidden="true"></svg>
   <svg id="leader" class="leader" aria-hidden="true"><path/><circle class="ring" r="5"/><circle class="dot" r="1.75"/></svg>
   <div id="scrim" hidden></div>
   <section id="receipt" role="dialog" aria-modal="true" aria-labelledby="rc-name" hidden>
@@ -337,13 +379,14 @@ const $ = s => document.querySelector(s);
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
 const t = new URLSearchParams(location.search).get('t'), demo = !t;   // no token: a standalone demo, nothing leaves the page
-const still = matchMedia('(prefers-reduced-motion: reduce)'), narrow = matchMedia('(max-width: 760px)');
+const still = matchMedia('(prefers-reduced-motion: reduce)'), narrow = matchMedia('(max-width: 760px)'), compact = matchMedia('(max-width: 960px)');
 const mac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 const token = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 const keep = { get:k => { try { return localStorage.getItem('pq.' + k); } catch { return null; } }, set:(k, v) => { try { localStorage.setItem('pq.' + k, v); } catch {} } };
 const WHAT = { fix:'Fix', ask:'Explain', keep:'Keep' };
 const HINT = { fix:'What is wrong here?', ask:'What should the agent explain?', keep:'What should stay as it is?' };
 const RADAR = { style:'Restyled', text:'New text', moved:'Moved' };
+const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 const two = n => String(n).padStart(2, '0');   // stamps and counts read 01, 02, 03
 const tagOf = o => (o.element?.tag ? `${two(o.n)} · ${o.element.tag.toUpperCase()}` : two(o.n));
 const X = `<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>`;
@@ -370,8 +413,15 @@ const src = path => (demo ? Demo.src(path) : `${path}?t=${t}`);
 // The piece of the page under a point: the smallest text or picture there, unless it is most of the page.
 function under(page, x, y) {
   let best = null;
-  for (const [bx, by, bw, bh] of boxes[page] || []) if (x >= bx && x <= bx + bw && y >= by && y <= by + bh && bw * bh < .35 && (!best || bw * bh < best.w * best.h)) best = { x:bx, y:by, w:bw, h:bh };
+  for (const [bx, by, bw, bh, tag] of boxes[page] || []) if (x >= bx && x <= bx + bw && y >= by && y <= by + bh && bw * bh < .35 && (!best || bw * bh < best.w * best.h)) best = { x:bx, y:by, w:bw, h:bh, tag };
   return best;
+}
+// The drafting rule's readout: what a click would mark, as the element and its size in page pixels. Idle, it says how to pin.
+function readout(tag, b, page) {
+  const r = $('#readout');
+  if (!b) { r.textContent = 'Click or drag to pin'; return; }
+  const img = sheets[page]?.querySelector('img'), pw = info.pages?.[page]?.w || (img?.naturalWidth || 0) / 2, ph = img?.naturalWidth ? pw * img.naturalHeight / img.naturalWidth : 0;
+  r.innerHTML = `<b>${esc(tag || 'area')}</b> · ${Math.round(b.w * pw)}×${Math.round(b.h * ph)}`;
 }
 const spot = p => (p.w ? p : under(p.page, p.x, p.y));
 
@@ -383,7 +433,7 @@ function pick(k) {
   sheets.forEach(s => s.style.cursor = `url("data:image/svg+xml,${encodeURIComponent(cur)}") 10 10, crosshair`);
   draw(); if (live(current)) renderInsp();
 }
-document.querySelectorAll('#seg button').forEach(b => b.onclick = () => pick(b.dataset.kind));
+document.querySelectorAll('#quiver [data-kind], #rule-ctl [data-kind]').forEach(b => b.onclick = () => pick(b.dataset.kind));
 
 function select(p, focus) {
   current = p || null;
@@ -395,17 +445,17 @@ function select(p, focus) {
 function openList(on = mode !== 'list') { current = null; mode = on ? 'list' : null; draw(); renderInsp(); layout(); }
 
 // The inspector glides in from the right and the page steps aside just enough to stay readable.
+// Above 960px the page never steps into the quiver's margin, and the quiver rides 36px off the sheet's left edge.
 function layout() {
   document.body.classList.toggle('open', !!mode);
-  const wide = mode && !narrow.matches, side = parseFloat(token('--insp')) || 360;
+  const wide = mode && !narrow.matches, side = parseFloat(token('--insp')) || 360, margin = !compact.matches;
+  const st = getComputedStyle($('#stage')), pl = parseFloat(st.paddingLeft), pr = parseFloat(st.paddingRight);
+  const c = $('#canvas').clientWidth, w = $('#paper').offsetWidth, left = pl + Math.max(0, (c - pl - pr - w) / 2);
   let shift = 0;
-  if (wide) {
-    const c = $('#canvas').clientWidth, w = $('#paper').offsetWidth, left = (c - w) / 2;
-    shift = -Math.max(0, Math.min(left + w - (c - side - 24), left - 16));
-  }
+  if (wide) shift = -Math.max(0, Math.min(left + w - (c - side - 24), left - (margin ? pl : 16)));
   $('#stage').style.setProperty('--shift', shift + 'px');
-  $('#dock').style.setProperty('--dshift', (wide ? -side / 2 : 0) + 'px');
-  dock();
+  if (margin) $('#quiver').style.setProperty('--qx', Math.max(16, left + shift - 36 - $('#quiver').offsetWidth) + 'px');
+  controls();
   const key = `${!!mode}|${shift}`;   // the inspector or the page is about to glide: drop the leader until both settle
   if (key !== glideKey) { glideKey = key; gliding = true; clearTimeout(glideT); glideT = setTimeout(() => { gliding = false; queueLeader(); }, still.matches ? 20 : 240); }
   queueLeader();
@@ -414,12 +464,13 @@ addEventListener('resize', layout);
 
 // The leader: from the selected stamp's left edge, a short step into the gutter, square up or down to the target's level,
 // then level into a target ring seated on the inspector's left hairline. Square turns keep it off the words of the page. Hidden while anything glides, during Wipe, on a phone, or off screen.
-// With the list open, the peek draws the same line, dashed, between the pin or row under the pointer and its partner.
+// With the list open, strands take over: one soft curve per visible pin into a ring beside its row (see strands()).
 let leaderRaf = 0, gliding = false, glideKey = '', glideT, peek = null;
-function queueLeader() { cancelAnimationFrame(leaderRaf); leaderRaf = requestAnimationFrame(() => { leader(); peekLeader(); }); }
+function queueLeader() { cancelAnimationFrame(leaderRaf); leaderRaf = requestAnimationFrame(() => { leader(); strands(); }); }
+const quiet = () => wipe || gliding || narrow.matches || document.body.classList.contains('slip');
 function route(svg, p, target) {
   const m = p?.marker;
-  if (!m?.isConnected || !target?.isConnected || wipe || gliding || narrow.matches || document.body.classList.contains('slip')) return false;
+  if (!m?.isConnected || !target?.isConnected || quiet()) return false;
   // The ring's x comes from layout, not the transformed rect, so a glide still in flight can never throw it off.
   const W = $('#win').getBoundingClientRect(), C = $('#canvas').getBoundingClientRect(), I = { left:W.left + $('#win').clientWidth - $('#insp').offsetWidth }, d = m.getBoundingClientRect(), h = target.getBoundingClientRect(), B = $('#i-body').getBoundingClientRect();
   const px = d.left + d.width / 2 - W.left, py = Math.round(d.top + d.height / 2 - W.top) + .5, hw = d.width / 2;
@@ -438,12 +489,28 @@ function leader() {
   if (!(mode === 'pin' && route(svg, current, $('#i-head .d-head')))) svg.classList.remove('on');
 }
 const rowOf = p => $(`#i-body .row[data-i="${order().indexOf(p)}"]`);
-function peekLeader() {
-  const svg = $('#peek'), p = peek;
+// Strands, after THE CULTURE's cyan and orange strands: a cubic curve leaves each stamp level, sweeps across, and lands level in a ring
+// seated on the inspector's hairline beside that pin's row. Pins or rows scrolled out of view get no strand.
+const SVG = 'http://www.w3.org/2000/svg';
+function strands() {
+  const svg = $('#strands');
   document.querySelectorAll('.peek').forEach(n => n.classList.remove('peek'));
-  const target = p && mode === 'list' ? rowOf(p) : null;
-  if (!target || !route(svg, p, target)) return svg.classList.remove('on');
-  p.marker.classList.add('peek'); if (mode === 'list') target.classList.add('peek');
+  if (mode !== 'list' || quiet()) { svg.classList.remove('on'); return; }
+  const W = $('#win').getBoundingClientRect(), C = $('#canvas').getBoundingClientRect(), B = $('#i-body').getBoundingClientRect();
+  const rx = Math.round(W.left + $('#win').clientWidth - $('#insp').offsetWidth - W.left) + .5;
+  const g = [];
+  order().forEach(p => {
+    const m = p.marker, row = rowOf(p); if (!m?.isConnected || !row) return;
+    const d = m.getBoundingClientRect(), r = row.getBoundingClientRect();
+    const sx = d.right + 2 - W.left, sy = d.top + d.height / 2 - W.top, ry = Math.round(r.top + r.height / 2 - W.top) + .5, ex = rx - 4.5;
+    if (sy < C.top - W.top + 8 || sy > C.bottom - W.top - 8 || r.top + r.height / 2 < B.top + 4 || r.top + r.height / 2 > B.bottom - 4 || ex - sx < 32) return;
+    const k = Math.max(28, (ex - sx) * .52), hot = p === peek;
+    g.push(`<g class="${p.keepBroken ? 'broken' : p.kind}${hot ? ' hot' : ''}"><path d="M${sx.toFixed(1)} ${sy.toFixed(1)}C${(sx + k).toFixed(1)} ${sy.toFixed(1)} ${(ex - k).toFixed(1)} ${ry} ${ex} ${ry}"/><circle class="ring" cx="${rx}" cy="${ry}" r="4.5"/><circle class="dot" cx="${rx}" cy="${ry}" r="1.5"/></g>`);
+    if (hot) { m.classList.add('peek'); row.classList.add('peek'); }
+  });
+  svg.innerHTML = g.join('');
+  const hot = svg.querySelector('.hot'); if (hot) svg.append(hot);   // the hot strand draws over the rest
+  svg.classList.toggle('on', g.length > 0);
 }
 function setPeek(p) { if (peek !== p) { peek = p; queueLeader(); } }
 $('#i-body').addEventListener('pointerover', e => { const r = e.target.closest('.row'); setPeek(r && r.dataset.i !== 'overall' ? order()[+r.dataset.i] || null : null); });
@@ -492,22 +559,29 @@ function draw(fresh) {
     if (b) { b.onpointerdown = e => e.stopPropagation(); b.onclick = () => select(o); }
   });
   pins.forEach((p, i) => { const b = put(p, two(i + 1), p.kind, `Note ${i + 1}, ${WHAT[p.kind]}: ${p.note || 'nothing written yet'}`); if (b) drag(b, p); });
-  dock(); queueLeader();
+  controls(); queueLeader();
 }
-function dock() {
+const ARROW = `<svg width="9" height="9" viewBox="0 0 9 9" aria-hidden="true"><path d="M1.5 7.5l6-6M2.75 1.5H7.5v4.75" fill="none" stroke="currentColor" stroke-width="1.25"/></svg>`;
+function controls() {
   const n = pins.length + (overall.trim() ? 1 : 0), any = n || old.some(o => o.state);
-  const s = $('#send'); s.disabled = !any || sent; s.textContent = sent ? 'Sent' : n ? `Send ${n}` : 'Send';
+  const s = $('#send'), label = sent ? 'Sent' : n ? `Send ${n}` : 'Send';
+  s.disabled = !any || sent;
+  if (s.dataset.label !== label) { s.dataset.label = label; s.innerHTML = `<span>${label}</span>${sent ? '' : ARROW}`; }
   s.title = `Send to the agent (${mac ? 'Cmd' : 'Ctrl'}+Enter)`;
-  $('#notes b').textContent = two(order().length + (overall.trim() ? 1 : 0));
-  $('#notes').setAttribute('aria-pressed', mode === 'list');
+  $('.q-notes b').textContent = two(order().length + (overall.trim() ? 1 : 0));
+  document.querySelectorAll('.notes').forEach(b => b.setAttribute('aria-pressed', mode === 'list'));
   const k = live(current) ? current.kind : kind;
-  document.querySelectorAll('#seg button, #i-head .seg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.kind === k));
+  document.querySelectorAll('#quiver [data-kind], #rule-ctl [data-kind], #i-head .seg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.kind === k));
+  // The round's stamp grid: one square per note, in the list's order.
+  const all = order(), ok = all.filter(o => o.state === 'ok').length, broken = all.filter(o => o.keepBroken && o.state !== 'ok').length, st = $('#stamps');
+  st.innerHTML = all.map(o => `<i class="${o.state === 'ok' ? 'ok' : o.keepBroken ? 'broken' : ''}"></i>`).join('');
+  st.title = `${ok} accepted, ${broken} Keep broken, ${all.length - ok - broken} waiting`;
 }
 
 // What the page itself shows about an old note, whatever the agent says. A Keep is judged by its picture, never by text alone.
 function proofOf(o) {
-  if (o.keepBroken) return ['alarm', 'Keep broken: this area changed since you pinned it.'];
-  if (o.kind === 'keep') return o.visualChanged === false ? ['good', 'This area looks the same as when you pinned it.'] : ['', 'The picture here could not be compared. Check it by eye.'];
+  if (o.keepBroken) return ['alarm', 'Keep broken: this area changed since you pinned it.', 'Keep broken'];
+  if (o.kind === 'keep') return o.visualChanged === false ? ['good', 'Holding: this area looks the same as when you pinned it.', 'Holding'] : ['', 'The picture here could not be compared. Check it by eye.'];
   if (o.unchanged === false) return ['', 'The text here has changed.'];
   if (o.unchanged && o.kind === 'fix') return ['', o.visualChanged ? 'The text here is the same, but it looks different.' : 'The text here is the same as before.'];
   return null;
@@ -540,12 +614,12 @@ function renderInsp() {
       : `<p class="d-reply">${HINT[p.kind]} It goes to the agent with this element's code and styles.</p>`)
       + `<div class="d-acts"><button class="btn txt" data-act="remove">Remove</button><button class="btn txt" data-act="rule" ${p.note.trim() ? '' : 'disabled'}>Save as rule</button></div>`;
   } else {
-    const [cls, proof] = proofOf(p) || [], broken = p.keepBroken;
+    const [cls, proof, key] = proofOf(p) || [], broken = p.keepBroken;
     H.innerHTML = `<div class="d-head"><span class="d-num old${broken ? ' broken' : ''}${p.state === 'ok' ? ' ok' : ''}" data-dither>${esc(tagOf(p))}</span><span class="wd ${p.kind}" data-dither>${WHAT[p.kind]}</span><span class="${fillOf(p) ? 'wd ' + fillOf(p) : 'd-status'}" data-dither>${statusOf(p)}</span>${close}</div>`;
     B.innerHTML = `<div class="tl">
       <div class="tl-i now"><i></i><div class="tl-h"><span>Round ${info.round}</span><span>Agent</span></div>
         <div class="d-block"><p class="d-reply">${p.reply ? esc(p.reply) : 'No reply from the agent yet.'}</p></div>
-        ${proof ? `<div class="d-block"><p class="d-proof ${cls}">${esc(proof)}</p></div>` : ''}
+        ${proof ? `<div class="d-block"><p class="d-proof ${cls}">${key ? `<span class="wd ${broken ? 'broken' : 'keep'}">${esc(key)}</span>${esc(cap(proof.slice(key.length + 2)))}` : esc(proof)}</p></div>` : ''}
         <div class="d-block" id="wp-slot"></div>
         <div class="d-acts"><button class="btn pri" data-act="ok">${p.state === 'ok' ? 'Undo accept' : 'Looks right'}</button><button class="btn sec" data-act="follow">Follow up</button><button class="btn txt" data-act="rule">Save as rule</button></div>
       </div>
@@ -556,7 +630,7 @@ function renderInsp() {
   if (foot) composer();
   if (mode === 'pin' && headFor !== p) H.querySelectorAll('[data-dither]').forEach(n => dither(n));   // a new pin's label decodes in
   headFor = mode === 'pin' ? p : null;
-  dock(); queueLeader();
+  controls(); queueLeader();
 }
 
 // Before and after for one old note: last round's close-up against the same crop of this round, marked the same way.
@@ -638,7 +712,7 @@ function composer() {
 function fit() { const n = $('#note'); n.style.height = ''; if (n.scrollHeight > n.clientHeight) n.style.height = n.scrollHeight + 'px'; }
 $('#note').oninput = e => {
   if (live(current)) current.note = e.target.value; else overall = e.target.value;
-  changed(); fit(); slash(); dock();
+  changed(); fit(); slash(); controls();
   if (live(current)) { current.marker?.setAttribute('aria-label', `Note ${pins.indexOf(current) + 1}, ${WHAT[current.kind]}: ${current.note}`); const r = $('#i-body [data-act="rule"]'); if (r && !/DESIGN/.test(r.textContent)) r.disabled = !current.note.trim(); }
   else if (mode === 'list') { const keepFocus = document.activeElement; renderInsp(); keepFocus?.focus(); }
 };
@@ -735,14 +809,14 @@ function wire(sheet, page) {
     const now = at(sheet, e);
     if (!start) {                                            // show what a click here would mark
       const b = e.pointerType === 'mouse' && e.target.tagName === 'IMG' && under(page, now.x, now.y);
-      hover.hidden = !b; if (b) { hover.className = 'hover ' + kind; place(hover, b); } return;
+      hover.hidden = !b; if (b) { hover.className = 'hover ' + kind; place(hover, b); } readout(b ? b.tag : null, b, page); return;
     }
     if (e.pointerType === 'touch' || !far(start, now)) return;
     sheet.setPointerCapture(e.pointerId); hover.hidden = true;
     if (!ghost) { ghost = el('div', 'ghost ' + kind); sheet.append(ghost); }
-    place(ghost, rect(start, now));
+    const r = rect(start, now); place(ghost, r); readout('area', r, page);
   };
-  sheet.onpointerleave = () => { hover.hidden = true; };
+  sheet.onpointerleave = () => { hover.hidden = true; readout(); };
   sheet.onpointercancel = () => { start = null; ghost?.remove(); ghost = null; };
   sheet.onpointerup = e => {
     if (!start) return; const end = at(sheet, e), dragged = far(start, end);
@@ -850,7 +924,7 @@ addEventListener('pagehide', () => { if (!demo && !(sent && waiting)) navigator.
 // On a phone, scrolling or tapping the page puts the keyboard away.
 $('#canvas').addEventListener('touchmove', () => document.activeElement?.blur?.(), { passive:true });
 $('#canvas').addEventListener('pointerdown', e => { if (e.pointerType === 'touch' && document.activeElement?.tagName === 'TEXTAREA') document.activeElement.blur(); });
-$('#notes').onclick = () => openList();
+document.querySelectorAll('.notes').forEach(b => b.onclick = () => openList());
 $('#send').onclick = () => send();
 if (window.visualViewport) visualViewport.addEventListener('resize', () => document.documentElement.style.setProperty('--kb', Math.max(0, innerHeight - visualViewport.height - visualViewport.offsetTop) + 'px'));
 
@@ -1073,7 +1147,7 @@ const Demo = (() => {
     notice(info.draft.moved ? 'Your unsent notes are back. The file changed since, so check they still sit in the right place.' : 'Your unsent notes are back.');
   }
   if (!old.length && !pins.length && !notices.length && !demo) notice('Click or drag on the page to leave a note.');
-  link(); pick(kind); layout();
+  link(); readout(); pick(kind); layout();
   // The sheet settles in once its picture is ready. Nothing else moves on arrival.
   await sheets[0]?.querySelector('img').decode().catch(() => {});
   paper.classList.add('in'); layout();
