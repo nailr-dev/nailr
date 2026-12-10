@@ -59,9 +59,9 @@ async function startStay(file) {
   </body></html>`);
 
   const srv = await startStay(target);
-  const browser = await C.launchBrowser({ headless: true, args: ['--no-sandbox'] });
-
+  let browser;
   try {
+    browser = await C.launchBrowser({ headless: true, args: ['--no-sandbox'] });
     // Persona 1: Impatient (first-run speedrun to success: drop pin -> Shift+click multi-target -> Send -> minimize -> reopen)
     await check('Persona 1 · Impatient (speedrun + multi-target + top-bar orb)', async () => {
       const ctx = await browser.newContext({ viewport: { width: 1360, height: 860 }, deviceScaleFactor: 2 });
@@ -252,7 +252,7 @@ async function startStay(file) {
     });
 
   } finally {
-    await browser.close();
+    if (browser) await browser.close().catch(() => {});
     srv.p.kill('SIGTERM');
     fs.rmSync(tmp, { recursive: true, force: true });
   }

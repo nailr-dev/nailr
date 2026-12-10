@@ -59,7 +59,7 @@ if (target === 'doctor') {
   const py = path.join(__dirname, '.venv', process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python');
   const hasTui = fs.existsSync(path.join(__dirname, 'node_modules', '@json-render', 'tui', 'package.json'));
   const report = {
-    ok: !!browser.exists || browser.source === 'auto',
+    ok: !!browser.exists,
     node: process.version,
     platform: `${process.platform}/${process.arch}`,
     browser,
@@ -74,7 +74,7 @@ if (target === 'doctor') {
   else {
     console.log(`Pin Quiver doctor`);
     console.log(`  node      ${report.node} (${report.platform})`);
-    console.log(`  browser   ${browser.exists ? `${browser.source} (${browser.path})` : 'auto-detect (chrome/msedge/PIN_CHROME_PATH)'}`);
+    console.log(`  browser   ${browser.exists ? `${browser.source} (${browser.path})` : 'not found (install Chrome/Edge/Brave or set PIN_CHROME_PATH)'}`);
     console.log(`  config    ${report.config.length ? report.config.join(', ') : 'defaults (run `pin init` to create pin.config.json)'}`);
     console.log(`  skins     ${skinList.join(', ') || 'none'}`);
     console.log(`  plugins   ${report.plugins.length ? report.plugins.join(', ') : 'none'}`);
@@ -88,7 +88,7 @@ if (target === 'doctor') {
 const cfgStartDir = (!paste && target && target !== '-' && !/^https?:\/\//.test(target) && fs.existsSync(path.resolve(target)))
   ? path.dirname(path.resolve(target))
   : process.cwd();
-const cfg = CFG.loadConfig(cfgStartDir);
+const cfg = CFG.loadConfig(cfgStartDir, { trustDirPlugins: has('--plugins') });
 const wait = has('--wait');
 const watch = has('--watch') || !!cfg.watch;
 const stay = has('--stay') || watch || !!cfg.stay;
@@ -120,8 +120,8 @@ if (notifyMode || reloadMode) {
       const [name, add = '', del = ''] = a.slice(7).split(':');
       return { name, add: add ? +add.replace(/^\+/, '') : 0, del: del ? +del.replace(/^-/, '') : 0 };
     }).filter(f => f.name);
-    await postBridge('/agent', { step, phase, suggest: suggest.length ? suggest : undefined, files: files.length ? files : undefined });
-    console.log('Notified live tab: ' + step);
+    const out = await postBridge('/agent', { step, phase, suggest: suggest.length ? suggest : undefined, files: files.length ? files : undefined });
+    console.log(jsonOut ? out : 'Notified live tab: ' + step);
   })().catch(e => fail('Bridge failed: ' + e.message));
   return;
 }
@@ -206,12 +206,14 @@ async function render() {
     if (lineMapped) { srcLines.length = 0; srcLines.push(...fs.readFileSync(file, 'utf8').split('\n')); }
     url = ['.html', '.htm'].includes(ext) ? 'file://' + file : docHtml();
   }
+  let out;
   if (live) {
-    console.log('A Chrome window is open. Go to the exact state you want reviewed, then press "Snap for Pin Quiver" (or Ctrl+Shift+S).');
-    return C.captureLive({ url, width: asked || undefined, lint, freshProfile });
+    (jsonOut ? console.error : console.log)('A Chrome window is open. Go to the exact state you want reviewed, then press "Snap for Pin Quiver" (or Ctrl+Shift+S).');
+    out = await C.captureLive({ url, width: asked || undefined, lint, lintRules: cfg.lintRules, freshProfile });
+  } else {
+    const browser = browserPool ? await browserPool.get() : undefined;
+    out = await C.capture({ url, width, lint, lintRules: cfg.lintRules, browser });
   }
-  const browser = browserPool ? await browserPool.get() : undefined;
-  const out = await C.capture({ url, width, lint, lintRules: cfg.lintRules, browser });
   if (cfg.plugins?.length) {
     const extra = CFG.runPlugins(cfg.plugins, { pages: out.pages, route: out.route, target: file || target, width });
     out.lint = [...(out.lint || []), ...extra];
@@ -237,20 +239,37 @@ const bridgeFile = path.join(store, name + '.bridge.json'), contextFile = path.j
 const readJson = f => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; } };
 const rounds = () => (fs.existsSync(store) ? fs.readdirSync(store) : []).filter(d => d.startsWith(name + '-') && /^\d{4}-\d\d-\d\dT/.test(d.slice(name.length + 1))).sort();
 const sh = v => `'${v.replace(/'/g, `'\\''`)}'`;
-const again = `node ${sh(path.join(__dirname, 'pin.js'))} ${sh(file || target)}${asked ? ' --width=' + asked : ''}${live ? ' --live' : ''}${lint ? ' --lint' : ''} --wait`;
+const again = stay
+  ? `node ${sh(path.join(__dirname, 'pin.js'))} --reload ${sh(file || target)}`
+  : `node ${sh(path.join(__dirname, 'pin.js'))} ${sh(file || target)}${asked ? ' --width=' + asked : ''}${live ? ' --live' : ''}${lint ? ' --lint' : ''} --wait`;
 const png = s => Buffer.from(String(s).replace(/^data:image\/png;base64,/, ''), 'base64');
 const isPng = b => b.length > 8 && b.readUInt32BE(0) === 0x89504e47;
 const SAFE = /^[\w.-]+\.png$/;
 
 // Skins and `/` macros: the user's ~/.pin-quiver copies win over the built-in ones.
 const home = path.join(os.homedir(), '.pin-quiver');
+const prefsFile = path.join(home, 'prefs.json');
+const readPrefs = () => readJson(prefsFile) || {};
+const writePrefs = patch => {
+  const next = { ...readPrefs(), ...patch };
+  fs.mkdirSync(home, { recursive: true });
+  fs.writeFileSync(prefsFile, JSON.stringify(next, null, 2));
+  return next;
+};
+const readContextItems = () => {
+  try {
+    return fs.readFileSync(contextFile, 'utf8').split('\n').map(l => l.replace(/^\d+\.\s*/, '').trim()).filter(l => l && !l.startsWith('#'));
+  } catch { return []; }
+};
 const skinDirs = [path.join(home, 'skins'), path.join(__dirname, 'skins')];
 const skins = () => [...new Set(skinDirs.flatMap(d => { try { return fs.readdirSync(d).filter(f => /^[a-z0-9-]+\.css$/.test(f)).map(f => f.slice(0, -4)); } catch { return []; } }))].sort();
 const macros = () => {
   const base = readJson(path.join(home, 'macros.json')) || readJson(path.join(__dirname, 'macros.json')) || [];
-  if (!cfg.macros?.length) return base;
-  const seen = new Set(base.map(m => m.key || m.text));
-  return [...base, ...cfg.macros.filter(m => !seen.has(m.key || m.text))];
+  const saved = Array.isArray(readPrefs().macros) ? readPrefs().macros : [];
+  const extra = [...(cfg.macros || []), ...saved];
+  if (!extra.length) return base;
+  const seen = new Set(base.map(m => m.text || m.key));
+  return [...base, ...extra.filter(m => !seen.has(m.text || m.key))];
 };
 
 (async () => {
@@ -304,11 +323,13 @@ const macros = () => {
   const info = () => {
     const d = readJson(draftFile), draft = d && { ...d, pins: d.hash === hash ? d.pins : D.carry(d.pins, pages), moved: d.hash !== hash };
     const suggestions = S.buildSuggestions({ name: file ? path.basename(file) : target, width, lint, lintList, pages, ledger, unrequested, stay, watch });
+    const prefs = readPrefs();
     return {
       name: file ? path.basename(file) : target, wait, stay, watch, lint, width, live, route, round: rounds().length + 1,
       pages: pages.map(p => ({ w: p.w || 0, joined: !!p.joined, boxes: p.boxes.map(b => [...[b.x, b.y, b.w, b.h].map(r4), b.tag || '']) })),
       draft, last: last && { ...last, pins: last.pins.map(({ pix, anchor, ...p }) => p) }, history,
-      unrequested, lint: lintList.map(l => ({ ...l, x: r4(l.x), y: r4(l.y), w: r4(l.w), h: r4(l.h) })), suggestions, replyWarning, skins: skins(), defaultSkin, macros: macros(), hasOldPages, agentState, timing,
+      unrequested, lint: lintList.map(l => ({ ...l, x: r4(l.x), y: r4(l.y), w: r4(l.w), h: r4(l.h) })), suggestions, replyWarning,
+      skins: skins(), defaultSkin: defaultSkin || prefs.skin || '', queuedContext: readContextItems(), macros: macros(), hasOldPages, agentState, timing,
     };
   };
 
@@ -345,8 +366,11 @@ const macros = () => {
     });
     const carried = D.settleLedger(ledger, checked, pins, pages);
     const ok = new Set(checked.ok || []), re = new Set(pins.map(p => p.from).filter(Boolean)), pick = f => ledger.filter(f).map(labelOf);
+    const ctxItems = readContextItems();
     const md = F.formatNotesMd({
       title: file || target, round, overall, pins: blocks, again, repliesPath: path.join(dir, 'replies.json'),
+      contextPath: stay ? contextFile : (ctxItems.length ? contextFile : ''),
+      contextNote: ctxItems.length ? ctxItems.map((x, i) => `${i + 1}. ${x}`).join('\n') : '',
       ledger: ledger.length && { count: ledger.length, accepted: pick(o => ok.has(o.n) && !re.has(o.n)), followed: pick(o => re.has(o.n)), unchecked: pick(o => !ok.has(o.n) && !re.has(o.n)) },
       keeps: ledger.filter(o => o.kind === 'keep' && carried.find(c => c.id === o.id)?.status === 'locked').map(o => ({ label: labelOf(o), note: o.note, element: o.element, broken: o.keepBroken })),
     });
@@ -438,7 +462,13 @@ const macros = () => {
       const steps = stepText && prevSteps.at(-1)?.text !== stepText
         ? [...prevSteps.map(s => ({ ...s, done: true })), { text: stepText, phase: String(d.phase || 'editing'), done: d.phase === 'done' }]
         : prevSteps.map((s, i) => i === prevSteps.length - 1 && d.phase === 'done' ? { ...s, done: true } : s);
-      const files = Array.isArray(d.files) ? d.files.slice(0, 8) : (agentState.files || []);
+      const files = Array.isArray(d.files)
+        ? d.files.slice(0, 8).map(f => ({
+            name: String(f?.name || '').slice(0, 120),
+            add: Math.max(0, parseInt(f?.add, 10) || 0),
+            del: Math.max(0, parseInt(f?.del, 10) || 0),
+          })).filter(f => f.name)
+        : (agentState.files || []);
       agentState = {
         step: stepText,
         phase: String(d.phase || 'editing'),
@@ -448,6 +478,18 @@ const macros = () => {
       };
       broadcast({ type: 'agent', agentState });
       send('application/json', JSON.stringify({ ok: true, agentState }));
+    });
+    if (u.pathname === '/prefs') return body(d => {
+      const patch = {};
+      if (typeof d.skin === 'string' && /^[a-z0-9-]+$/.test(d.skin)) patch.skin = d.skin;
+      if (Array.isArray(d.macros)) patch.macros = d.macros.slice(0, 40).map(m => ({
+        key: String(m?.key || '').slice(0, 24),
+        label: String(m?.label || '').slice(0, 48),
+        text: String(m?.text || '').slice(0, 240),
+        kind: ['fix', 'ask', 'keep'].includes(m?.kind) ? m.kind : 'fix',
+      })).filter(m => m.text);
+      const next = writePrefs(patch);
+      send('application/json', JSON.stringify({ ok: true, prefs: next }));
     });
     if (u.pathname === '/context') return body(d => {
       const items = Array.isArray(d.items) ? d.items.map(s => String(s).trim()).filter(Boolean) : [];
@@ -480,26 +522,33 @@ const macros = () => {
     });
     file404();
   });
-  let watcher = null, watchTimer = null, reloading = false;
+  let watcher = null, watchTimer = null, reloading = false, watchDirty = false;
+  async function runWatchReload() {
+    if (reloading) { watchDirty = true; return; }
+    reloading = true;
+    try {
+      do {
+        watchDirty = false;
+        const prevHash = hash;
+        agentState = { ...agentState, step: `File changed · re-capturing ${path.basename(file)}`, phase: 'checking' };
+        broadcast({ type: 'agent', agentState });
+        await loadState();
+        if (hash !== prevHash || saved) {
+          saved = false;
+          broadcast({ type: 'reload', round: rounds().length + 1 });
+        }
+      } while (watchDirty);
+    } catch (e) { console.error('[watch] reload failed:', e.message); }
+    finally { reloading = false; }
+  }
   if (watch && file) {
     try {
-      watcher = fs.watch(file, () => {
+      // Watch parent directory instead of file inode so atomic write-then-rename saves keep firing.
+      const dirToWatch = path.dirname(file), baseName = path.basename(file);
+      watcher = fs.watch(dirToWatch, (_ev, fn) => {
+        if (fn && fn !== baseName) return;
         clearTimeout(watchTimer);
-        watchTimer = setTimeout(async () => {
-          if (reloading) return;
-          reloading = true;
-          try {
-            const prevHash = hash;
-            agentState = { ...agentState, step: `File changed · re-capturing ${path.basename(file)}`, phase: 'checking' };
-            broadcast({ type: 'agent', agentState });
-            await loadState();
-            if (hash !== prevHash || saved) {
-              saved = false;
-              broadcast({ type: 'reload', round: rounds().length + 1 });
-            }
-          } catch (e) { console.error('[watch] reload failed:', e.message); }
-          finally { reloading = false; }
-        }, 350);
+        watchTimer = setTimeout(runWatchReload, 300);
       });
     } catch (e) { console.error('[watch] unavailable:', e.message); }
   }
@@ -513,9 +562,10 @@ const macros = () => {
     const port = server.address().port, url = `http://127.0.0.1:${port}/?t=${token}`;
     if (stay) {
       fs.mkdirSync(store, { recursive: true });
-      fs.writeFileSync(bridgeFile, JSON.stringify({ url, port, token, pid: process.pid, watch, target: file || target }, null, 2));
+      fs.writeFileSync(bridgeFile, JSON.stringify({ url, port, token, pid: process.pid, watch, target: file || target }, null, 2), { mode: 0o600 });
     }
-    console.log('Pin here: ' + url + (watch ? '\nWatching ' + path.basename(file) + ' for live reloads.' : '') + (wait && !stay ? '' : '\nCtrl+C when done.'));
+    const logBanner = jsonOut ? console.error : console.log;
+    logBanner('Pin here: ' + url + (watch ? '\nWatching ' + path.basename(file) + ' for live reloads.' : '') + (wait && !stay ? '' : '\nCtrl+C when done.'));
     if (!has('--no-open')) openUrl(url);
   });
 })().catch(e => fail('Could not open that: ' + e.message));

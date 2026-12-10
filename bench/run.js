@@ -358,6 +358,23 @@ test('formatNotesMd: multi-target extraTargets emit cleanly and stay <= 1.5 KB',
   assert.match(md, /kpi-2/); assert.match(md, /kpi-3/);
   const block = md.split(/\n(?=## Pin )/)[1] || md;
   assert.ok(Buffer.byteLength(block, 'utf8') <= 1500);
+  // Regression: attribute-heavy element + extraTargets must NEVER exceed 1500 bytes
+  const heavyMd = F.formatNotesMd({
+    title: 'report.html', round: 1, overall: '', again: 'pin --reload report.html', repliesPath: 'replies.json',
+    pins: [{
+      n: 1, kind: 'fix', note: 'Keep this entire multi-target pin cleanly within the 1500 byte ceiling even when attributes are huge.',
+      element: { tag: 'button', cls: 'btn btn-primary btn-large shadow-xl border-2 rounded-full', attrs: { id: 'x'.repeat(80), 'data-testid': 'y'.repeat(80), 'aria-label': 'z'.repeat(80), href: 'https://example.com/' + 'a'.repeat(80) }, css: { font: '14px/600 Inter', color: '#fff', bg: '#000', pad: '8px 16px' } },
+      extraTargets: Array.from({ length: 5 }, (_, i) => ({
+        element: { tag: 'button', cls: 'btn-extra-' + i + ' ' + 'cls'.repeat(20), attrs: { id: 'big-' + i + 'x'.repeat(60), 'aria-label': 'label'.repeat(20) } },
+        under: [{ text: 'Long label text '.repeat(10), where: 'div > section > button:nth-of-type(' + (i + 1) + ')' }],
+        position: `point at ${10 + i * 10}% across, 50% down`,
+      })),
+      under: [{ text: 'Primary button text '.repeat(12), where: 'main > div > button' }],
+      near: [], position: 'point at 15% across, 20% down', picture: 'pin-1.png',
+    }],
+  });
+  const heavyBlock = heavyMd.split(/\n(?=## Pin )/)[1] || heavyMd;
+  assert.ok(Buffer.byteLength(heavyBlock, 'utf8') <= 1500, `heavy pin block exceeded 1500B: ${Buffer.byteLength(heavyBlock, 'utf8')}`);
 });
 
 test('suggest: prioritizes broken Keeps, lint clusters, dark-page skin tip, and CLI workflows', () => {
@@ -392,8 +409,10 @@ test('config: layered pin.config.json, initConfig idempotency, and isolated cust
     fs.writeFileSync(r1.path, JSON.stringify(c));
     const loaded = CFG.loadConfig(d);
     assert.equal(loaded.skin, 'blueprint');
-    assert.equal(loaded.plugins.length, 2);
-    const findings = CFG.runPlugins(loaded.plugins, { pages: [page([box('Lorem ipsum dolor', 0.1, 0.1)])], route: '', target: 'a.html', width: 1100 });
+    assert.equal(loaded.plugins.length, 0, 'untrusted target dir plugins must not auto-load');
+    const trusted = CFG.loadConfig(d, { trustDirPlugins: true });
+    assert.equal(trusted.plugins.length, 2);
+    const findings = CFG.runPlugins(trusted.plugins, { pages: [page([box('Lorem ipsum dolor', 0.1, 0.1)])], route: '', target: 'a.html', width: 1100 });
     assert.equal(findings.length, 1);
     assert.equal(findings[0].rule, 'no-lorem');
     assert.equal(findings[0].fix, 'Replace placeholder');
@@ -419,14 +438,40 @@ test('cli: pin doctor --json returns healthy diagnostics with all 4 skins and TU
   assert.equal(j.tui, true);
 });
 
-test('tui: @json-render/tui builds valid spec and renders headless 80x24 screen', async () => {
-  const { renderHeadless } = await import('../lib/tui.mjs');
-  const res = await renderHeadless(path.join(root, 'examples', 'report.html'), { width: 80, height: 24 });
-  assert.equal(res.spec.root, 'root');
-  assert.match(res.screen, /Pin Quiver/);
-  assert.match(res.screen, /Active pins/);
-  assert.match(res.screen, /Review progress/);
+test('tui: @json-render/tui handles timestamps with -20, shows BROKEN KEEPS, and renders 80x24 screen', async () => {
+  const { renderHeadless, loadWorkspaceData } = await import('../lib/tui.mjs');
+  const d = tmpdir(), f = path.join(d, 'demo.html'), st = path.join(d, '.pins');
+  fs.writeFileSync(f, '<h1>Hi</h1>');
+  // Timestamps containing -20 in day, minute, second, and ms
+  for (const [idx, ts] of ['2026-12-20T04-20-20-205Z', '2026-12-20T05-20-21-209Z'].entries()) {
+    const rdir = path.join(st, `demo.html-${ts}`);
+    fs.mkdirSync(rdir, { recursive: true });
+    fs.writeFileSync(path.join(rdir, 'pins.json'), JSON.stringify({
+      round: idx + 1, pins: [{ n: 1, kind: 'fix', note: 'Round ' + (idx + 1) + ' note', element: { tag: 'h1' } }],
+      carried: idx === 1 ? [{ id: 'r1-p1', kind: 'keep', status: 'locked', keepBroken: true }] : [],
+    }));
+  }
+  try {
+    const data = loadWorkspaceData(f);
+    assert.equal(data.roundCount, 2);
+    assert.equal(data.counts.broken, 1);
+    const res = await renderHeadless(f, { width: 80, height: 24 });
+    assert.equal(res.spec.root, 'root');
+    assert.match(res.screen, /BROKEN KEEPS 1/);
+    assert.match(res.screen, /Active pins/);
+  } finally { fs.rmSync(d, { recursive: true, force: true }); }
 });
+
+test('capture: redacts <input type="password"> values from extracted boxes', async () => {
+  const d = tmpdir(), f = path.join(d, 'pw.html');
+  fs.writeFileSync(f, '<!doctype html><html><body><input type="password" value="super-secret-123"><input type="text" value="public-ok"></body></html>');
+  try {
+    const res = await C.capture({ url: 'file://' + f, width: 800, browser });
+    const allText = res.pages[0].boxes.map(b => b.text).join(' ');
+    assert.doesNotMatch(allText, /super-secret-123/);
+    assert.match(allText, /public-ok/);
+  } finally { fs.rmSync(d, { recursive: true, force: true }); }
+}, 'browser');
 
 test('capture: warm browser pool reuses one instance and 10-rule audit respects lintRules.disable', async () => {
   const d = tmpdir();
@@ -467,13 +512,21 @@ test('pin.js --stay bridge: --notify streams steps/files/suggest and --reload ho
     });
   });
   try {
-    const nRes = spawnSync(process.execPath, [path.join(root, 'pin.js'), '--notify', f, 'Adjusting header', '--phase=editing', '--file=report.html:+12:-4', '--suggest=Try mobile audit'], { encoding: 'utf8', timeout: 8000 });
+    const nRes = spawnSync(process.execPath, [path.join(root, 'pin.js'), '--notify', f, 'Adjusting header', '--phase=editing', '--file=report.html:+12:-4', '--suggest=Try mobile audit', '--json'], { encoding: 'utf8', timeout: 8000 });
     assert.equal(nRes.status, 0);
+    assert.equal(JSON.parse(nRes.stdout).ok, true);
+    const bStat = fs.statSync(path.join(d, '.pins', 'report.html.bridge.json'));
+    assert.equal(bStat.mode & 0o777, 0o600, 'bridge file must be 0600 owner-only');
     const info1 = json(await call(s, 'GET', '/info'));
     assert.equal(info1.agentState.step, 'Adjusting header');
     assert.equal(info1.agentState.files[0].name, 'report.html');
     assert.equal(info1.agentState.files[0].add, 12);
     assert.ok(info1.suggestions.length > 0);
+    // Verify /save in --stay points `again` at --reload and names context file
+    const saved = json(await call(s, 'POST', '/save', { marked: [], overall: '', checked: {}, pins: [] }));
+    const savedMd = fs.readFileSync(saved.path, 'utf8');
+    assert.match(savedMd, /--reload/);
+    assert.match(savedMd, /\.context\.md/);
     const rRes = spawnSync(process.execPath, [path.join(root, 'pin.js'), '--reload', f], { encoding: 'utf8', timeout: 10000 });
     assert.equal(rRes.status, 0);
     const rJson = JSON.parse(rRes.stdout);

@@ -1572,7 +1572,7 @@ const SKIN_META = {
   editorial: { label: 'Vellum',    swatch: '#F5EFE4', light: true  },
 };
 const skinInfo = name => SKIN_META[name] || { label: name.charAt(0).toUpperCase() + name.slice(1), swatch: '#888', light: false };
-function useSkin(name) {
+function useSkin(name, persist = false) {
   const link = $('#skin'), next = `skins/${name}.css`;
   if (!link.getAttribute('href')?.endsWith(next)) { link.onload = () => pick(kind); link.href = next; }
   skin = name;
@@ -1583,8 +1583,9 @@ function useSkin(name) {
   $('#skin-sq').style.background = cur.swatch;
   $('#t-skin').title = `Theme: ${cur.label} · Click or press T for ${nxt.label}`;
   keep.set('skin', name);
+  if (persist && !demo) call('/prefs', { skin: name }).catch(() => {});
 }
-$('#t-skin').onclick = () => { const list = info.skins?.length ? info.skins : Object.keys(SKIN_META); useSkin(list[(list.indexOf(skin) + 1) % list.length]); };
+$('#t-skin').onclick = () => { const list = info.skins?.length ? info.skins : Object.keys(SKIN_META); useSkin(list[(list.indexOf(skin) + 1) % list.length], true); };
 const ZOOMS = [1, .75, .5];
 function setZoom(z) { zoom = ZOOMS.includes(z) ? z : 1; $('#paper').style.setProperty('--zoom', zoom); $('#t-zoom').textContent = Math.round(zoom * 100) + '%'; keep.set('zoom', zoom); queuePop(); }
 $('#t-zoom').onclick = () => setZoom(ZOOMS[(ZOOMS.indexOf(zoom) + 1) % ZOOMS.length]);
@@ -1957,13 +1958,13 @@ function renderTray() {
       const inp = $('#rc-qin'), v = inp.value.trim(); if (!v) return;
       const next = [...storeJson.get(qKey, []), v];
       storeJson.set(qKey, next); inp.value = '';
-      if (info.stay && !demo) call('/context', { items: next }).catch(() => {});
+      if (!demo) call('/context', { items: next }).catch(() => {});
       renderTray(); $('#rc-qin')?.focus();
     };
     pane.querySelectorAll('[data-qdel]').forEach(b => b.onclick = () => {
       const next = storeJson.get(qKey, []).filter((_, idx) => idx !== +b.dataset.qdel);
       storeJson.set(qKey, next);
-      if (info.stay && !demo) call('/context', { items: next }).catch(() => {});
+      if (!demo) call('/context', { items: next }).catch(() => {});
       renderTray();
     });
   } else if (rcTab === 'save') {
@@ -1988,6 +1989,7 @@ function renderTray() {
         const m = { key, label: text.slice(0, 28), text, kind: p.kind };
         list.push(m); storeJson.set('macros', list);
         info.macros = [...(info.macros || []), m];
+        if (!demo) call('/prefs', { macros: list }).catch(() => {});
       }
       renderTray();
     });
@@ -2041,12 +2043,15 @@ function renderFlow() {
         { text: agentStep || `Reviewing ${pins.length || 1} ${pins.length === 1 ? 'pin' : 'pins'} in ${info.name}`, done: false, col: 'var(--cyan)' },
       ];
   const nested = agentFiles.length
-    ? agentFiles.map(f => ({
-        mono: true,
-        col: 'var(--cyan)',
-        text: f.name,
-        right: `${f.add ? `<span class="fl-chip add">+${f.add}</span>` : ''}${f.del ? `<span class="fl-chip del">-${f.del}</span>` : ''}`,
-      }))
+    ? agentFiles.map(f => {
+        const add = Math.max(0, parseInt(f.add, 10) || 0), del = Math.max(0, parseInt(f.del, 10) || 0);
+        return {
+          mono: true,
+          col: 'var(--cyan)',
+          text: f.name,
+          right: `${add ? `<span class="fl-chip add">+${add}</span>` : ''}${del ? `<span class="fl-chip del">-${del}</span>` : ''}`,
+        };
+      })
     : pins.slice(0, 3).map((p, i) => ({
         mono: false,
         col: `var(--${p.kind})`,
@@ -2280,7 +2285,13 @@ const Demo = (() => {
       };
     } catch {}
   }
-  const qSaved = storeJson.get('queue.' + (info.name || ''), []);
+  const qKey = 'queue.' + (info.name || '');
+  if (Array.isArray(info.queuedContext) && info.queuedContext.length) {
+    const local = storeJson.get(qKey, []);
+    const merged = [...new Set([...info.queuedContext, ...local])];
+    storeJson.set(qKey, merged);
+  }
+  const qSaved = storeJson.get(qKey, []);
   if (qSaved.length) notice(`${qSaved.length} queued ${qSaved.length === 1 ? 'note' : 'notes'} from while you waited (open Notes to add).`);
   $('#name').textContent = info.name; $('#round').textContent = `· R${info.round}`; document.title = `${info.name} · Pin Quiver`;
   const paper = $('#paper');
