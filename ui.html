@@ -190,12 +190,18 @@ textarea { font:inherit; color:inherit; }
 .p-multi { flex:none; height:20px; padding:0 6px; border-radius:3px; display:inline-flex; align-items:center; font:600 10.5px/1 var(--mono); color:var(--c, var(--cyan)); background:color-mix(in srgb, var(--c, var(--cyan)) 15%, transparent); box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--c, var(--cyan)) 55%, transparent); }
 @keyframes pin-in { 0% { transform:scale(.82); opacity:0; } 70% { transform:scale(1.04); opacity:1; } 100% { transform:scale(1); opacity:1; } }
 
-/* Drift & Checks overlays */
+/* Drift & Checks overlays: clickable tag chips convert any finding into a pre-filled Fix pin in 1 click */
 .mk { position:absolute; z-index:2; pointer-events:none; border:1px solid color-mix(in srgb, var(--drift) 75%, transparent); border-radius:1px; opacity:0; transition:opacity var(--t-fast) var(--ease); }
 .mk.lint { border-color:color-mix(in srgb, var(--checks) 80%, transparent); border-style:dashed; }
-.mk em { position:absolute; left:-1px; bottom:calc(100% + 4px); padding:2px 6px; border-radius:3px; background:var(--raised); color:var(--drift); font:500 11px/1.1 var(--sans); font-style:normal; letter-spacing:-.01em; white-space:nowrap; box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--drift) 60%, transparent); }
-.mk.lint em { color:var(--checks); box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--checks) 60%, transparent); }
+.mk .mk-tag { position:absolute; left:-1px; bottom:calc(100% + 4px); display:inline-flex; align-items:center; gap:5px; padding:2px 7px; border-radius:3px; background:var(--raised); color:var(--drift); font:500 11px/1.15 var(--sans); letter-spacing:-.01em; white-space:nowrap; pointer-events:none; box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--drift) 55%, transparent), 0 2px 6px rgba(0,0,0,.18); transition:background var(--t-fast), color var(--t-fast), transform 70ms ease-out; }
+.mk.lint .mk-tag { color:var(--checks); box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--checks) 55%, transparent), 0 2px 6px rgba(0,0,0,.18); }
+.mk .mk-tag b { font:600 10px/1 var(--mono); opacity:.72; }
 .radar-on .mk.radar, .lint-on .mk.lint { opacity:1; transition-duration:var(--t-in); }
+.radar-on .mk.radar .mk-tag, .lint-on .mk.lint .mk-tag { pointer-events:auto; cursor:pointer; }
+@media (hover:hover) {
+  .radar-on .mk.radar .mk-tag:hover { background:var(--drift); color:#fff; transform:translateY(-1px); }
+  .lint-on .mk.lint .mk-tag:hover { background:var(--checks); color:#000; transform:translateY(-1px); }
+}
 
 /* Refractive prism full-page Wipe + Difference scan + Space Blink Comparator */
 .vel { position:absolute; inset:0; z-index:5; overflow:hidden; pointer-events:none; background:#fff; border-radius:inherit; clip-path:inset(0 calc((1 - var(--f)) * 100%) 0 0); }
@@ -1900,16 +1906,18 @@ const SignalStrip = (() => {
 })();
 
 function buildRecs() {
-  const recs = [];
-  (agentSuggest || []).forEach(s => recs.push({ title: 'Agent suggestion', sub: s, cmd: '' }));
+  const recs = [], seen = new Set();
+  const push = r => { if (!r || seen.has(r.title)) return; seen.add(r.title); recs.push(r); };
+  (agentSuggest || []).forEach(s => push({ title: 'Agent suggestion', sub: s, cmd: '' }));
+  (info.suggestions || []).forEach(s => push({ title: s.title, sub: s.sub, cmd: s.cmd || '' }));
   const nm = info.name || 'page.html';
-  if (/\.html?$/i.test(nm) && !info.lint) recs.push({ title: 'Run automatic UI checks', sub: 'Catch contrast, broken images, pill spam, and overflow.', cmd: `node pin.js ${nm} --lint` });
-  if ((info.width || 1100) > 500) recs.push({ title: 'Check mobile layout (390px)', sub: 'Verify spacing and tap targets at phone width.', cmd: `node pin.js ${nm} --mobile` });
+  if (/\.html?$/i.test(nm) && !info.lint) push({ title: 'Run automatic UI checks', sub: 'Catch contrast, tap targets, missing alt, heading skips, text clipping, and overflow.', cmd: `node pin.js ${nm} --lint` });
+  if ((info.width || 1100) > 500) push({ title: 'Check mobile layout (390px)', sub: 'Verify spacing and tap targets at phone width.', cmd: `node pin.js ${nm} --mobile --lint` });
   if (pins.filter(p => p.kind === 'fix').length >= 1 && !pins.some(p => p.kind === 'keep') && !old.some(o => o.kind === 'keep')) {
-    recs.push({ title: 'Lock approved areas with Keep', sub: 'Press 3 on sections you like so Pin Quiver guards them next round.', cmd: '' });
+    push({ title: 'Lock approved areas with Keep', sub: 'Press 3 on sections you like so Pin Quiver guards them next round.', cmd: '' });
   }
-  if (!info.stay) recs.push({ title: 'Keep one live tab across rounds', sub: 'Use --stay so the agent pushes live progress and reloads Round N+1 in place.', cmd: `node pin.js ${nm} --stay` });
-  return recs.slice(0, 3);
+  if (!info.watch && !info.stay) push({ title: 'Auto-reload on save with --watch', sub: 'Keep one warm browser tab that re-captures in ~250ms whenever the file changes.', cmd: `node pin.js ${nm} --watch --lint` });
+  return recs.slice(0, 4);
 }
 
 function renderTray() {
@@ -2265,9 +2273,34 @@ const Demo = (() => {
   const pw = Math.max(0, ...info.pages.map(p => p.w || 0));
   if (pw) paper.style.setProperty('--pw', pw + 'px');
   else sheets[0]?.querySelector('img').addEventListener('load', e => { paper.style.setProperty('--pw', Math.min(1100, Math.max(480, e.target.naturalWidth)) + 'px'); queuePop(); });
-  const mk = (m, cls, label, title) => { const s = sheets[m.page]; if (!s) return; const n = el('div', 'mk ' + cls); place(n, m); n.title = title; n.append(el('em', '', label)); s.append(n); };
-  (info.unrequested || []).forEach(u => mk(u, 'radar', RADAR[u.kind] || u.kind, 'Changed without a note asking for it'));
-  (info.lint || []).forEach(l => mk(l, 'lint', l.rule, l.detail || l.rule));
+  const mk = (m, cls, label, title, fixNote) => {
+    const s = sheets[m.page]; if (!s) return;
+    const n = el('div', 'mk ' + cls); place(n, m);
+    const btn = el('button', 'mk-tag'); btn.type = 'button';
+    btn.innerHTML = `${esc(label)}<b>+ Pin</b>`;
+    btn.title = `${title} · Click to turn into a Fix pin`;
+    btn.onpointerdown = e => e.stopPropagation();
+    btn.onclick = e => {
+      e.stopPropagation();
+      pick('fix');
+      add(m.page, { x: m.x, y: m.y, w: m.w || 0, h: m.h || 0, ax: m.x, ay: m.y });
+      if (live(current)) {
+        current.note = fixNote;
+        current.fresh = false;
+        changed(); draw(); renderPop(false);
+        $('#note')?.focus({ preventScroll:true });
+      }
+    };
+    n.append(btn); s.append(n);
+  };
+  (info.unrequested || []).forEach(u => {
+    const lab = RADAR[u.kind] || u.kind;
+    mk(u, 'radar', lab, 'Changed without a note asking for it', `Unrequested change (${lab}): revert this unless intentional.`);
+  });
+  (info.lint || []).forEach(l => {
+    const note = l.fix ? `${l.detail} ${l.fix}` : (l.detail || `Fix ${l.rule} issue here.`);
+    mk(l, 'lint', l.rule, l.detail || l.rule, note);
+  });
   $('#t-radar').hidden = !info.unrequested?.length; $('#t-lint').hidden = !info.lint?.length; $('#t-wipe').hidden = !info.hasOldPages;
   if (info.hasOldPages) vellum();
   old = (info.last?.pins || []).map(o => ({ ...o, state:'' }));
