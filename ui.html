@@ -1718,8 +1718,13 @@ addEventListener('keydown', e => {
     escape:() => { if (histOpen) toggleHist(false); else if (mode) closePop(true); },
     backspace:() => live(current) && e.target.tagName !== 'BUTTON' && remove(current), delete:() => live(current) && e.target.tagName !== 'BUTTON' && remove(current),
     p:() => {
-      const y = innerHeight / 2, i = sheets.findIndex(s => { const r = s.getBoundingClientRect(); return r.top <= y && r.bottom >= y; });
-      if (i < 0) return; const r = sheets[i].getBoundingClientRect(); add(i, { x:.5, y:(y - r.top) / r.height, w:0, h:0, ax:.5, ay:(y - r.top) / r.height });
+      if (!sheets.length) return;
+      const y = innerHeight / 2;
+      let i = sheets.findIndex(s => { const r = s.getBoundingClientRect(); return r.top <= y && r.bottom >= y; });
+      if (i < 0) i = 0;
+      const r = sheets[i].getBoundingClientRect();
+      const fy = Math.max(.08, Math.min(.92, (y - r.top) / (r.height || 1)));
+      add(i, { x:.5, y:fy, w:0, h:0, ax:.5, ay:fy });
     },
   }[e.key.toLowerCase()];
   if (act) { e.preventDefault(); act(); }

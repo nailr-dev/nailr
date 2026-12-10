@@ -4,7 +4,7 @@
 const assert = require('assert/strict'), fs = require('fs'), path = require('path'), os = require('os'), http = require('http');
 const { spawn, spawnSync } = require('child_process');
 const root = path.join(__dirname, '..'), fx = f => path.join(__dirname, 'fixtures', f);
-const D = require('../lib/diff'), F = require('../lib/format'), C = require('../lib/capture'), { decodePng, encodePng } = require('../lib/png');
+const D = require('../lib/diff'), F = require('../lib/format'), C = require('../lib/capture'), S = require('../lib/suggest'), CFG = require('../lib/config'), { decodePng, encodePng } = require('../lib/png');
 
 const tests = [];
 const test = (name, fn, needs, concurrent = false) => tests.push({ name, fn, needs, concurrent });
@@ -324,6 +324,163 @@ test('pin -: rejects empty or blank piped input without touching the clipboard',
     assert.doesNotMatch(r.stderr, /clipboard|picture/i);
   }
 });
+
+// ---------- Stage 2-4 upgrades: semantic anchors, multi-target format, suggestions, config/plugins, skins, warm pool, 10-rule lint, bridge, TUI ----------
+test('carry: semantic data-testid and #id anchors follow completely rewritten copy and flag textChanged', () => {
+  const b1 = box('Submit order', 0.1, 0.2, 0.2, 0.05, { tag: 'button', attrs: { 'data-testid': 'cta-submit' } });
+  const b2 = box('Cancel', 0.5, 0.2, 0.2, 0.05, { tag: 'button', attrs: { id: 'btn-cancel' } });
+  const r1 = [page([b1, b2])];
+  const p1 = { page: 0, x: 0.15, y: 0.22, w: 0, h: 0, anchor: D.anchorOf(r1, { page: 0, x: 0.15, y: 0.22, w: 0, h: 0 }) };
+  const p2 = { page: 0, x: 0.55, y: 0.22, w: 0, h: 0, anchor: D.anchorOf(r1, { page: 0, x: 0.55, y: 0.22, w: 0, h: 0 }) };
+  const r2 = [page([
+    box('Complete checkout now', 0.1, 0.65, 0.2, 0.05, { tag: 'button', attrs: { 'data-testid': 'cta-submit' } }),
+    box('Go back', 0.5, 0.72, 0.2, 0.05, { tag: 'button', attrs: { id: 'btn-cancel' } }),
+  ])];
+  const [c1, c2] = D.carry([p1, p2], r2);
+  assert.equal(c1.via, 'testid'); assert.equal(c1.unchanged, false); assert.ok(c1.y > 0.64 && c1.y < 0.71);
+  assert.equal(c2.via, 'id'); assert.equal(c2.unchanged, false); assert.ok(c2.y > 0.71 && c2.y < 0.78);
+});
+
+test('formatNotesMd: multi-target extraTargets emit cleanly and stay <= 1.5 KB', () => {
+  const md = F.formatNotesMd({
+    title: 'report.html', round: 1, overall: '', again: 'pin report.html', repliesPath: 'replies.json',
+    pins: [{
+      n: 1, kind: 'fix', note: 'Tighten padding across all three KPI cards',
+      element: { tag: 'div', cls: 'kpi', attrs: {}, css: { pad: '24px' } },
+      extraTargets: [
+        { element: { tag: 'div', cls: 'kpi-2', attrs: {} }, under: [{ text: 'On-time 96%' }], position: 'point at 40% across, 20% down' },
+        { element: { tag: 'div', cls: 'kpi-3', attrs: {} }, under: [{ text: 'Cost €1840' }], position: 'point at 65% across, 20% down' },
+      ],
+      under: [{ text: 'Tonnes 41,280' }], near: [], position: 'point at 15% across, 20% down', picture: 'pin-1.png',
+    }],
+  });
+  assert.match(md, /Also applies to \(2 more\)/);
+  assert.match(md, /kpi-2/); assert.match(md, /kpi-3/);
+  const block = md.split(/\n(?=## Pin )/)[1] || md;
+  assert.ok(Buffer.byteLength(block, 'utf8') <= 1500);
+});
+
+test('suggest: prioritizes broken Keeps, lint clusters, dark-page skin tip, and CLI workflows', () => {
+  const darkBoxes = Array.from({ length: 6 }, (_, i) => ({ css: { bg: '#0b0d12' }, text: 'x' + i }));
+  const sugs = S.buildSuggestions({
+    name: 'app.html', width: 1200, lint: true,
+    lintList: [{ rule: 'contrast' }, { rule: 'contrast' }, { rule: 'tap-target' }],
+    pages: [{ boxes: darkBoxes }],
+    ledger: [{ keepBroken: true, kind: 'keep' }],
+    unrequested: [{}, {}, {}],
+    stay: false, watch: false,
+  });
+  assert.equal(sugs[0].id, 'broken-keep');
+  assert.ok(sugs.some(s => s.id === 'lint-contrast'));
+  assert.ok(sugs.some(s => s.id === 'dark-page-skin'));
+  assert.ok(sugs.some(s => s.id === 'cli-mobile'));
+});
+
+test('config: layered pin.config.json, initConfig idempotency, and isolated custom JS lint plugins', () => {
+  const d = tmpdir();
+  try {
+    const r1 = CFG.initConfig(d);
+    assert.equal(r1.created, true);
+    const r2 = CFG.initConfig(d);
+    assert.equal(r2.created, false);
+    const goodPlug = path.join(d, 'no-lorem.js');
+    const badPlug = path.join(d, 'broken.js');
+    fs.writeFileSync(goodPlug, `module.exports = { name: 'no-lorem', run({ pages }) { return pages[0].boxes.filter(b => /lorem/i.test(b.text)).map(b => ({ page: 0, x: b.x, y: b.y, w: b.w, h: b.h, rule: 'no-lorem', detail: 'Lorem found', fix: 'Replace placeholder' })); } };`);
+    fs.writeFileSync(badPlug, `module.exports = { name: 'broken', run() { throw new Error('boom'); } };`);
+    const c = JSON.parse(fs.readFileSync(r1.path, 'utf8'));
+    c.skin = 'blueprint'; c.plugins = ['./no-lorem.js', './broken.js'];
+    fs.writeFileSync(r1.path, JSON.stringify(c));
+    const loaded = CFG.loadConfig(d);
+    assert.equal(loaded.skin, 'blueprint');
+    assert.equal(loaded.plugins.length, 2);
+    const findings = CFG.runPlugins(loaded.plugins, { pages: [page([box('Lorem ipsum dolor', 0.1, 0.1)])], route: '', target: 'a.html', width: 1100 });
+    assert.equal(findings.length, 1);
+    assert.equal(findings[0].rule, 'no-lorem');
+    assert.equal(findings[0].fix, 'Replace placeholder');
+  } finally { fs.rmSync(d, { recursive: true, force: true }); }
+});
+
+test('skins: all built-in skins define the exact same symmetric CSS custom property token set', () => {
+  const skinDir = path.join(root, 'skins');
+  const files = fs.readdirSync(skinDir).filter(f => f.endsWith('.css')).sort();
+  assert.ok(files.length >= 4, 'expected at least 4 built-in skins');
+  const tokensOf = f => [...fs.readFileSync(path.join(skinDir, f), 'utf8').matchAll(/--([a-z0-9-]+)\s*:/g)].map(m => m[1]).sort();
+  const base = tokensOf('default.css');
+  assert.ok(base.includes('orb-bg') && base.includes('line') && base.includes('work-bar'));
+  for (const f of files) assert.deepEqual(tokensOf(f), base, `token mismatch in skins/${f}`);
+});
+
+test('cli: pin doctor --json returns healthy diagnostics with all 4 skins and TUI status', () => {
+  const r = spawnSync(process.execPath, [path.join(root, 'pin.js'), 'doctor', '--json'], { encoding: 'utf8', timeout: 5000 });
+  assert.equal(r.status, 0);
+  const j = JSON.parse(r.stdout);
+  assert.ok(j.node.startsWith('v'));
+  assert.ok(j.skins.includes('default') && j.skins.includes('alabaster') && j.skins.includes('blueprint') && j.skins.includes('editorial'));
+  assert.equal(j.tui, true);
+});
+
+test('tui: @json-render/tui builds valid spec and renders headless 80x24 screen', async () => {
+  const { renderHeadless } = await import('../lib/tui.mjs');
+  const res = await renderHeadless(path.join(root, 'examples', 'report.html'), { width: 80, height: 24 });
+  assert.equal(res.spec.root, 'root');
+  assert.match(res.screen, /Pin Quiver/);
+  assert.match(res.screen, /Active pins/);
+  assert.match(res.screen, /Review progress/);
+});
+
+test('capture: warm browser pool reuses one instance and 10-rule audit respects lintRules.disable', async () => {
+  const d = tmpdir();
+  const html = path.join(d, 'audit10.html');
+  fs.writeFileSync(html, `<!doctype html><html><body style="font-family:Inter,sans-serif;margin:0;padding:16px">
+    <h1>Title</h1><h4>Skipped</h4>
+    <p style="color:#ccc;background:#fff">Low</p>
+    <img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" width="30" height="30">
+    <button style="display:inline-block;width:20px;height:20px;padding:0"></button>
+    <div style="width:50px;overflow:hidden;white-space:nowrap">Clipping text past fifty pixels wide</div>
+  </body></html>`);
+  const pool = C.createBrowserPool();
+  try {
+    const r1 = await C.capture({ url: 'file://' + html, width: 390, lint: true, browser: await pool.get() });
+    const r2 = await C.capture({ url: 'file://' + html, width: 390, lint: true, lintRules: { disable: ['heading-skip', 'tap-target'] }, browser: await pool.get() });
+    assert.equal(pool.isWarm(), true);
+    assert.equal(r2.timing.warm, true);
+    const rules1 = new Set(r1.lint.map(l => l.rule));
+    const rules2 = new Set(r2.lint.map(l => l.rule));
+    assert.ok(rules1.has('contrast') && rules1.has('heading-skip') && rules1.has('tap-target') && rules1.has('missing-alt') && rules1.has('text-clip'));
+    assert.ok(r1.lint.every(l => typeof l.fix === 'string' && l.fix.length > 0));
+    assert.ok(!rules2.has('heading-skip') && !rules2.has('tap-target'));
+  } finally { await pool.close(); fs.rmSync(d, { recursive: true, force: true }); }
+}, 'browser');
+
+test('pin.js --stay bridge: --notify streams steps/files/suggest and --reload hot-recaptures in place', async () => {
+  const d = tmpdir(), f = path.join(d, 'report.html');
+  fs.copyFileSync(path.join(root, 'examples', 'report.html'), f);
+  const s = await new Promise((resolve, reject) => {
+    const p = spawn(process.execPath, [path.join(root, 'pin.js'), f, '--stay', '--lint', '--no-open'], { stdio: ['ignore', 'pipe', 'pipe'] });
+    let out = '', err = '';
+    const t = setTimeout(() => { p.kill(); reject(new Error('stay timeout: ' + out + err)); }, 15000);
+    p.stderr.on('data', c => err += c);
+    p.stdout.on('data', c => {
+      out += c;
+      const m = out.match(/http:\/\/127\.0\.0\.1:(\d+)\/\?t=([a-f0-9]+)/);
+      if (m) { clearTimeout(t); resolve({ p, port: +m[1], token: m[2] }); }
+    });
+  });
+  try {
+    const nRes = spawnSync(process.execPath, [path.join(root, 'pin.js'), '--notify', f, 'Adjusting header', '--phase=editing', '--file=report.html:+12:-4', '--suggest=Try mobile audit'], { encoding: 'utf8', timeout: 8000 });
+    assert.equal(nRes.status, 0);
+    const info1 = json(await call(s, 'GET', '/info'));
+    assert.equal(info1.agentState.step, 'Adjusting header');
+    assert.equal(info1.agentState.files[0].name, 'report.html');
+    assert.equal(info1.agentState.files[0].add, 12);
+    assert.ok(info1.suggestions.length > 0);
+    const rRes = spawnSync(process.execPath, [path.join(root, 'pin.js'), '--reload', f], { encoding: 'utf8', timeout: 10000 });
+    assert.equal(rRes.status, 0);
+    const rJson = JSON.parse(rRes.stdout);
+    assert.equal(rJson.ok, true);
+    assert.equal(rJson.timing.warm, true);
+  } finally { s.p.kill('SIGTERM'); fs.rmSync(d, { recursive: true, force: true }); }
+}, 'browser', true);
 
 (async () => {
   const t0 = Date.now();
