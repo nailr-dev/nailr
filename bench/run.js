@@ -2,7 +2,7 @@
 // Deterministic, zero-LLM engine tests. `node bench/run.js` -> exit 0 when every test passes.
 // Browser tests need Chrome, Edge or PIN_CHROME_PATH; without one they are reported as SKIPPED (loudly), not passed.
 const assert = require('assert/strict'), fs = require('fs'), path = require('path'), os = require('os'), http = require('http');
-const { spawn } = require('child_process');
+const { spawn, spawnSync } = require('child_process');
 const root = path.join(__dirname, '..'), fx = f => path.join(__dirname, 'fixtures', f);
 const D = require('../lib/diff'), F = require('../lib/format'), C = require('../lib/capture'), { decodePng, encodePng } = require('../lib/png');
 
@@ -315,6 +315,15 @@ test('pin.js server: security, /info, /ref, /rule, /save, then Round 2 with ledg
     assert.match(fs.readFileSync(saved.path, 'utf8'), /Standing KEEP pins[\s\S]*WARNING/);
   } finally { s2.p.kill(); fs.rmSync(d, { recursive: true, force: true }); }
 }, 'browser', true);
+
+test('pin -: rejects empty or blank piped input without touching the clipboard', () => {
+  for (const input of ['', '  \n\t ']) {
+    const r = spawnSync(process.execPath, [path.join(root, 'pin.js'), '-', '--no-open'], { input, encoding: 'utf8', timeout: 5000 });
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /piped/i);
+    assert.doesNotMatch(r.stderr, /clipboard|picture/i);
+  }
+});
 
 (async () => {
   const t0 = Date.now();

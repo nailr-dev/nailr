@@ -6,26 +6,61 @@ const crypto = require('crypto'), { execFileSync } = require('child_process');
 const { openUrl, readClipboardText, readClipboardPng } = require('./lib/platform');
 const D = require('./lib/diff'), F = require('./lib/format'), C = require('./lib/capture'), { decodePng } = require('./lib/png');
 
-const USAGE = `usage: pin <what> [--wait] [--no-open] [--mobile | --width=390] [--lint] [--live [--fresh-profile]]
+const USAGE = `usage: pin <what> [--wait] [--stay] [--no-open] [--mobile | --width=390] [--lint] [--live [--fresh-profile]]
   what: a file (html, md, txt, code, csv, json, pdf, docx, rtf, png, jpg, webp, gif, svg),
         a local address (http://localhost:3000/page),
         --paste (text or picture on the clipboard), or - (text piped in)
   --wait: exit once the pins are sent and print them, so the agent that started this gets them back
+  --stay: keep the local server alive after Send so the agent can push live progress and hot-reload the next round in the same tab
+  --notify <what> "<status>": push live agent progress [--phase=reading|editing|checking] [--suggest="..."] to an open --stay tab
+  --reload <what>: re-capture <what> and hot-reload the next round in the open --stay tab
   --lint: also flag low contrast, broken pictures, too many pills, fallback fonts and sideways scroll
   --live: open a real Chrome window (logins stick); browse to the state you mean, then press Snap
   --fresh-profile: with --live, use a throwaway Chrome profile instead of ~/.pin-quiver/chrome`;
 const args = process.argv.slice(2), has = f => args.includes(f);
-const wait = has('--wait'), paste = has('--paste'), lint = has('--lint'), live = has('--live'), freshProfile = has('--fresh-profile');
+const wait = has('--wait'), stay = has('--stay'), paste = has('--paste'), lint = has('--lint'), live = has('--live'), freshProfile = has('--fresh-profile');
+const notifyMode = has('--notify'), reloadMode = has('--reload');
 let target = args.find(a => a === '-' || !a.startsWith('--'));
 const asked = has('--mobile') ? 390 : +(args.find(a => a.startsWith('--width=')) || '').slice(8) || 0;
 if (has('--help') || (!target && !paste)) { console.log(USAGE); process.exit(has('--help') ? 0 : 1); }
 const fail = m => { console.error(m); process.exit(1); };
 
+// Lightweight bridge CLI: --notify or --reload talks to an open --stay session over localhost.
+if (notifyMode || reloadMode) {
+  const isU = /^https?:\/\//.test(target), f = isU ? null : path.resolve(target);
+  const bDir = f ? path.dirname(f) : process.cwd();
+  const bName = (f ? path.basename(f) : target.replace(/^https?:\/\//, '')).replace(/[^\w.-]/g, '_');
+  const bFile = path.join(bDir, '.pins', bName + '.bridge.json');
+  let br; try { br = JSON.parse(fs.readFileSync(bFile, 'utf8')); } catch { fail('No live --stay session found at ' + bFile); }
+  const postBridge = (endpoint, payload) => new Promise((ok, no) => {
+    const data = JSON.stringify(payload || {});
+    const req = http.request({ host: '127.0.0.1', port: br.port, path: `${endpoint}?t=${br.token}`, method: 'POST', headers: { 'content-type': 'application/json', 'content-length': Buffer.byteLength(data) } }, res => {
+      let out = ''; res.on('data', c => out += c); res.on('end', () => res.statusCode < 300 ? ok(out) : no(new Error(out || 'HTTP ' + res.statusCode)));
+    });
+    req.on('error', no); req.write(data); req.end();
+  });
+  (async () => {
+    if (reloadMode) { console.log(await postBridge('/reload', {})); return; }
+    const pos = args.filter(a => !a.startsWith('--'));
+    const step = pos[1] || 'Working on your notes';
+    const phase = (args.find(a => a.startsWith('--phase=')) || '').slice(8) || 'editing';
+    const suggest = args.filter(a => a.startsWith('--suggest=')).map(a => a.slice(10)).filter(Boolean);
+    const files = args.filter(a => a.startsWith('--file=')).map(a => {
+      const [name, add = '', del = ''] = a.slice(7).split(':');
+      return { name, add: add ? +add.replace(/^\+/, '') : 0, del: del ? +del.replace(/^-/, '') : 0 };
+    }).filter(f => f.name);
+    await postBridge('/agent', { step, phase, suggest: suggest.length ? suggest : undefined, files: files.length ? files : undefined });
+    console.log('Notified live tab: ' + step);
+  })().catch(e => fail('Bridge failed: ' + e.message));
+  return;
+}
+
 // Clipboard or piped text becomes a real file, so the agent can open what was reviewed.
 if (paste || target === '-') {
+  const text = paste ? readClipboardText() : fs.readFileSync(0, 'utf8');
+  if (!paste && !text.trim()) fail('Nothing to review: the text piped in was empty.');
   const dir = path.join(__dirname, 'pasted'), stamp = new Date().toISOString().replace(/[:.]/g, '-');
   fs.mkdirSync(dir, { recursive: true });
-  const text = paste ? readClipboardText() : fs.readFileSync(0, 'utf8');
   if (text.trim()) fs.writeFileSync(target = path.join(dir, `pasted-${stamp}.md`), text);
   else if (!readClipboardPng(target = path.join(dir, `pasted-${stamp}.png`))) fail('Nothing to review: no text and no picture on the clipboard.');
 }
@@ -117,6 +152,7 @@ function lineOf(b) {
 const base = file ? path.dirname(file) : process.cwd();
 const name = (file ? path.basename(file) : target.replace(/^https?:\/\//, '')).replace(/[^\w.-]/g, '_');
 const store = path.join(base, '.pins'), draftFile = path.join(store, name + '.draft.json'), refsDir = path.join(store, name + '.refs');
+const bridgeFile = path.join(store, name + '.bridge.json'), contextFile = path.join(store, name + '.context.md');
 const readJson = f => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; } };
 const rounds = () => (fs.existsSync(store) ? fs.readdirSync(store) : []).filter(d => d.startsWith(name + '-') && /^\d{4}-\d\d-\d\dT/.test(d.slice(name.length + 1))).sort();
 const sh = v => `'${v.replace(/'/g, `'\\''`)}'`;
@@ -132,38 +168,60 @@ const skins = () => [...new Set(skinDirs.flatMap(d => { try { return fs.readdirS
 const macros = () => readJson(path.join(home, 'macros.json')) || readJson(path.join(__dirname, 'macros.json')) || [];
 
 (async () => {
-  const { pages, route = '', lint: lintList = [] } = await render();
-  const hash = D.roundHash(pages);
-  // KEEP pictures come from the unmarked page images, decoded here, so both rounds are measured the same way.
-  const decoded = new Map();
+  let pages = [], route = '', lintList = [], hash = '', decoded = new Map();
+  let all = [], lastR = null, lastDir = null, ledger = [], last = null, replyWarning = '', unrequested = [], hasOldPages = false, history = [];
+  let agentState = { step: '', phase: 'idle', suggest: [], steps: [], files: [] };
+  const sseClients = new Set();
+  const broadcast = ev => {
+    const msg = `data: ${JSON.stringify(ev)}\n\n`;
+    for (const c of sseClients) try { c.write(msg); } catch { sseClients.delete(c); }
+  };
+
   const pixAt = (i, rect) => { if (!decoded.has(i)) decoded.set(i, pages[i]?.type === 'image/png' ? decodePng(pages[i].data) : null); return D.pixOf(decoded.get(i), rect); };
   const elementOf = p => { const b = D.primaryBox(pages[p.page]?.boxes || [], p); return b?.tag ? { tag: b.tag, cls: b.cls, attrs: b.attrs, component: b.component || '', css: b.css } : null; };
-
-  // Last round and the ledger: every pin still owed a look, each moved to where its content is now, with the agent's reply.
-  const all = rounds().map(d => ({ d, j: readJson(path.join(store, d, 'pins.json')) })).filter(r => r.j?.pins).map(r => ({ ...r.j, src: r.d }));
-  const lastR = all.at(-1), lastDir = lastR && path.join(store, lastR.src);
-  let ledger = [], last = null, replyWarning = '', unrequested = [];
-  if (lastR) {
-    const replies = readJson(lastDir + '/replies.json') || {};
-    const own = new Set(lastR.pins.map(p => p.id || `r${lastR.round}-p${p.n}`));
-    replyWarning = F.validateReplies(lastR.pins, lastDir + '/replies.json', lastR.overall);
-    ledger = D.buildLedger(all, pages, pixAt).map(p => ({ ...p, reply: own.has(p.id) ? String(replies[p.origN] ?? '') : String(p.reply || '') }));
-    last = { pins: ledger, overall: lastR.overall || '', overallReply: String(replies.overall ?? ''), changed: lastR.hash !== hash };
-    unrequested = D.unrequestedChanges(lastR.boxes, pages, ledger.filter(p => own.has(p.id)));
-  }
-  // Last round's unmarked pages, for the full-page wipe. Older rounds saved only marked pages, so those stand in.
   const oldPage = i => lastDir && [`page-${i + 1}.png`, `marked-page-${i + 1}.png`].map(f => path.join(lastDir, f)).find(f => fs.existsSync(f));
-  const hasOldPages = pages.some((_, i) => oldPage(i));
   const labelOf = o => (o.originRound === lastR?.round ? String(o.origN) : `round ${o.originRound} pin ${o.origN}`);
   const r4 = v => +(+v).toFixed(4);
+
+  async function loadState() {
+    const res = await render();
+    pages = res.pages; route = res.route || ''; lintList = res.lint || [];
+    hash = D.roundHash(pages);
+    decoded = new Map();
+    all = rounds().map(d => ({ d, j: readJson(path.join(store, d, 'pins.json')) })).filter(r => r.j?.pins).map(r => ({ ...r.j, src: r.d }));
+    lastR = all.at(-1); lastDir = lastR && path.join(store, lastR.src);
+    ledger = []; last = null; replyWarning = ''; unrequested = [];
+    let replySuggest = [];
+    if (lastR) {
+      const replies = readJson(lastDir + '/replies.json') || {};
+      const own = new Set(lastR.pins.map(p => p.id || `r${lastR.round}-p${p.n}`));
+      replyWarning = F.validateReplies(lastR.pins, lastDir + '/replies.json', lastR.overall);
+      ledger = D.buildLedger(all, pages, pixAt).map(p => ({ ...p, reply: own.has(p.id) ? String(replies[p.origN] ?? '') : String(p.reply || '') }));
+      last = { pins: ledger, overall: lastR.overall || '', overallReply: String(replies.overall ?? ''), changed: lastR.hash !== hash };
+      unrequested = D.unrequestedChanges(lastR.boxes, pages, ledger.filter(p => own.has(p.id)));
+      if (Array.isArray(replies.suggest)) replySuggest = replies.suggest.map(String).filter(Boolean);
+    }
+    hasOldPages = pages.some((_, i) => oldPage(i));
+    history = all.map(r => {
+      const rep = readJson(path.join(store, r.src, 'replies.json')) || {};
+      const counts = { fix: 0, ask: 0, keep: 0 };
+      const items = (r.pins || []).map(p => {
+        if (counts[p.kind] != null) counts[p.kind]++;
+        return { n: p.n, kind: p.kind, note: p.note || '', reply: String(rep[p.n] ?? ''), element: p.element?.tag || '' };
+      });
+      return { round: r.round, at: r.at || '', overall: r.overall || '', overallReply: String(rep.overall ?? ''), counts, pins: items };
+    });
+    agentState = { step: '', phase: 'idle', suggest: replySuggest, steps: [], files: [] };
+  }
+  await loadState();
 
   const info = () => {
     const d = readJson(draftFile), draft = d && { ...d, pins: d.hash === hash ? d.pins : D.carry(d.pins, pages), moved: d.hash !== hash };
     return {
-      name: file ? path.basename(file) : target, wait, live, route, round: rounds().length + 1,
+      name: file ? path.basename(file) : target, wait, stay, lint, width, live, route, round: rounds().length + 1,
       pages: pages.map(p => ({ w: p.w || 0, joined: !!p.joined, boxes: p.boxes.map(b => [...[b.x, b.y, b.w, b.h].map(r4), b.tag || '']) })),
-      draft, last: last && { ...last, pins: last.pins.map(({ pix, anchor, ...p }) => p) },
-      unrequested, lint: lintList.map(l => ({ ...l, x: r4(l.x), y: r4(l.y), w: r4(l.w), h: r4(l.h) })), replyWarning, skins: skins(), macros: macros(), hasOldPages,
+      draft, last: last && { ...last, pins: last.pins.map(({ pix, anchor, ...p }) => p) }, history,
+      unrequested, lint: lintList.map(l => ({ ...l, x: r4(l.x), y: r4(l.y), w: r4(l.w), h: r4(l.h) })), replyWarning, skins: skins(), macros: macros(), hasOldPages, agentState,
     };
   };
 
@@ -181,8 +239,16 @@ const macros = () => readJson(path.join(home, 'macros.json')) || readJson(path.j
       fs.writeFileSync(`${dir}/pin-${n}.png`, png(p.crop));
       let ref = null;
       if (p.ref && SAFE.test(p.ref) && fs.existsSync(path.join(refsDir, p.ref))) { ref = `pin-${n}-ref.png`; fs.copyFileSync(path.join(refsDir, p.ref), path.join(dir, ref)); }
+      const extraTargets = (p.extra || []).map(ex => {
+        const ep = { page: p.page, x: ex.x, y: ex.y, w: ex.w || 0, h: ex.h || 0 };
+        return {
+          element: elementOf(ep),
+          under: D.under(all, ep),
+          position: `${ep.w ? 'area' : 'point'} at ${Math.round(ep.x * 100)}% across, ${Math.round(ep.y * 100)}% down`,
+        };
+      });
       return {
-        n, kind: p.kind, note: p.note, ref, element: elementOf(p), route,
+        n, kind: p.kind, note: p.note, ref, element: elementOf(p), route, extraTargets,
         followUp: old && { label: labelOf(old), note: old.note, reply: old.reply },
         source: lines.length ? `${from === to ? `line ${from}` : `lines ${from} to ${to}`} of ${path.basename(file)}` : '',
         under: boxes, near,
@@ -203,7 +269,7 @@ const macros = () => readJson(path.join(home, 'macros.json')) || readJson(path.j
       boxes: D.boxesForRound(pages),
       pins: pins.map((p, i) => ({
         n: i + 1, id: `r${round}-p${i + 1}`, originRound: round, page: p.page, kind: p.kind, status: p.kind === 'keep' ? 'locked' : 'open', note: p.note,
-        ref: blocks[i].ref, from: p.from || null, x: p.x, y: p.y, w: p.w, h: p.h,
+        ref: blocks[i].ref, from: p.from || null, x: p.x, y: p.y, w: p.w, h: p.h, extra: p.extra?.length ? p.extra : undefined,
         pix: pixAt(p.page, D.pinRect(pages[p.page].boxes, p, D.pageAspect(pages[p.page]))), element: blocks[i].element, anchor: D.anchorOf(pages, p),
       })),
       carried,
@@ -244,6 +310,13 @@ const macros = () => readJson(path.join(home, 'macros.json')) || readJson(path.j
     const m = u.pathname.match(/^\/page\/(\d+)$/), oldPg = u.pathname.match(/^\/old-page\/(\d+)$/), old = u.pathname.match(/^\/old\/(\d+)$/), ref = u.pathname.match(/^\/ref\/([^/]+)$/);
     if (u.pathname === '/') return send('text/html; charset=utf-8', fs.readFileSync(path.join(__dirname, 'ui.html')));
     if (u.pathname === '/info') return send('application/json', JSON.stringify(info()));
+    if (u.pathname === '/events' && req.method === 'GET') {
+      res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' });
+      res.write(`data: ${JSON.stringify({ type: 'hello', stay, agentState })}\n\n`);
+      sseClients.add(res);
+      req.on('close', () => sseClients.delete(res));
+      return;
+    }
     if (m && pages[m[1]]) return send(pages[m[1]].type, pages[m[1]].data);
     if (oldPg) { const f = oldPage(+oldPg[1]); return f ? send('image/png', fs.readFileSync(f)) : file404(); }
     if (old && req.method === 'GET') {   // last round's close-up, for the before/after view
@@ -272,17 +345,54 @@ const macros = () => readJson(path.join(home, 'macros.json')) || readJson(path.j
       send('application/json', JSON.stringify({ file: f }));
     });
     if (u.pathname === '/rule') return body(d => send('application/json', JSON.stringify(rule(d))));
+    if (u.pathname === '/agent') return body(d => {
+      const stepText = String(d.step ?? agentState.step ?? '').slice(0, 140);
+      const prevSteps = Array.isArray(agentState.steps) ? agentState.steps : [];
+      const steps = stepText && prevSteps.at(-1)?.text !== stepText
+        ? [...prevSteps.map(s => ({ ...s, done: true })), { text: stepText, phase: String(d.phase || 'editing'), done: d.phase === 'done' }]
+        : prevSteps.map((s, i) => i === prevSteps.length - 1 && d.phase === 'done' ? { ...s, done: true } : s);
+      const files = Array.isArray(d.files) ? d.files.slice(0, 8) : (agentState.files || []);
+      agentState = {
+        step: stepText,
+        phase: String(d.phase || 'editing'),
+        suggest: Array.isArray(d.suggest) ? d.suggest.map(String).filter(Boolean).slice(0, 6) : agentState.suggest,
+        steps: steps.slice(-8),
+        files,
+      };
+      broadcast({ type: 'agent', agentState });
+      send('application/json', JSON.stringify({ ok: true, agentState }));
+    });
+    if (u.pathname === '/context') return body(d => {
+      const items = Array.isArray(d.items) ? d.items.map(s => String(s).trim()).filter(Boolean) : [];
+      fs.mkdirSync(store, { recursive: true });
+      if (items.length) fs.writeFileSync(contextFile, `# Extra context added while waiting\n\n${items.map((x, i) => `${i + 1}. ${x}`).join('\n')}\n`);
+      else fs.rmSync(contextFile, { force: true });
+      send('application/json', JSON.stringify({ ok: true, count: items.length }));
+    });
+    if (u.pathname === '/reload') return body(async () => {
+      try {
+        await loadState(); saved = false;
+        broadcast({ type: 'reload', round: rounds().length + 1 });
+        send('application/json', JSON.stringify({ ok: true, round: rounds().length + 1 }));
+      } catch (e) { res.writeHead(500); res.end(e.message); }
+    });
     if (u.pathname === '/save') return body(d => {
       const { out, md } = save(d); saved = true;
       console.log(wait ? `Saved ${out}\n\n${md}` : 'Saved ' + out);
       send('application/json', JSON.stringify({ path: out }));
-      if (wait) res.on('finish', () => process.exit(0));
+      if (wait && !stay) res.on('finish', () => process.exit(0));
     });
     file404();
   });
+  const cleanBridge = () => { if (stay) try { fs.rmSync(bridgeFile, { force: true }); } catch {} };
+  process.on('exit', cleanBridge); process.on('SIGINT', () => { cleanBridge(); process.exit(0); }); process.on('SIGTERM', () => { cleanBridge(); process.exit(0); });
   server.listen(0, '127.0.0.1', () => {
-    const url = `http://127.0.0.1:${server.address().port}/?t=${token}`;
-    console.log('Pin here: ' + url + (wait ? '' : '\nCtrl+C when done.'));
+    const port = server.address().port, url = `http://127.0.0.1:${port}/?t=${token}`;
+    if (stay) {
+      fs.mkdirSync(store, { recursive: true });
+      fs.writeFileSync(bridgeFile, JSON.stringify({ url, port, token, pid: process.pid, target: file || target }, null, 2));
+    }
+    console.log('Pin here: ' + url + (wait && !stay ? '' : '\nCtrl+C when done.'));
     if (!has('--no-open')) openUrl(url);
   });
 })().catch(e => fail('Could not open that: ' + e.message));
