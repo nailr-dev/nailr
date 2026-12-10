@@ -4,13 +4,15 @@
 const fs = require('fs'), path = require('path'), http = require('http'), os = require('os');
 const crypto = require('crypto'), { execFileSync } = require('child_process');
 const { openUrl, readClipboardText, readClipboardPng } = require('./lib/platform');
-const D = require('./lib/diff'), F = require('./lib/format'), C = require('./lib/capture'), S = require('./lib/suggest'), { decodePng } = require('./lib/png');
+const D = require('./lib/diff'), F = require('./lib/format'), C = require('./lib/capture'), S = require('./lib/suggest'), CFG = require('./lib/config'), { decodePng } = require('./lib/png');
 
 const USAGE = `usage: pin <what | doctor | init | tui> [--wait] [--stay] [--watch] [--json] [--no-open] [--mobile | --width=390] [--lint] [--live [--fresh-profile]]
   what: a file (html, md, txt, code, csv, json, pdf, docx, rtf, png, jpg, webp, gif, svg),
         a local address (http://localhost:3000/page),
         --paste (text or picture on the clipboard), or - (text piped in)
   doctor: check Node, Chromium browser, skins, macros, config, and optional helpers
+  init: scaffold a pin.config.json in the current directory for custom skins, lint rules, macros, and plugins
+  tui [what] [--spec]: open the 60fps @json-render/tui terminal mission control (or print its JSON spec)
   --wait: exit once the pins are sent and print them, so the agent that started this gets them back
   --stay: keep the local server alive after Send with a warm browser so the agent can push live progress and hot-reload Round N+1
   --watch: imply --stay and auto-recapture whenever the reviewed file changes on disk
@@ -21,29 +23,48 @@ const USAGE = `usage: pin <what | doctor | init | tui> [--wait] [--stay] [--watc
   --live: open a real Chrome window (logins stick); browse to the state you mean, then press Snap
   --fresh-profile: with --live, use a throwaway Chrome profile instead of ~/.pin-quiver/chrome`;
 const args = process.argv.slice(2), has = f => args.includes(f);
-const wait = has('--wait'), watch = has('--watch'), stay = has('--stay') || watch, jsonOut = has('--json');
-const paste = has('--paste'), lint = has('--lint'), live = has('--live'), freshProfile = has('--fresh-profile');
-const notifyMode = has('--notify'), reloadMode = has('--reload');
 let target = args.find(a => a === '-' || !a.startsWith('--'));
-const asked = has('--mobile') ? 390 : +(args.find(a => a.startsWith('--width=')) || '').slice(8) || 0;
+const jsonOut = has('--json'), paste = has('--paste'), live = has('--live'), freshProfile = has('--fresh-profile');
+const notifyMode = has('--notify'), reloadMode = has('--reload');
+const skinFlag = (args.find(a => a.startsWith('--skin=')) || '').slice(7);
 if (has('--help') || (!target && !paste)) { console.log(USAGE); process.exit(has('--help') ? 0 : 1); }
 const fail = m => { console.error(m); process.exit(1); };
 
-// Diagnostics subcommand: `pin doctor [--json]`
+// Subcommand: `pin init` -> scaffold pin.config.json
+if (target === 'init') {
+  const res = CFG.initConfig(process.cwd());
+  if (jsonOut) console.log(JSON.stringify(res, null, 2));
+  else if (res.created) console.log(`Created ${res.path}\nEdit skins, lintRules, macros, or add custom JS lint plugins.`);
+  else console.log(`Already exists: ${res.path}`);
+  process.exit(0);
+}
+
+// Subcommand: `pin tui [file] [--spec]` -> 60fps @json-render/tui terminal companion
+if (target === 'tui') {
+  const tuiTarget = args.filter(a => !a.startsWith('--'))[1] || '';
+  import('./lib/tui.mjs')
+    .then(m => m.launchTui(tuiTarget, { specOnly: has('--spec') || jsonOut }))
+    .catch(e => fail('TUI failed (requires Node >= 24 and @json-render/tui): ' + e.message));
+  return;
+}
+
+// Subcommand: `pin doctor [--json]`
 if (target === 'doctor') {
   const home = path.join(os.homedir(), '.pin-quiver');
+  const cfg = CFG.loadConfig(process.cwd());
   const skinList = [...new Set([path.join(home, 'skins'), path.join(__dirname, 'skins')].flatMap(d => {
     try { return fs.readdirSync(d).filter(f => /^[a-z0-9-]+\.css$/.test(f)).map(f => f.slice(0, -4)); } catch { return []; }
   }))].sort();
   const browser = C.detectBrowser();
   const py = path.join(__dirname, '.venv', process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python');
-  let hasTui = false;
-  try { require.resolve('@json-render/tui'); hasTui = true; } catch {}
+  const hasTui = fs.existsSync(path.join(__dirname, 'node_modules', '@json-render', 'tui', 'package.json'));
   const report = {
     ok: !!browser.exists || browser.source === 'auto',
     node: process.version,
     platform: `${process.platform}/${process.arch}`,
     browser,
+    config: cfg._sources,
+    plugins: cfg.plugins,
     skins: skinList,
     macros: fs.existsSync(path.join(home, 'macros.json')) ? path.join(home, 'macros.json') : path.join(__dirname, 'macros.json'),
     pdfHelper: fs.existsSync(py),
@@ -54,13 +75,26 @@ if (target === 'doctor') {
     console.log(`Pin Quiver doctor`);
     console.log(`  node      ${report.node} (${report.platform})`);
     console.log(`  browser   ${browser.exists ? `${browser.source} (${browser.path})` : 'auto-detect (chrome/msedge/PIN_CHROME_PATH)'}`);
+    console.log(`  config    ${report.config.length ? report.config.join(', ') : 'defaults (run `pin init` to create pin.config.json)'}`);
     console.log(`  skins     ${skinList.join(', ') || 'none'}`);
+    console.log(`  plugins   ${report.plugins.length ? report.plugins.join(', ') : 'none'}`);
     console.log(`  macros    ${report.macros}`);
     console.log(`  pdf       ${report.pdfHelper ? 'pypdfium2 ready' : 'optional (.venv not installed)'}`);
-    console.log(`  tui       ${report.tui ? '@json-render/tui ready' : 'optional (not installed)'}`);
+    console.log(`  tui       ${report.tui ? '@json-render/tui ready (`pin tui`)' : 'optional (not installed)'}`);
   }
   process.exit(0);
 }
+
+const cfgStartDir = (!paste && target && target !== '-' && !/^https?:\/\//.test(target) && fs.existsSync(path.resolve(target)))
+  ? path.dirname(path.resolve(target))
+  : process.cwd();
+const cfg = CFG.loadConfig(cfgStartDir);
+const wait = has('--wait');
+const watch = has('--watch') || !!cfg.watch;
+const stay = has('--stay') || watch || !!cfg.stay;
+const lint = has('--lint') || (has('--no-lint') ? false : !!cfg.lint);
+const asked = has('--mobile') ? 390 : +(args.find(a => a.startsWith('--width=')) || '').slice(8) || (+cfg.width || 0);
+const defaultSkin = skinFlag || cfg.skin || '';
 
 // Lightweight bridge CLI: --notify or --reload talks to an open --stay session over localhost.
 if (notifyMode || reloadMode) {
@@ -177,7 +211,12 @@ async function render() {
     return C.captureLive({ url, width: asked || undefined, lint, freshProfile });
   }
   const browser = browserPool ? await browserPool.get() : undefined;
-  return C.capture({ url, width, lint, browser });
+  const out = await C.capture({ url, width, lint, lintRules: cfg.lintRules, browser });
+  if (cfg.plugins?.length) {
+    const extra = CFG.runPlugins(cfg.plugins, { pages: out.pages, route: out.route, target: file || target, width });
+    out.lint = [...(out.lint || []), ...extra];
+  }
+  return out;
 }
 
 // Source line for a box: exact for text and tables, searched inside its block for Markdown, searched everywhere for HTML.
@@ -207,7 +246,12 @@ const SAFE = /^[\w.-]+\.png$/;
 const home = path.join(os.homedir(), '.pin-quiver');
 const skinDirs = [path.join(home, 'skins'), path.join(__dirname, 'skins')];
 const skins = () => [...new Set(skinDirs.flatMap(d => { try { return fs.readdirSync(d).filter(f => /^[a-z0-9-]+\.css$/.test(f)).map(f => f.slice(0, -4)); } catch { return []; } }))].sort();
-const macros = () => readJson(path.join(home, 'macros.json')) || readJson(path.join(__dirname, 'macros.json')) || [];
+const macros = () => {
+  const base = readJson(path.join(home, 'macros.json')) || readJson(path.join(__dirname, 'macros.json')) || [];
+  if (!cfg.macros?.length) return base;
+  const seen = new Set(base.map(m => m.key || m.text));
+  return [...base, ...cfg.macros.filter(m => !seen.has(m.key || m.text))];
+};
 
 (async () => {
   let pages = [], route = '', lintList = [], hash = '', timing = null, decoded = new Map();
@@ -264,7 +308,7 @@ const macros = () => readJson(path.join(home, 'macros.json')) || readJson(path.j
       name: file ? path.basename(file) : target, wait, stay, watch, lint, width, live, route, round: rounds().length + 1,
       pages: pages.map(p => ({ w: p.w || 0, joined: !!p.joined, boxes: p.boxes.map(b => [...[b.x, b.y, b.w, b.h].map(r4), b.tag || '']) })),
       draft, last: last && { ...last, pins: last.pins.map(({ pix, anchor, ...p }) => p) }, history,
-      unrequested, lint: lintList.map(l => ({ ...l, x: r4(l.x), y: r4(l.y), w: r4(l.w), h: r4(l.h) })), suggestions, replyWarning, skins: skins(), macros: macros(), hasOldPages, agentState, timing,
+      unrequested, lint: lintList.map(l => ({ ...l, x: r4(l.x), y: r4(l.y), w: r4(l.w), h: r4(l.h) })), suggestions, replyWarning, skins: skins(), defaultSkin, macros: macros(), hasOldPages, agentState, timing,
     };
   };
 

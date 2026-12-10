@@ -2,3 +2,5 @@ node_modules/
 .pins/
 .venv/
 pasted/
+taste/
+qa/

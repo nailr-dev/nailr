@@ -1,1 +1,37 @@
-{"name":"pin-quiver","private":true,"version":"0.1.0","bin":{"pin":"pin.js"},"dependencies":{"marked":"^18.4.0","playwright-core":"^1.65.2"}}
+{
+  "name": "pin-quiver",
+  "version": "0.2.0",
+  "description": "Zero-install visual review loop for AI coding agents: pin fixes, explanations, and visual KEEP guards directly on rendered pages.",
+  "license": "MIT",
+  "keywords": [
+    "ai-agents",
+    "visual-review",
+    "ui-feedback",
+    "design-review",
+    "playwright",
+    "lint",
+    "tui",
+    "developer-tools"
+  ],
+  "bin": {
+    "pin": "pin.js",
+    "pin-quiver": "pin.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "test": "node bench/run.js",
+    "perf": "node bench/perf.js",
+    "qa": "node bench/launch-qa.js",
+    "doctor": "node pin.js doctor",
+    "tui": "node pin.js tui"
+  },
+  "dependencies": {
+    "@json-render/tui": "^0.24.0",
+    "marked": "^18.4.0",
+    "playwright-core": "^1.65.2",
+    "tui": "^0.4.1",
+    "zod": "^4.3.6"
+  }
+}

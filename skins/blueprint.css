@@ -1,0 +1,36 @@
+/* Blueprint: deep architectural cobalt drafting desk (#071324) with chalk-cyan grid & high-contrast ink.
+   100% symmetric token contract with default.css and alabaster.css. */
+:root {
+  --desk:#040B16;                      /* deep night cobalt frame */
+  --paper:#071324;                     /* architectural blueprint canvas */
+  --bar-bg:#0A1930;                    /* crisp cobalt drafting rail */
+  --cell:#0F223F;                      /* bordered cobalt rail cell */
+  --recess:#061020;                    /* recessed inputs & wells */
+  --raised:#0C1D36;                    /* solid panels (history sidebar, receipt) */
+  --glass:rgba(10,25,48,.92);          /* frosted cobalt glass popover */
+  --grid:rgba(122,208,255,.075);       /* 36px blueprint registration grid */
+  --pop-grid:rgba(122,208,255,.045);   /* 20px micro-grid inside popover */
+  --ink:#EEF7FF;                       /* chalk white drafting ink */
+  --ink-2:rgba(238,247,255,.72);
+  --ink-3:rgba(182,216,246,.52);
+  --hair:rgba(122,208,255,.16);
+  --line:rgba(122,208,255,.32);
+  --rim:rgba(160,224,255,.12);
+  --orb-bg:#040C18;
+  --work-bar:linear-gradient(90deg, #38BDF8, #7DD3FC 50%, #FBBF24, #38BDF8);
+  --on-ink:#071324;
+  --fix:#FF8243;                       /* Fix: drafting vermilion-orange */
+  --ask:#FBBF24;                       /* Explain: drafting gold */
+  --keep:#34D399;                      /* Keep: blueprint mint */
+  --cyan:#38BDF8;                      /* Wipe & active focus */
+  --drift:#E879F9;                     /* Drift: vivid magenta */
+  --checks:#FBBF24;                    /* Checks: amber */
+  --alarm:#FB7185;                     /* Broken Keep: coral crimson */
+  --cta-bg:#38BDF8;                    /* Send CTA fill */
+  --cta-ink:#040B16;
+  --pin-ink:#040B16;
+  --window-edge:rgba(122,208,255,.18);
+  --window-drop:rgba(0,4,12,.78);
+  --shadow-pop:0 28px 64px -12px rgba(0,5,16,.88), 0 0 0 1px rgba(122,208,255,.14);
+  --sheet-shadow:0 0 0 1px rgba(122,208,255,.14), 0 24px 64px -16px rgba(0,5,16,.85);
+}
