@@ -6,24 +6,61 @@ const crypto = require('crypto'), { execFileSync } = require('child_process');
 const { openUrl, readClipboardText, readClipboardPng } = require('./lib/platform');
 const D = require('./lib/diff'), F = require('./lib/format'), C = require('./lib/capture'), { decodePng } = require('./lib/png');
 
-const USAGE = `usage: pin <what> [--wait] [--stay] [--no-open] [--mobile | --width=390] [--lint] [--live [--fresh-profile]]
+const USAGE = `usage: pin <what | doctor | init | tui> [--wait] [--stay] [--watch] [--json] [--no-open] [--mobile | --width=390] [--lint] [--live [--fresh-profile]]
   what: a file (html, md, txt, code, csv, json, pdf, docx, rtf, png, jpg, webp, gif, svg),
         a local address (http://localhost:3000/page),
         --paste (text or picture on the clipboard), or - (text piped in)
+  doctor: check Node, Chromium browser, skins, macros, config, and optional helpers
   --wait: exit once the pins are sent and print them, so the agent that started this gets them back
-  --stay: keep the local server alive after Send so the agent can push live progress and hot-reload the next round in the same tab
-  --notify <what> "<status>": push live agent progress [--phase=reading|editing|checking] [--suggest="..."] to an open --stay tab
+  --stay: keep the local server alive after Send with a warm browser so the agent can push live progress and hot-reload Round N+1
+  --watch: imply --stay and auto-recapture whenever the reviewed file changes on disk
+  --json: print machine-readable JSON output (works with doctor, --wait, --notify, --reload)
+  --notify <what> "<status>": push live agent progress [--phase=reading|editing|checking|done] [--file=name:+N:-M] [--suggest="..."]
   --reload <what>: re-capture <what> and hot-reload the next round in the open --stay tab
-  --lint: also flag low contrast, broken pictures, too many pills, fallback fonts and sideways scroll
+  --lint: flag contrast, broken images, fallback fonts, pill overload, overflow, tap targets, missing alt, heading skips, text clipping, and type bloat
   --live: open a real Chrome window (logins stick); browse to the state you mean, then press Snap
   --fresh-profile: with --live, use a throwaway Chrome profile instead of ~/.pin-quiver/chrome`;
 const args = process.argv.slice(2), has = f => args.includes(f);
-const wait = has('--wait'), stay = has('--stay'), paste = has('--paste'), lint = has('--lint'), live = has('--live'), freshProfile = has('--fresh-profile');
+const wait = has('--wait'), watch = has('--watch'), stay = has('--stay') || watch, jsonOut = has('--json');
+const paste = has('--paste'), lint = has('--lint'), live = has('--live'), freshProfile = has('--fresh-profile');
 const notifyMode = has('--notify'), reloadMode = has('--reload');
 let target = args.find(a => a === '-' || !a.startsWith('--'));
 const asked = has('--mobile') ? 390 : +(args.find(a => a.startsWith('--width=')) || '').slice(8) || 0;
 if (has('--help') || (!target && !paste)) { console.log(USAGE); process.exit(has('--help') ? 0 : 1); }
 const fail = m => { console.error(m); process.exit(1); };
+
+// Diagnostics subcommand: `pin doctor [--json]`
+if (target === 'doctor') {
+  const home = path.join(os.homedir(), '.pin-quiver');
+  const skinList = [...new Set([path.join(home, 'skins'), path.join(__dirname, 'skins')].flatMap(d => {
+    try { return fs.readdirSync(d).filter(f => /^[a-z0-9-]+\.css$/.test(f)).map(f => f.slice(0, -4)); } catch { return []; }
+  }))].sort();
+  const browser = C.detectBrowser();
+  const py = path.join(__dirname, '.venv', process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python');
+  let hasTui = false;
+  try { require.resolve('@json-render/tui'); hasTui = true; } catch {}
+  const report = {
+    ok: !!browser.exists || browser.source === 'auto',
+    node: process.version,
+    platform: `${process.platform}/${process.arch}`,
+    browser,
+    skins: skinList,
+    macros: fs.existsSync(path.join(home, 'macros.json')) ? path.join(home, 'macros.json') : path.join(__dirname, 'macros.json'),
+    pdfHelper: fs.existsSync(py),
+    tui: hasTui,
+  };
+  if (jsonOut) console.log(JSON.stringify(report, null, 2));
+  else {
+    console.log(`Pin Quiver doctor`);
+    console.log(`  node      ${report.node} (${report.platform})`);
+    console.log(`  browser   ${browser.exists ? `${browser.source} (${browser.path})` : 'auto-detect (chrome/msedge/PIN_CHROME_PATH)'}`);
+    console.log(`  skins     ${skinList.join(', ') || 'none'}`);
+    console.log(`  macros    ${report.macros}`);
+    console.log(`  pdf       ${report.pdfHelper ? 'pypdfium2 ready' : 'optional (.venv not installed)'}`);
+    console.log(`  tui       ${report.tui ? '@json-render/tui ready' : 'optional (not installed)'}`);
+  }
+  process.exit(0);
+}
 
 // Lightweight bridge CLI: --notify or --reload talks to an open --stay session over localhost.
 if (notifyMode || reloadMode) {
@@ -124,18 +161,23 @@ table{border-collapse:collapse;font-size:15px}td,th{padding:.35rem .75rem;text-a
   return `file://${tmp}/doc.html`;
 }
 
-// Every kind of input becomes { pages, route, lint }. See lib/capture.js for the page shape.
+// Every kind of input becomes { pages, route, lint, timing }. See lib/capture.js for the page shape.
+const browserPool = (stay && !live) ? C.createBrowserPool() : null;
 async function render() {
   if (IMAGES[ext]) return { pages: [{ type: IMAGES[ext], data: fs.readFileSync(file), boxes: [] }] };
   if (ext === '.pdf') return { pages: C.renderPdf(file, tmp, __dirname) };
   let url = target;
   if (file && WORD.includes(ext)) { execFileSync('textutil', ['-convert', 'html', '-output', `${tmp}/doc.html`, file]); url = `file://${tmp}/doc.html`; }
-  else if (file) url = ['.html', '.htm'].includes(ext) ? 'file://' + file : docHtml();
+  else if (file) {
+    if (lineMapped) { srcLines.length = 0; srcLines.push(...fs.readFileSync(file, 'utf8').split('\n')); }
+    url = ['.html', '.htm'].includes(ext) ? 'file://' + file : docHtml();
+  }
   if (live) {
     console.log('A Chrome window is open. Go to the exact state you want reviewed, then press "Snap for Pin Quiver" (or Ctrl+Shift+S).');
     return C.captureLive({ url, width: asked || undefined, lint, freshProfile });
   }
-  return C.capture({ url, width, lint });
+  const browser = browserPool ? await browserPool.get() : undefined;
+  return C.capture({ url, width, lint, browser });
 }
 
 // Source line for a box: exact for text and tables, searched inside its block for Markdown, searched everywhere for HTML.
@@ -168,7 +210,7 @@ const skins = () => [...new Set(skinDirs.flatMap(d => { try { return fs.readdirS
 const macros = () => readJson(path.join(home, 'macros.json')) || readJson(path.join(__dirname, 'macros.json')) || [];
 
 (async () => {
-  let pages = [], route = '', lintList = [], hash = '', decoded = new Map();
+  let pages = [], route = '', lintList = [], hash = '', timing = null, decoded = new Map();
   let all = [], lastR = null, lastDir = null, ledger = [], last = null, replyWarning = '', unrequested = [], hasOldPages = false, history = [];
   let agentState = { step: '', phase: 'idle', suggest: [], steps: [], files: [] };
   const sseClients = new Set();
@@ -185,7 +227,7 @@ const macros = () => readJson(path.join(home, 'macros.json')) || readJson(path.j
 
   async function loadState() {
     const res = await render();
-    pages = res.pages; route = res.route || ''; lintList = res.lint || [];
+    pages = res.pages; route = res.route || ''; lintList = res.lint || []; timing = res.timing || null;
     hash = D.roundHash(pages);
     decoded = new Map();
     all = rounds().map(d => ({ d, j: readJson(path.join(store, d, 'pins.json')) })).filter(r => r.j?.pins).map(r => ({ ...r.j, src: r.d }));
@@ -373,26 +415,62 @@ const macros = () => readJson(path.join(home, 'macros.json')) || readJson(path.j
       try {
         await loadState(); saved = false;
         broadcast({ type: 'reload', round: rounds().length + 1 });
-        send('application/json', JSON.stringify({ ok: true, round: rounds().length + 1 }));
+        send('application/json', JSON.stringify({ ok: true, round: rounds().length + 1, hash, timing }));
       } catch (e) { res.writeHead(500); res.end(e.message); }
     });
     if (u.pathname === '/save') return body(d => {
       const { out, md } = save(d); saved = true;
-      console.log(wait ? `Saved ${out}\n\n${md}` : 'Saved ' + out);
+      if (jsonOut) {
+        console.log(JSON.stringify({
+          path: out, round: rounds().length, hash, timing,
+          pins: (d.pins || []).length,
+          brokenKeeps: ledger.filter(o => o.keepBroken).length,
+          lint: lintList.length, unrequested: unrequested.length,
+        }));
+      } else {
+        console.log(wait ? `Saved ${out}\n\n${md}` : 'Saved ' + out);
+      }
       send('application/json', JSON.stringify({ path: out }));
       if (wait && !stay) res.on('finish', () => process.exit(0));
     });
     file404();
   });
-  const cleanBridge = () => { if (stay) try { fs.rmSync(bridgeFile, { force: true }); } catch {} };
-  process.on('exit', cleanBridge); process.on('SIGINT', () => { cleanBridge(); process.exit(0); }); process.on('SIGTERM', () => { cleanBridge(); process.exit(0); });
+  let watcher = null, watchTimer = null, reloading = false;
+  if (watch && file) {
+    try {
+      watcher = fs.watch(file, () => {
+        clearTimeout(watchTimer);
+        watchTimer = setTimeout(async () => {
+          if (reloading) return;
+          reloading = true;
+          try {
+            const prevHash = hash;
+            agentState = { ...agentState, step: `File changed · re-capturing ${path.basename(file)}`, phase: 'checking' };
+            broadcast({ type: 'agent', agentState });
+            await loadState();
+            if (hash !== prevHash || saved) {
+              saved = false;
+              broadcast({ type: 'reload', round: rounds().length + 1 });
+            }
+          } catch (e) { console.error('[watch] reload failed:', e.message); }
+          finally { reloading = false; }
+        }, 350);
+      });
+    } catch (e) { console.error('[watch] unavailable:', e.message); }
+  }
+  const cleanBridge = () => {
+    if (watcher) try { watcher.close(); } catch {}
+    if (stay) try { fs.rmSync(bridgeFile, { force: true }); } catch {}
+  };
+  const shutdown = async () => { cleanBridge(); if (browserPool) await browserPool.close(); process.exit(0); };
+  process.on('exit', cleanBridge); process.on('SIGINT', shutdown); process.on('SIGTERM', shutdown);
   server.listen(0, '127.0.0.1', () => {
     const port = server.address().port, url = `http://127.0.0.1:${port}/?t=${token}`;
     if (stay) {
       fs.mkdirSync(store, { recursive: true });
-      fs.writeFileSync(bridgeFile, JSON.stringify({ url, port, token, pid: process.pid, target: file || target }, null, 2));
+      fs.writeFileSync(bridgeFile, JSON.stringify({ url, port, token, pid: process.pid, watch, target: file || target }, null, 2));
     }
-    console.log('Pin here: ' + url + (wait && !stay ? '' : '\nCtrl+C when done.'));
+    console.log('Pin here: ' + url + (watch ? '\nWatching ' + path.basename(file) + ' for live reloads.' : '') + (wait && !stay ? '' : '\nCtrl+C when done.'));
     if (!has('--no-open')) openUrl(url);
   });
 })().catch(e => fail('Could not open that: ' + e.message));
