@@ -68,7 +68,7 @@ Rules: the agent panel also edits `DESIGN.md` in that folder. Each `- ` line is 
 
 - Each earlier pin gets a measured result: `FIXED`, `ANSWERED`, `HELD`, `BROKEN` or `UNCHANGED`.
 - The accept bar (`Shift+A`) accepts only the pins that measured `FIXED`, `ANSWERED` or `HELD`. It never accepts `UNCHANGED` or `BROKEN`.
-- Share (`E`) writes `.pins/<name>.review.html`: one static file with every round, pin, reply and result. It loads nothing from the network, and Pin Quiver never uploads it. You send it yourself.
+- Share (`E`) writes `.pins/<name>.review.html`: one static file with every round, pin, reply and result. Pictures go in as WebP, about 5x smaller than PNG for pages with photos. Turn pictures off in the Share panel for a file of a few hundred KB. It loads nothing from the network, and Pin Quiver never uploads it. You send it yourself.
 
 ## What makes the engine different
 

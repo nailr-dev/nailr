@@ -438,18 +438,33 @@ const macros = () => {
 
   // The review file: every saved round, then the page as it is now with last round's pins and their results.
   // The tab sends the result words it shows. lib/share.js keeps only the known words.
-  function writeReview(d) {
+  async function writeReview(d) {
     if (!all.length) throw new Error('Nothing to share yet. Send a round first.');
-    const pics = d.pictures !== false, url = buf => 'data:image/png;base64,' + buf.toString('base64'), two = n => String(n).padStart(2, '0');
+    const pics = d.pictures !== false, bufs = [], keep = [], url = (buf, cache) => (bufs.push(buf), keep.push(cache || ''), bufs.length - 1), two = n => String(n).padStart(2, '0');
     const views = all.map(r => {
       const dir = path.join(store, r.src), rep = readJson(dir + '/replies.json') || {}, n = fs.readdirSync(dir).filter(f => /^page-\d+\.png$/.test(f)).length;
       return { label: 'R' + r.round, title: 'Round ' + r.round, at: r.src.slice(name.length + 1, name.length + 17).replace('T', ' ').replace(/-(\d\d)$/, ':$1'), overall: r.overall || '', overallReply: String(rep.overall ?? ''),
-        pages: Array.from({ length: n }, (_, i) => (pics ? url(fs.readFileSync(`${dir}/page-${i + 1}.png`)) : '')),
+        pages: Array.from({ length: n }, (_, i) => (pics ? url(fs.readFileSync(`${dir}/page-${i + 1}.png`), `${dir}/page-${i + 1}.webp`) : '')),
         pins: r.pins.map(p => ({ label: two(p.n), kind: p.kind, note: p.note, reply: String(rep[p.n] ?? ''), page: p.page, x: p.x, y: p.y, w: p.w, h: p.h })) };
     });
     if (ledger.length) views.push({ label: 'NOW', title: `Round ${all.length + 1}, not sent yet`, at: '', overall: '', overallReply: '',
       pages: pages.map(pg => (pics && pg.type === 'image/png' ? url(pg.data) : '')),
       pins: ledger.map(o => ({ label: `R${o.originRound}·${o.origN}`, kind: o.kind, note: o.note, reply: o.reply, result: d.results !== false && d.results ? d.results[o.n] : '', page: o.page, ...D.pinRect(pages[o.page]?.boxes, o, D.pageAspect(pages[o.page])) })) });
+    // Pictures go in as WebP when a browser is at hand (the warm one with --stay), else as the PNG they were taken as.
+    // A sent round never changes, so its WebP is saved next to its PNG and the next Share reuses it.
+    const enc = keep.map(f => { try { return f && fs.existsSync(f) ? 'data:image/webp;base64,' + fs.readFileSync(f).toString('base64') : ''; } catch { return ''; } });
+    const todo = bufs.map((_, i) => i).filter(i => !enc[i]);
+    if (todo.length) {
+      let b = null;
+      try {
+        b = browserPool ? await browserPool.get() : await C.launchBrowser({ headless: true });
+        const made = await C.toWebp(b, todo.map(i => bufs[i]));
+        todo.forEach((i, k) => { enc[i] = made[k]; if (made[k] && keep[i]) try { fs.writeFileSync(keep[i], Buffer.from(made[k].slice(made[k].indexOf(',') + 1), 'base64')); } catch {} });
+      } catch {}
+      finally { if (b && !browserPool) await b.close().catch(() => {}); }
+    }
+    const pic = i => enc[i] || 'data:image/png;base64,' + bufs[i].toString('base64');
+    for (const v of views) v.pages = v.pages.map(i => (i === '' ? '' : pic(i)));
     const font = f => { try { return fs.readFileSync(path.join(__dirname, 'fonts', f)).toString('base64'); } catch { return ''; } };
     const html = SH.reviewHtml({ name: file ? path.basename(file) : target, made: new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC', views, rules: d.rules ? F.readRules(rulesFile) : [],
       fonts: { sans: font('hubot-sans-latin-var.woff2'), mono: font('geist-mono-latin-var.woff2') } });
@@ -566,7 +581,7 @@ const macros = () => {
       if (!asking || d.id !== asking.id || !text) { res.writeHead(409); return res.end('There is no open question.'); }
       endAsk(text); send('application/json', '{"ok":true}');
     });
-    if (u.pathname === '/share') return body(d => send('application/json', JSON.stringify(writeReview(d || {}))));
+    if (u.pathname === '/share') return body(async d => { try { send('application/json', JSON.stringify(await writeReview(d || {}))); } catch (e) { res.writeHead(500); res.end(e.message); } });
     if (u.pathname === '/prefs') return body(d => {
       const patch = {};
       if (typeof d.skin === 'string' && /^[a-z0-9-]+$/.test(d.skin)) patch.skin = d.skin;

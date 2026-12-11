@@ -17,3 +17,10 @@ jobs:
       - run: node pin.js --help
       - run: node pin.js doctor --json
       - run: npm test
+      - run: node bench/motion.js --frames=motion-frames
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: motion-frames
+          path: motion-frames/
+          if-no-files-found: ignore

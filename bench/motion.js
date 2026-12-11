@@ -60,7 +60,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await pg.goto(url, { waitUntil: 'networkidle' }); await pg.waitForSelector('#paper.in');
     return pg;
   };
-  const pinAt = async (pg, fx, fy, note) => { const b = await pg.locator('#paper').boundingBox(); await pg.mouse.click(b.x + b.width * fx, b.y + b.width * fy); await pg.waitForSelector('#pop.on'); await pg.fill('#pop textarea', note); await pg.keyboard.press('Escape'); await sleep(150); };
+  const pinAt = async (pg, fx, fy, note, gaps = false) => { const b = await pg.locator('#paper').boundingBox(); await pg.mouse.click(b.x + b.width * fx, b.y + b.width * fy); await pg.waitForSelector('#pop.on'); await pg.fill('#pop textarea', note); if (gaps) gapsSeen.push(...(await offScale(pg, '#pop')).map(g => 'composer ' + g)); await pg.keyboard.press('Escape'); await sleep(150); };
+  const gapsSeen = [];
 
   let srv = await start(), browser;
   try {
@@ -68,7 +69,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     let pg = await open(browser, srv.url);
 
     await check('Send · badges fly to the companion, then the card docks and the page makes room', async () => {
-      await pinAt(pg, .3, .09, 'Shorter intro'); await pinAt(pg, .4, .3, 'Calm this bar'); await pinAt(pg, .6, .52, 'Why is this empty?');
+      await pinAt(pg, .3, .09, 'Shorter intro', true); await pinAt(pg, .4, .3, 'Calm this bar'); await pinAt(pg, .6, .52, 'Why is this empty?');
       await pg.click('#send');
       const f = await sample(pg, 'send', 1300, () => ({ flown: document.querySelectorAll('.pin.flown').length }));
       assert.ok(f.filter(x => x.lit > 20).length >= 4, `the flight drew on only ${f.filter(x => x.lit > 20).length} of ${f.length} sampled frames`);
@@ -101,6 +102,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       assert.ok(after > before, `progress cells did not fill (${before} -> ${after})`);
       notify('Checking the page', '--phase=checking'); await sleep(300);
       assert.equal(await pg.evaluate(() => document.querySelectorAll('.pin.live').length), 0, 'a pin stayed lit after the agent moved on');
+      assert.deepEqual([...gapsSeen, ...await offScale(pg, '#receipt')], [], 'gaps off the spacing scale in the composer or the waiting card');
       return `cells ${before} -> ${after}`;
     });
 
@@ -170,6 +172,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       const a = await pg.evaluate(() => ({ ok: [...document.querySelectorAll('.pin.old.ok')].map(n => Math.round(n.getBoundingClientRect().width)), open: document.querySelectorAll('.pin.old:not(.ok)').length, kv: document.querySelector('#acc-kv').textContent, go: document.querySelector('#acc-go').hidden, status: document.querySelector('#status').textContent,
         far: (() => { const q = document.querySelector('.pin.old.ok').getBoundingClientRect(), w = document.querySelector('.wash.ok').getBoundingClientRect(); return Math.hypot(q.left + q.width / 2 - w.left, q.top + q.height / 2 - w.top); })() }));
       assert.deepEqual(a.ok, [9]); assert.ok(a.far < 3, `the accepted square is ${Math.round(a.far)}px from its element's corner`); assert.equal(a.open, 2); assert.match(a.kv, /Unchanged: 2Accepted: 1/); assert.ok(a.go); assert.match(a.status, /Accepted 1\. 2 still open\./);
+      await pg.keyboard.press('h'); await pg.waitForSelector('#hist.on'); await sleep(500);
+      assert.deepEqual([...await offScale(pg, '#acc'), ...await offScale(pg, '#hist')], [], 'gaps off the spacing scale in the accept bar or round history');
+      await pg.keyboard.press('h'); await sleep(400);
       return a.kv;
     });
 
@@ -183,10 +188,12 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       assert.match(await pg.textContent('#sh-out'), /report\.html\.review\.html\d+ KB1 round, 3 pins/);
       assert.ok(await pg.$$eval('#sh-out .sep', n => n.length) >= 2, 'the review file line has no square separators');
       assert.ok(!/(src|href)="https?:/.test(html) && /Content-Security-Policy/.test(html), 'the file must load nothing from the network');
+      assert.ok(html.includes('data:image/webp') && !html.includes('data:image/png'), 'the pictures must go in as WebP');
       for (const t of ['Shorter intro', 'Shortened the intro.', 'R1·1', 'NOW']) assert.ok(html.includes(t), 'missing in the file: ' + t);
       const v = await (await browser.newContext({ viewport: { width: 1440, height: 860 } })).newPage();
       v.on('pageerror', e => errs.push(e.message)); v.on('console', m => { if (m.type() === 'error') errs.push(m.text()); }); await v.goto('file://' + f);
       await sleep(300); await shot(v, 'review-file');
+      assert.deepEqual(await offScale(v, 'body'), [], 'gaps off the spacing scale in the review file');
       const r = await v.evaluate(() => ({ views: document.querySelectorAll('section').length, on: document.querySelector('section.on .lab span').textContent, words: [...document.querySelectorAll('section.on .row em')].map(e => e.textContent), img: [...document.querySelectorAll('section.on img')].every(i => i.naturalWidth > 0) }));
       assert.equal(r.views, 2); assert.equal(r.on, 'Round 2, not sent yet'); assert.deepEqual(r.words, ['ACCEPTED', 'UNCHANGED', 'UNCHANGED']); assert.ok(r.img, 'a page picture did not load');
       await v.keyboard.press('ArrowLeft'); assert.equal(await v.textContent('section.on .lab span'), 'Round 1');
