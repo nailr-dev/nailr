@@ -32,12 +32,31 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   });
   const lit = pg => pg.evaluate(() => { const c = document.querySelector('#fx'); if (!c.width) return 0; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n; });
   let shotN = 0;
+  // VISUAL RULE 9: every gap between two items in a flex row is on the scale, and no visible text uses ' · ' as a gap.
+  const offScale = (pg, roots) => pg.evaluate(roots => {
+    const SCALE = [3, 4, 6, 8, 12, 16, 24], out = [], vis = n => { const r = n.getBoundingClientRect(), cs = getComputedStyle(n); return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.opacity !== '0'; };
+    const box = k => { if (k.nodeType === 1) return k.getBoundingClientRect(); const r = document.createRange(); r.selectNodeContents(k); return r.getBoundingClientRect(); };
+    const name = n => n.id ? '#' + n.id : n.tagName.toLowerCase() + '.' + String(n.className).trim().split(/\s+/)[0];
+    for (const root of document.querySelectorAll(roots)) for (const c of [root, ...root.querySelectorAll('*')]) {
+      if (!vis(c)) continue;
+      for (const t of c.childNodes) if (t.nodeType === 3 && / · /.test(t.textContent)) out.push(`${name(c)}: text dot "${t.textContent.trim().slice(0, 30)}"`);
+      const cs = getComputedStyle(c); if (!/flex/.test(cs.display) || /space-|end/.test(cs.justifyContent) || /column/.test(cs.flexDirection)) continue;
+      const kids = [...c.childNodes].filter(k => k.nodeType === 1 ? vis(k) && getComputedStyle(k).position !== 'absolute' && !getComputedStyle(k).marginLeft.startsWith('auto') : k.nodeType === 3 && k.textContent.trim());
+      for (let i = 1; i < kids.length; i++) {
+        const a = box(kids[i - 1]), z = box(kids[i]);
+        if (Math.abs((a.top + a.bottom) / 2 - (z.top + z.bottom) / 2) > 6) continue;
+        const g = Math.round(z.left - a.right);
+        if (g >= 0 && g <= 24 && !SCALE.some(v => Math.abs(v - g) <= 1)) out.push(`${name(c)}: ${g}px before "${(kids[i].textContent || '').trim().slice(0, 20)}"`);
+      }
+    }
+    return out;
+  }, roots);
   const shot = async (pg, name) => { if (framesDir) { fs.mkdirSync(framesDir, { recursive: true }); await pg.screenshot({ path: path.join(framesDir, `${String(++shotN).padStart(2, '0')}-${name}.png`) }); } };
   // Sample a moment: every `gap` ms for `ms`, read the effect layer and whatever `probe` returns.
   const sample = async (pg, name, ms, probe, gap = 70) => { const out = [], t0 = Date.now(); while (Date.now() - t0 < ms) { out.push({ lit: await lit(pg), ...(probe ? await pg.evaluate(probe) : {}) }); if (out.length % 4 === 1) await shot(pg, name); await sleep(gap); } return out; };
   const open = async (browser, url, opts = {}) => {
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 860 }, ...opts }), pg = await ctx.newPage();
-    pg.on('pageerror', e => errs.push(e.message)); pg.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+    pg.on('pageerror', e => errs.push(e.message)); pg.on('console', m => { if (m.type() === 'error') errs.push(m.text() + ' ' + (m.location()?.url || '').replace(/\?t=\w+/, '')); });
     await pg.goto(url, { waitUntil: 'networkidle' }); await pg.waitForSelector('#paper.in');
     return pg;
   };
@@ -159,8 +178,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       const g = await pg.evaluate(() => ({ panel: document.querySelector('#share').getBoundingClientRect().left, page: document.querySelector('#paper').getBoundingClientRect().right }));
       assert.ok(g.page <= g.panel, `the Share panel (left ${g.panel}) covers the page (right ${g.page})`);
       await pg.click('#sh-make'); await pg.waitForSelector('#sh-out b'); await shot(pg, 'share');
+      assert.deepEqual(await offScale(pg, '#top, #share'), [], 'gaps off the spacing scale');
       const f = path.join(tmp, '.pins', 'report.html.review.html'), html = fs.readFileSync(f, 'utf8');
-      assert.match(await pg.textContent('#sh-out'), /report\.html\.review\.html · \d+ KB · 1 round, 3 pins/);
+      assert.match(await pg.textContent('#sh-out'), /report\.html\.review\.html\d+ KB1 round, 3 pins/);
+      assert.ok(await pg.$$eval('#sh-out .sep', n => n.length) >= 2, 'the review file line has no square separators');
       assert.ok(!/(src|href)="https?:/.test(html) && /Content-Security-Policy/.test(html), 'the file must load nothing from the network');
       for (const t of ['Shorter intro', 'Shortened the intro.', 'R1·1', 'NOW']) assert.ok(html.includes(t), 'missing in the file: ' + t);
       const v = await (await browser.newContext({ viewport: { width: 1440, height: 860 } })).newPage();
@@ -205,6 +226,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       assert.deepEqual(gaps, [6, 6, 6], 'label to value gaps in the readout: ' + gaps);
       const pairs = await pg.$$eval('.ag-kv span', n => n.slice(1).map((sp, i) => Math.round(sp.getBoundingClientRect().left - n[i].getBoundingClientRect().right)));
       assert.ok(pairs.every(g => g >= 16), 'readout pairs are too close: ' + pairs);
+      assert.deepEqual(await offScale(pg, '#top, #agent'), [], 'gaps off the spacing scale');
+      await pg.keyboard.press('Escape'); await sleep(300); await pg.keyboard.press('n'); await pg.waitForSelector('#pop.on'); await sleep(400);
+      assert.deepEqual(await offScale(pg, '#pop'), [], 'gaps off the spacing scale in the notes card');
+      assert.equal(new Set(await pg.$$eval('.fchip', n => n.map(c => Math.round(c.getBoundingClientRect().top)))).size <= 1, true, 'the filter chips wrap');
       await pg.keyboard.press('Escape'); await sleep(300);
       await pinAt(pg, .2, .045, 'Shorter headline');
       assert.match(await pg.textContent('#send'), /Send 1\s*CLAUDE CODE/);
