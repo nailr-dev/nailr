@@ -9,6 +9,8 @@ const C = require('../lib/capture');
 const root = path.join(__dirname, '..'), pinJs = path.join(root, 'pin.js');
 const framesDir = (process.argv.find(a => a.startsWith('--frames=')) || '').slice(9);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+// The status line decodes in over about a second. Wait until it reads as plain text.
+const settled = pg => pg.waitForFunction(() => !document.querySelector('#status [data-dec]'), null, { timeout: 5000 });
 
 (async () => {
   const results = [], errs = [];
@@ -70,6 +72,34 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     browser = await C.launchBrowser({ headless: true, args: ['--no-sandbox'] });
     let pg = await open(browser, srv.url);
 
+    await check('Cables and hover · each target plugs into its own port on the card, a light runs inside, a hovered note lights its spots', async () => {
+      const cp = await open(browser, srv.url), b = await cp.locator('#paper').boundingBox();
+      await settled(cp);
+      const stH = await cp.evaluate(() => document.querySelector('#status').outerHTML); assert.match(stH, /st-pass/, 'the status line did not get its light pass: ' + stH);
+      await cp.mouse.click(b.x + b.width * .15, b.y + b.width * .05); await cp.waitForSelector('#pop.on'); await cp.fill('#pop textarea', 'Same fix on all three');
+      await cp.keyboard.down('Shift'); await cp.mouse.click(b.x + b.width * .35, b.y + b.width * .32); await cp.mouse.click(b.x + b.width * .12, b.y + b.width * .53); await cp.keyboard.up('Shift');
+      await sleep(500); await shot(cp, 'cables');
+      const w = await cp.evaluate(() => {
+        const pop = document.querySelector('#pop').getBoundingClientRect(), ports = [...document.querySelectorAll('.wires rect.w-port')].map(r => r.getBoundingClientRect());
+        const onEdge = ports.every(p => { const x = p.left + p.width / 2, y = p.top + p.height / 2; return Math.min(Math.abs(x - pop.left), Math.abs(x - pop.right), Math.abs(y - pop.top), Math.abs(y - pop.bottom)) < 1.5; });
+        const key = ports.map(p => Math.round(p.top) + ':' + Math.round(p.left));
+        return { strips: document.querySelectorAll('.wires path.w-line').length, ports: ports.length, onEdge, distinct: new Set(key).size, ends: document.querySelectorAll('.wires rect.w-end').length,
+          pulses: [...document.querySelectorAll('.wires path.w-pulse')].filter(p => p.getAnimations().length).length, width: getComputedStyle(document.querySelector('.wires path.w-line')).strokeWidth,
+          dither: document.querySelectorAll('.wires .w-side').length };
+      });
+      assert.equal(w.strips, 3, `expected one cable per target (3), saw ${w.strips}`); assert.equal(w.ports, 3); assert.ok(w.onEdge, 'a port is not on the card edge'); assert.equal(w.distinct, 3, 'two ports stack');
+      assert.equal(w.ends, 3); assert.equal(w.pulses, 6, 'the light inside the cables does not run'); assert.equal(w.width, '6px'); assert.equal(w.dither, 0, 'the dotted trail is back');
+      await cp.keyboard.press('Escape'); await sleep(200); await cp.click('#t-notes'); await cp.waitForSelector('#pop.on.list');
+      await cp.hover('#p-body .row'); await sleep(500); await shot(cp, 'hover-lit');
+      const lit = await cp.evaluate(() => ({ n: document.querySelectorAll('.wash.lit').length, inset: getComputedStyle(document.querySelector('.wash.lit'), '::before').boxShadow }));
+      assert.equal(lit.n, 3, `a hovered note with 3 targets lit ${lit.n} spots`); assert.match(lit.inset, /255, 255, 255/, 'the lit spot has no white inset line');
+      await cp.mouse.move(5, 500); await sleep(200);
+      assert.equal(await cp.evaluate(() => document.querySelectorAll('.wash.lit').length), 0, 'spots stay lit after the pointer leaves');
+      // A closing tab tells the server the reviewer left, and the server stops. This second tab must not say that.
+      await cp.evaluate(() => { navigator.sendBeacon = () => true; }); await cp.context().close();
+      return `${w.strips} cables, ${w.ports} ports, ${lit.n} spots lit`;
+    });
+
     await check('Send · badges fly to the companion, then the card docks and the page makes room', async () => {
       await pinAt(pg, .3, .09, 'Shorter intro', true); await pinAt(pg, .4, .3, 'Calm this bar'); await pinAt(pg, .6, .52, 'Why is this empty?');
       await pg.click('#send');
@@ -111,7 +141,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await check('Agent asks · the question opens in the card, the pin waits in amber, the answer goes back to the agent', async () => {
       const ask = spawn(process.execPath, [pinJs, '--ask', file, 'Keep this blue, or use the brand cobalt?', '--pin=2', '--choice=Keep this blue', '--choice=Brand cobalt'], { cwd: tmp, env });
       let out = ''; ask.stdout.on('data', c => out += c); const done = new Promise(r => ask.on('exit', r));
-      await pg.waitForSelector('#rc-ask.on'); await sleep(500); await shot(pg, 'ask');
+      await pg.waitForSelector('#rc-ask.on'); await sleep(500); await settled(pg); await shot(pg, 'ask');
       const st = await pg.evaluate(() => ({ asks: [...document.querySelectorAll('.pin.asks')].map(n => n.textContent), wash: document.querySelectorAll('.wash.asks').length, phase: document.querySelector('#rc-phase').textContent,
         q: document.querySelector('.ask-q').textContent, ch: [...document.querySelectorAll('.ask-ch button')].map(b => b.textContent), cell: document.querySelectorAll('.rc-loop .mat s.q').length, status: document.querySelector('#status').textContent }));
       assert.deepEqual(st.asks, ['02']); assert.equal(st.wash, 1); assert.equal(st.phase, 'Asking'); assert.equal(st.cell, 1);
@@ -170,7 +200,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       await pg.waitForSelector('#acc.on'); await sleep(500);
       const b = await pg.evaluate(() => ({ go: document.querySelector('#acc-go').textContent, kv: document.querySelector('#acc-kv').textContent, bar: document.querySelector('#acc').getBoundingClientRect().bottom, page: document.querySelector('#paper').getBoundingClientRect().top }));
       assert.equal(b.go, 'Accept 1 fixed'); assert.match(b.kv, /Fixed: 1Unchanged: 2/); assert.ok(b.page >= b.bar, `the bar (bottom ${b.bar}) covers the page (top ${b.page})`);
-      await pg.click('#acc-go'); await sleep(600); await shot(pg, 'accepted');
+      await pg.click('#acc-go'); await sleep(600); await settled(pg); await shot(pg, 'accepted');
       const a = await pg.evaluate(() => ({ ok: [...document.querySelectorAll('.pin.old.ok')].map(n => Math.round(n.getBoundingClientRect().width)), open: document.querySelectorAll('.pin.old:not(.ok)').length, kv: document.querySelector('#acc-kv').textContent, go: document.querySelector('#acc-go').hidden, status: document.querySelector('#status').textContent,
         far: (() => { const q = document.querySelector('.pin.old.ok').getBoundingClientRect(), w = document.querySelector('.wash.ok').getBoundingClientRect(); return Math.hypot(q.left + q.width / 2 - w.left, q.top + q.height / 2 - w.top); })() }));
       assert.deepEqual(a.ok, [9]); assert.ok(a.far < 3, `the accepted square is ${Math.round(a.far)}px from its element's corner`); assert.equal(a.open, 2); assert.match(a.kv, /Unchanged: 2Accepted: 1/); assert.ok(a.go); assert.match(a.status, /Accepted 1\. 2 still open\./);

@@ -55,7 +55,7 @@ textarea { font:inherit; color:inherit; }
 @keyframes bar-flow { 0% { background-position:0% 50%; } 100% { background-position:200% 50%; } }
 @keyframes seq-wave { 0%, 100% { transform:scale(.72); opacity:.38; } 40% { transform:scale(1.18); opacity:1; } }
 @keyframes text-shine { 0% { background-position:120% 0; } 100% { background-position:-120% 0; } }
-@keyframes wire-draw { from { stroke-dashoffset:var(--len, 300); opacity:.2; } to { stroke-dashoffset:0; opacity:1; } }
+@keyframes wire-in { from { stroke-dashoffset:100; } to { stroke-dashoffset:0; } }
 @keyframes orb-a { 0%, 100% { transform:translate3d(-14%, -10%, 0) scale(1); } 50% { transform:translate3d(18%, 14%, 0) scale(1.14); } }
 @keyframes orb-b { 0%, 100% { transform:translate3d(16%, 12%, 0) scale(1.06); } 50% { transform:translate3d(-18%, -12%, 0) scale(.92); } }
 @keyframes scan-x { 0% { transform:translateX(-110%); opacity:0; } 15% { opacity:.9; } 85% { opacity:.9; } 100% { transform:translateX(230%); opacity:0; } }
@@ -172,6 +172,14 @@ textarea { font:inherit; color:inherit; }
 .wash.extra { opacity:.52; }
 .wash.extra.sel, .wash.extra.peek { opacity:1; background:color-mix(in srgb, var(--c) 12%, transparent); box-shadow:inset 0 0 0 1.25px var(--c); }
 .wash.extra.sel .c, .wash.extra.peek .c { opacity:1; transform:none; }
+/* A hovered note lights its spots: a flat plane with a slight gradient in the kind colour, a white line set 3px in,
+   and one slow light pass. The same material as the cables. */
+.wash.lit { opacity:1 !important; overflow:hidden; background:linear-gradient(115deg, color-mix(in srgb, var(--c) 24%, transparent), color-mix(in srgb, color-mix(in srgb, var(--c) 70%, #fff) 16%, transparent)); box-shadow:inset 0 0 0 1.25px var(--c); }
+.wash.lit .c { opacity:1; transform:none; }
+.wash.lit::before { content:""; position:absolute; inset:3px; box-shadow:inset 0 0 0 1px rgba(255,255,255,.85); pointer-events:none; animation:lit-in 420ms var(--ease) both; }
+.wash.lit:not(.live)::after { content:""; position:absolute; top:0; bottom:0; left:0; width:40%; background:linear-gradient(90deg, transparent, color-mix(in srgb, #fff 30%, transparent)); transform:translateX(-100%); animation:lit-pass 1400ms cubic-bezier(.23,1,.32,1) 160ms both; pointer-events:none; }
+@keyframes lit-in { from { opacity:0; inset:6px; } }
+@keyframes lit-pass { 0% { transform:translateX(-100%); opacity:1; } 85% { opacity:1; } 100% { transform:translateX(250%); opacity:0; } }
 .wash.ok-flash { --c:var(--keep) !important; opacity:1 !important; background:color-mix(in srgb, var(--keep) 18%, transparent); box-shadow:inset 0 0 0 1.5px var(--keep); }
 .hover { left:0; top:0; background:color-mix(in srgb, var(--c) 5.5%, transparent); box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--c) 68%, transparent); will-change:transform; transform:translate3d(var(--hx, 0px), var(--hy, 0px), 0); transition:transform 75ms var(--ease), opacity 90ms var(--ease), background var(--t-fast) var(--ease); }
 .hover.snap-target { background:color-mix(in srgb, var(--c) 11%, transparent); box-shadow:inset 0 0 0 1.25px var(--c); }
@@ -251,12 +259,16 @@ textarea { font:inherit; color:inherit; }
 .wires { position:absolute; inset:0; width:100%; height:100%; z-index:2; pointer-events:none; overflow:visible; }
 .wires path { fill:none; stroke-linejoin:round; }
 /* Cables are beams (VISUAL RULES 2 and 3): flat, kind colour running to white-hot at the target, a dither trail beside them, square nodes at both ends. */
-.wires path.w-side { stroke:var(--c); stroke-width:3; stroke-dasharray:1.5 3.5; stroke-linecap:butt; opacity:.55; }
-.wires path.w-line { stroke-width:3; stroke-linecap:butt; filter:drop-shadow(0 0 5px color-mix(in srgb, var(--c) 55%, transparent)); stroke-dasharray:100; --len:100; animation:wire-draw 260ms var(--ease) both; }
-.wires path.w-plug { display:none; }
-.wires rect.w-end { fill:var(--c); stroke:#fff; stroke-width:1; }
-.wires rect.w-hole { fill:#07080B; }
-.wires.still path.w-line { animation:none; }
+.wires path.w-line, .wires path.w-fill { stroke-linecap:butt; stroke-dasharray:100; animation:wire-in 320ms var(--ease) both; }
+.wires path.w-line { stroke-width:6; }
+.wires path.w-edge { stroke:#fff; stroke-width:4.6; opacity:.4; stroke-dasharray:100; animation:wire-in 320ms var(--ease) both; }
+.wires path.w-fill { stroke-width:3.6; }
+.wires path.w-core { stroke:#fff; stroke-width:1.8; opacity:.16; stroke-dasharray:100; animation:wire-in 320ms var(--ease) both; }
+.wires path.w-pulse { stroke:#FFF3E0; stroke-linecap:butt; opacity:0; }
+.wires rect.w-port { fill:var(--c); }
+.wires rect.w-end { fill:#fff; }
+.wires rect.w-hole { fill:var(--c); }
+.wires.still path { animation:none; }
 #paper.diff .wash, #paper.diff .pin, #paper.diff .pin-sub, #paper.diff .wires { opacity:0; pointer-events:none; }
 .p-multi { flex:none; height:18px; padding:0 5px; border-radius:2px; display:inline-flex; align-items:center; font:600 10.5px/1 var(--mono); color:var(--c, var(--cyan)); box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--c, var(--cyan)) 70%, transparent); }
 @keyframes pin-in { 0% { transform:scale(.82); opacity:0; } 70% { transform:scale(1.04); opacity:1; } 100% { transform:scale(1); opacity:1; } }
@@ -688,6 +700,11 @@ textarea { font:inherit; color:inherit; }
 #receipt.asking .rc-loop .mat s.e { animation:none; } .rc-loop .mat s.q { background:var(--ask); box-shadow:0 0 7px var(--ask); animation:ask-blink 1s steps(2) infinite !important; }
 @keyframes ask-blink { 50% { opacity:.3; } }
 #top.asking #status .st-txt { color:var(--ask); }
+/* A new status line decodes in from soft glyphs, then one light runs across it once. */
+.st-line { display:block; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.st-g { background:linear-gradient(90deg, var(--mint, #00F5A0), var(--cyan), var(--cobalt, #1D6BFF)); -webkit-background-clip:text; background-clip:text; color:transparent; opacity:.7; }
+.st-pass { background:linear-gradient(90deg, currentColor 0 40%, color-mix(in srgb, currentColor 35%, var(--cyan)) 47%, color-mix(in srgb, currentColor 45%, #FF9AD5) 53%, currentColor 60% 100%) no-repeat; background-size:300% 100%; -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; animation:st-pass 2.4s cubic-bezier(.23,1,.32,1) both; }
+@keyframes st-pass { from { background-position:100% 0; } to { background-position:0 0; } }
 #paper.sent .pin.asks { --c:var(--ask) !important; display:flex; align-items:center; gap:6px; background:#0B0B0D; color:#F2F2F2; box-shadow:inset 0 0 0 1px var(--ask), 0 0 12px color-mix(in srgb, var(--ask) 55%, transparent); opacity:1; }
 #paper.sent .pin.asks::after { content:"ASKS"; font-weight:500; letter-spacing:.04em; color:var(--ask); }
 #paper.sent .wash.asks { --c:var(--ask) !important; opacity:1; background:color-mix(in srgb, var(--ask) 10%, transparent); box-shadow:inset 0 0 0 1px var(--ask); }
@@ -1233,10 +1250,36 @@ addEventListener('resize', () => { queuePop(); draw(); });
 })();
 
 const rowOf = p => $(`#p-body .row[data-i="${order().indexOf(p)}"]`);
-// Multi-target cables. With the note card open on the pin, every cable plugs into the card's nearest side and fans
-// out to its target. Otherwise the cables leave the pin badge. Each one is a thick two-tone ribbon (a lit top over a
-// darker offset side, so it reads as a solid cable), with a white plug near the end and a square socket on the target.
+// Multi-target cables. With the note card open on the pin, every cable plugs into its own port on the card edge and
+// fans out to its target. Otherwise the cables leave the pin badge. Each one is a 6px flat strip in the kind colour with a
+// slight gradient inside and a white line set in from each edge; a soft light slides through it every 6.5s.
+// It lands on the side of the target that faces the port, picked to keep the strip off other elements.
 let wireKey = '';
+function landOf(page, sr, o, n, t) {
+  const W = sr.width, H = sr.height, r = { x:t.x * W, y:t.y * H, w:(t.w || 0) * W, h:(t.h || 0) * H };
+  const c = { x:r.x + r.w / 2, y:r.y + r.h / 2 };
+  if (r.w < 2 || r.h < 2) return curve(o, n, { x:c.x, y:c.y, nx:0, ny:0 });
+  const obs = (boxes[page] || []).filter(([bx, by, bw, bh]) => bw * bh < .2 && !(c.x / W >= bx && c.x / W <= bx + bw && c.y / H >= by && c.y / H <= by + bh))
+    .map(([bx, by, bw, bh]) => ({ x:bx * W, y:by * H, w:bw * W, h:bh * H }));
+  let best = null;
+  for (const e of [{ x:r.x + r.w + 4, y:c.y, nx:1, ny:0 }, { x:r.x - 4, y:c.y, nx:-1, ny:0 }, { x:c.x, y:r.y - 4, nx:0, ny:-1 }, { x:c.x, y:r.y + r.h + 4, nx:0, ny:1 }]) {
+    if ((o.x - e.x) * e.nx + (o.y - e.y) * e.ny <= 0) continue;          // only sides that face the port, so the strip never loops
+    const k = curve(o, n, e); let hit = 0;
+    for (let i = 1; i < 40; i++) { const p = k.at(i / 40);
+      if (p.x > r.x + 1 && p.x < r.x + r.w - 1 && p.y > r.y + 1 && p.y < r.y + r.h - 1) hit += 2;
+      else if (obs.some(q => p.x > q.x && p.x < q.x + q.w && p.y > q.y && p.y < q.y + q.h)) hit++; }
+    const score = k.len + hit * 40; if (!best || score < best.score) best = Object.assign(k, { score });
+  }
+  return best || curve(o, n, { x:c.x, y:c.y, nx:0, ny:0 });
+}
+function curve(o, n, e) {     // straight out of the port for 20px, then one cubic into the landing
+  const s0 = { x:o.x + n.x * 20, y:o.y + n.y * 20 }, L = Math.min(110, Math.max(36, Math.hypot(e.x - s0.x, e.y - s0.y) * .42));   // capped, so a long cable does not bulge off the page
+  const c1 = { x:s0.x + n.x * L, y:s0.y + n.y * L }, c2 = { x:e.x + e.nx * L, y:e.y + e.ny * L };
+  const at = t => { const u = 1 - t; return { x:u*u*u*s0.x + 3*u*u*t*c1.x + 3*u*t*t*c2.x + t*t*t*e.x, y:u*u*u*s0.y + 3*u*u*t*c1.y + 3*u*t*t*c2.y + t*t*t*e.y }; };
+  const f = v => v.toFixed(1);
+  return { e, at, len:Math.hypot(s0.x - o.x, s0.y - o.y) + Math.hypot(e.x - s0.x, e.y - s0.y) * 1.2,
+    d:`M${f(o.x)},${f(o.y)} L${f(s0.x)},${f(s0.y)} C${f(c1.x)},${f(c1.y)} ${f(c2.x)},${f(c2.y)} ${f(e.x)},${f(e.y)}` };
+}
 function drawWires() {
   wireSvgs.forEach(s => { if (s) s.innerHTML = ''; });
   const active = (peek && peek.extra?.length) ? peek : (current && current.extra?.length) ? current : null;
@@ -1247,7 +1290,8 @@ function drawWires() {
   if (!sr.width || !sr.height) return;
   const col = live(active) ? `var(--${active.kind})` : (active.keepBroken ? 'var(--alarm)' : 'var(--cyan)');
   svg.style.setProperty('--c', col);
-  const pts = [active, ...active.extra].map(t => { const b = spotAt(active.page, t); return { x: (b ? b.x : t.x) * sr.width, y: (b ? b.y : t.y) * sr.height }; });
+  const tgs = [active, ...active.extra].map(t => spotAt(active.page, t) || t);
+  const pts = tgs.map(b => ({ x:(b.x + (b.w || 0) / 2) * sr.width, y:(b.y + (b.h || 0) / 2) * sr.height }));
   const pop = $('#pop'), pr = pop.getBoundingClientRect();
   let docked = active === current && live(active) && mode === 'pin' && !pop.hidden && !narrow.matches && pr.width > 0;
   const box = { l: pr.left - sr.left, t: pr.top - sr.top, r: pr.right - sr.left, b: pr.bottom - sr.top };
@@ -1262,46 +1306,52 @@ function drawWires() {
   const sides = pts.map(sideOf), groups = { l: [], r: [], t: [], b: [] };
   pts.forEach((t, i) => groups[sides[i]].push(i));
   for (const k in groups) groups[k].sort((a, b) => k === 'l' || k === 'r' ? pts[a].y - pts[b].y : pts[a].x - pts[b].x);   // sorted, so cables never cross at the card
-  const order = pts.map((p, i) => i);
   const f = v => v.toFixed(1);
   let out = '';
-  order.forEach((pi, slot) => {
-    const t = pts[pi];
-    let o, d, port = '';
+  pts.forEach((t, pi) => {
+    let o, n, port = '';
     if (docked) {
       // Each cable gets its own port on the card edge. Clamp the whole fan, not each cable, so ports never stack.
-      const sd = sides[pi], g = groups[sd], horiz = sd === 'l' || sd === 'r', n = { x: sd === 'l' ? -1 : sd === 'r' ? 1 : 0, y: sd === 't' ? -1 : sd === 'b' ? 1 : 0 };
-      const gap = 16, half = (g.length - 1) / 2 * gap, off = (g.indexOf(pi) - (g.length - 1) / 2) * gap;
+      const sd = sides[pi], g = groups[sd], horiz = sd === 'l' || sd === 'r';
+      n = { x: sd === 'l' ? -1 : sd === 'r' ? 1 : 0, y: sd === 't' ? -1 : sd === 'b' ? 1 : 0 };
+      const gap = 12, half = (g.length - 1) / 2 * gap, off = (g.indexOf(pi) - (g.length - 1) / 2) * gap;
       const mid = (v, lo, hi) => lo > hi ? (lo + hi) / 2 : Math.min(hi, Math.max(lo, v));
       const gc = g.reduce((a, i) => a + (horiz ? pts[i].y : pts[i].x), 0) / g.length;
-      o = horiz ? { x: (n.x > 0 ? box.r : box.l) + n.x * 4, y: mid(gc, box.t + 18 + half, box.b - 18 - half) + off }
-                : { x: mid(gc, box.l + 18 + half, box.r - 18 - half) + off, y: (n.y > 0 ? box.b : box.t) + n.y * 4 };
-      port = `<rect class="w-end" x="${f(o.x - 3.5)}" y="${f(o.y - 3.5)}" width="7" height="7"/>`;
-      // Leave the card straight out, then bend and run into the target from the side, like a cable laid on a desk.
-      const dx = t.x - o.x, dy = t.y - o.y, out = Math.max(0, dx * n.x + dy * n.y), h = Math.min(140, 44 + out * .6);
-      const run = Math.min(90, Math.abs(horiz ? dy : dx) * .5), sg = Math.sign(horiz ? dy : dx) || 1;
-      const c2 = horiz ? { x: t.x, y: t.y - sg * run } : { x: t.x - sg * run, y: t.y + Math.min(10, run * .12) };
-      d = `M${f(o.x)},${f(o.y)} C${f(o.x + n.x * h)},${f(o.y + n.y * h)} ${f(c2.x)},${f(c2.y)} ${f(t.x)},${f(t.y)}`;
+      o = horiz ? { x: n.x > 0 ? box.r : box.l, y: mid(gc, box.t + 18 + half, box.b - 18 - half) + off }
+                : { x: mid(gc, box.l + 18 + half, box.r - 18 - half) + off, y: n.y > 0 ? box.b : box.t };
+      port = `<rect class="w-port" x="${f(o.x - 3.5)}" y="${f(o.y - 3.5)}" width="7" height="7"/>`;
     } else {
       o = { x: mr.left - sr.left + mr.width / 2, y: mr.top - sr.top + mr.height / 2 };
-      const dx = t.x - o.x, dy = t.y - o.y;
-      if (Math.hypot(dx, dy) < 14) return;
-      d = `M${f(o.x)},${f(o.y)} C${f(o.x + dx * .5)},${f(o.y)} ${f(t.x - dx * .15)},${f(t.y - dy * .5)} ${f(t.x)},${f(t.y)}`;
+      const dx = t.x - o.x, dy = t.y - o.y, l = Math.hypot(dx, dy);
+      if (l < 14) return;
+      n = Math.abs(dx) > Math.abs(dy) ? { x:Math.sign(dx), y:0 } : { x:0, y:Math.sign(dy) };
     }
-    const gid = `wg${pi}`;
-    out += `<linearGradient id="${gid}" gradientUnits="userSpaceOnUse" x1="${f(o.x)}" y1="${f(o.y)}" x2="${f(t.x)}" y2="${f(t.y)}"><stop offset="0" style="stop-color:var(--c)"/><stop offset=".7" style="stop-color:var(--c)"/><stop offset="1" style="stop-color:color-mix(in srgb, var(--c) 25%, #fff)"/></linearGradient>`
-      + `<path class="w-side" transform="translate(0 4.5)" d="${d}"/><path class="w-line" pathLength="100" stroke="url(#${gid})" d="${d}"/>${port}<rect class="w-end" x="${f(t.x - 3.5)}" y="${f(t.y - 3.5)}" width="7" height="7"/>`;
+    const k = landOf(active.page, sr, o, n, tgs[pi]), e = k.e, gid = `wg${pi}`;
+    out += `<linearGradient id="${gid}" gradientUnits="userSpaceOnUse" x1="${f(o.x)}" y1="${f(o.y)}" x2="${f(e.x)}" y2="${f(e.y)}"><stop offset="0" style="stop-color:var(--c)"/><stop offset=".5" style="stop-color:color-mix(in srgb, var(--c) 86%, #fff)"/><stop offset="1" style="stop-color:color-mix(in srgb, var(--c) 70%, #fff)"/></linearGradient>`
+      + `<path class="w-line" pathLength="100" stroke="url(#${gid})" d="${k.d}"/><path class="w-edge" pathLength="100" d="${k.d}"/><path class="w-fill" pathLength="100" stroke="url(#${gid})" d="${k.d}"/><path class="w-core" pathLength="100" d="${k.d}"/>`
+      + `<path class="w-pulse" data-l="24" stroke-width="3.6" d="${k.d}"/><path class="w-pulse" data-l="12" stroke-width="3.6" d="${k.d}"/>`
+      + `${port}<rect class="w-end" x="${f(e.x - 3.5)}" y="${f(e.y - 3.5)}" width="7" height="7"/><rect class="w-hole" x="${f(e.x - 1.5)}" y="${f(e.y - 1.5)}" width="3" height="3"/>`;
   });
   const key = `${pins.indexOf(active)}:${active.kind}:${pts.length}:${docked}`;
   svg.classList.toggle('still', key === wireKey);                        // redraws on scroll or drag must not replay the draw-in
   wireKey = key;
   svg.innerHTML = out;
+  if (!still.matches) svg.querySelectorAll('.w-pulse').forEach((pth, i) => {
+    // One soft light per cable, 2.9s on the way and then a rest, so a 6.5s cycle. The phase follows the clock,
+    // so a redraw on scroll or drag does not restart it. Two stacked dashes give the light a soft edge.
+    const L = +pth.dataset.l, len = pth.getTotalLength(), a = L / 2 + 24, z = L / 2 - len - 24, seed = (i >> 1) * 1700;
+    pth.setAttribute('stroke-dasharray', `${L} ${len + 200}`);
+    pth.animate([{ strokeDashoffset:a, opacity:0, easing:'cubic-bezier(.65,0,.35,1)' }, { opacity:L > 12 ? .22 : .38, offset:.22 }, { strokeDashoffset:z, opacity:0, offset:.45 }, { strokeDashoffset:z, opacity:0 }],
+      { duration:6500, iterations:Infinity, delay:-((performance.now() + seed) % 6500) });
+  });
 }
 function applyPeek() {
   document.querySelectorAll('.peek').forEach(n => n.classList.remove('peek'));
+  document.querySelectorAll('.wash.lit').forEach(n => n.classList.remove('lit'));
   if (peek) {
     peek.marker?.classList.add('peek');
     (peek.extraNodes || []).forEach(n => n.classList.add('peek'));
+    [peek.wash, ...(peek.extraNodes || [])].forEach(n => n?.classList.contains('wash') && n.classList.add('lit'));
     if (mode === 'list') rowOf(peek)?.classList.add('peek');
   }
   drawWires();
@@ -1775,6 +1825,21 @@ function startWorking() {
     } else if (!sent) stopWorking();
   }, 1000);
 }
+let stShown = '', stRun = 0;
+function decode(node, text, html) {
+  // Write the final line at once when motion is reduced or the text did not change; otherwise decode it in.
+  if (text === stShown || still.matches) { node.innerHTML = html; if (text !== stShown) stShown = text; return; }
+  stShown = text; const run = ++stRun, chars = [...text.replace(/ · /g, '   ')], G = '░░▒▒';
+  let f = 0; node.dataset.dec = '';
+  const tick = () => {
+    if (run !== stRun || !node.isConnected) return;
+    f++; const k = f * .55;
+    node.innerHTML = chars.map((ch, i) => i < k ? esc(ch) : ch === ' ' ? ' ' : `<span class="st-g">${G[(i + f) % 4]}</span>`).join('');
+    if (k < chars.length) requestAnimationFrame(tick);
+    else { node.innerHTML = html; delete node.dataset.dec; node.classList.remove('st-pass'); void node.offsetWidth; node.classList.add('st-pass'); }
+  };
+  tick();
+}
 function link() {
   const s = $('#status'), top = $('#top'), paper = $('#paper'), first = notices[0];
   if (agentOpen) { $('#ag-last').textContent = agentStep || 'none'; $('#ag-tag').textContent = demo ? 'DEMO' : sent && waiting ? 'WORKING' : autoOn() ? 'AUTO-START' : waiting ? 'WAITING' : 'MANUAL'; }
@@ -1787,7 +1852,11 @@ function link() {
     const msg = sending ? 'Sending notes…' : agentStep || `Agent working on ${n ? `${n} ${n === 1 ? 'note' : 'notes'}` : 'your review'}`;
     s.className = 'working';
     s.title = sent && waiting ? 'Click to open live agent panel' : msg;
-    s.innerHTML = `<button class="st-pill" id="st-reopen" type="button"><span class="st-txt">${dots(msg)}</span>${sent && waiting ? `<span class="st-time">${fmtElapsed(Date.now() - sentAt)}</span>` : ''}</button>`;
+    const hasTime = !!(sent && waiting), same = $('#status .st-txt') && stShown === msg && !!$('#status .st-time') === hasTime;
+    if (!same) {
+      s.innerHTML = `<button class="st-pill" id="st-reopen" type="button"><span class="st-txt">${stShown === msg ? dots(msg) : ''}</span>${hasTime ? `<span class="st-time">${fmtElapsed(Date.now() - sentAt)}</span>` : ''}</button>`;
+      decode($('#status .st-txt'), msg, dots(msg));
+    }
     const re = $('#st-reopen');
     if (re) re.onclick = () => { if (sent && lastSave) receipt(lastSave.path, lastSave.line, false); };
     SignalStrip.start(pins, agentPhase);
@@ -1798,7 +1867,8 @@ function link() {
   const conn = demo ? 'Demo · Click anywhere to pin' : down ? 'Disconnected' : sent ? 'Saved · Paste path into your agent' : waiting ? 'Agent waiting · Click anywhere to pin' : 'Click or drag to pin';
   if (landMsg && !first) { s.innerHTML = landMsg; s.title = ''; s.className = ''; return; }
   const text = first ? first.text : conn;
-  s.innerHTML = dots(text); s.title = text; s.className = down || first?.alarm ? 'alarm' : '';
+  if (!s.firstElementChild?.classList.contains('st-line')) s.innerHTML = '<span class="st-line"></span>';
+  decode(s.firstElementChild, text, dots(text)); s.title = text; s.className = down || first?.alarm ? 'alarm' : '';
 }
 
 const step = d => { const all = order(); if (all.length) select(all[(all.indexOf(current) + d + all.length) % all.length], true); };
