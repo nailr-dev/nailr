@@ -11,7 +11,7 @@
 - Semantic pin anchoring: text, `data-testid`, `#id`, `aria-label`, fuzzy match, tag and class, neighbours.
 - Shift+Click multi-target pins, kept under 1.5 KB per pin in `notes.md`.
 - `pin.config.json` with JS lint plugins. Plugins from a reviewed folder load only with `--plugins`.
-- 4 skins: Obsidian, Studio Paper, Blueprint, Editorial Vellum. Skin, macros and queued context persist across runs.
+- 2 skins: Obsidian and Studio Paper. Skin, macros and queued context persist across runs.
 - `pin doctor`, `pin init`, `--json`, and `pin tui` terminal mission control.
 - Agent skills: `pin-review-loop` and `pin-launch-check`.
 - Tests: 35 unit and server tests, `npm run perf`, and a 7-check `npm run qa`.

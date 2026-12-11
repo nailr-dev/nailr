@@ -8,8 +8,7 @@
   --recess:#ECEAE4;                    /* recessed textarea & inset blocks */
   --raised:#FCFBF8;                    /* solid panels (history sidebar, receipt) */
   --glass:rgba(252,251,248,.93);       /* frosted warm milk-glass popover */
-  --grid:rgba(15,17,21,.045);          /* whisper 36px stage registration grid */
-  --pop-grid:rgba(15,17,21,.030);      /* subtle 20px micro-grid inside popover */
+  --grid:rgba(15,17,21,.024);          /* whisper 36px stage registration grid */
   --ink:#0F1115;                       /* deep studio ink */
   --ink-2:rgba(15,17,21,.64);
   --ink-3:rgba(15,17,21,.44);

@@ -97,8 +97,8 @@ async function startStay(file) {
       return 'multi-target wire + send + live top-bar orb reopen OK';
     });
 
-    // Persona 2: Skeptic (4 skins + persistence + 1-click Check->Fix pin + History + Shortcuts)
-    await check('Persona 2 · Skeptic (4 skins, persistence, 1-click Check -> Fix pin)', async () => {
+    // Persona 2: Skeptic (2 skins + persistence + 1-click Check->Fix pin + History + Shortcuts)
+    await check('Persona 2 · Skeptic (2 skins, persistence, 1-click Check -> Fix pin)', async () => {
       const ctx = await browser.newContext({ viewport: { width: 1360, height: 860 } });
       const page = await ctx.newPage();
       const errs = [];
@@ -111,7 +111,7 @@ async function startStay(file) {
         await page.click('#t-skin');
         await sleep(60);
       }
-      assert.equal(seenSkins.size, 4, `expected 4 distinct skins, got ${[...seenSkins]}`);
+      assert.equal(seenSkins.size, 2, `expected 2 distinct skins, got ${[...seenSkins]}`);
       // Switch to Paper and verify persistence across reload
       while ((await page.locator('#skin-lab').textContent()).trim() !== 'Paper') await page.click('#t-skin');
       await page.reload({ waitUntil: 'networkidle' });
@@ -129,7 +129,7 @@ async function startStay(file) {
       await page.keyboard.press('Escape');
       assert.deepEqual(errs, []);
       await ctx.close();
-      return `4 skins persisted + ${tagCount} clickable checks -> pre-filled Fix pin`;
+      return `2 skins persisted + ${tagCount} clickable checks -> pre-filled Fix pin`;
     });
 
     // Persona 3: Mobile 390px (zero overflow, bottom sheet popover, waiting card)

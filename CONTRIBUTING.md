@@ -13,7 +13,7 @@ Thanks for helping make visual review loops faster and sharper for humans and co
   - `suggest.js`: Pure page-aware suggestion engine.
   - `config.js`: Layered `pin.config.json` loader and safe custom JS plugin runner.
   - `tui.mjs`: 60fps `@json-render/tui` terminal mission control.
-- `skins/`: Token-symmetric CSS themes (`default`, `alabaster`, `blueprint`, `editorial`).
+- `skins/`: Token-symmetric CSS themes (`default`, `alabaster`).
 - `ui.html`: Single-file vanilla JS workbench (no build step, works on `file://` in Demo Mode).
 
 ## Guardrails

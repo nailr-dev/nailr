@@ -70,14 +70,12 @@ Run `node pin.js init` to create `pin.config.json` (repo-level overrides `~/.pin
 }
 ```
 
-### Custom skins (4 built-in + drop-in CSS)
+### Custom skins (2 built-in + drop-in CSS)
 
-Pin Quiver ships with four token-symmetric skins (press `T` to cycle):
+Pin Quiver ships with two token-symmetric skins (press `T` to switch):
 
 - `default` (Obsidian)
 - `alabaster` (Studio Paper)
-- `blueprint` (Drafting Cobalt)
-- `editorial` (Editorial Vellum)
 
 Drop any `<name>.css` file into `~/.pin-quiver/skins/` matching the CSS custom property contract in `skins/default.css`. The live 3D Bayer dither orb reads `--orb-bg` automatically and adapts to light or dark skins with zero JS changes.
 

@@ -405,10 +405,10 @@ test('config: layered pin.config.json, initConfig idempotency, and isolated cust
     fs.writeFileSync(goodPlug, `module.exports = { name: 'no-lorem', run({ pages }) { return pages[0].boxes.filter(b => /lorem/i.test(b.text)).map(b => ({ page: 0, x: b.x, y: b.y, w: b.w, h: b.h, rule: 'no-lorem', detail: 'Lorem found', fix: 'Replace placeholder' })); } };`);
     fs.writeFileSync(badPlug, `module.exports = { name: 'broken', run() { throw new Error('boom'); } };`);
     const c = JSON.parse(fs.readFileSync(r1.path, 'utf8'));
-    c.skin = 'blueprint'; c.plugins = ['./no-lorem.js', './broken.js'];
+    c.skin = 'alabaster'; c.plugins = ['./no-lorem.js', './broken.js'];
     fs.writeFileSync(r1.path, JSON.stringify(c));
     const loaded = CFG.loadConfig(d);
-    assert.equal(loaded.skin, 'blueprint');
+    assert.equal(loaded.skin, 'alabaster');
     assert.equal(loaded.plugins.length, 0, 'untrusted target dir plugins must not auto-load');
     const trusted = CFG.loadConfig(d, { trustDirPlugins: true });
     assert.equal(trusted.plugins.length, 2);
@@ -422,19 +422,19 @@ test('config: layered pin.config.json, initConfig idempotency, and isolated cust
 test('skins: all built-in skins define the exact same symmetric CSS custom property token set', () => {
   const skinDir = path.join(root, 'skins');
   const files = fs.readdirSync(skinDir).filter(f => f.endsWith('.css')).sort();
-  assert.ok(files.length >= 4, 'expected at least 4 built-in skins');
+  assert.ok(files.length >= 2, 'expected at least 2 built-in skins');
   const tokensOf = f => [...fs.readFileSync(path.join(skinDir, f), 'utf8').matchAll(/--([a-z0-9-]+)\s*:/g)].map(m => m[1]).sort();
   const base = tokensOf('default.css');
   assert.ok(base.includes('orb-bg') && base.includes('line') && base.includes('work-bar'));
   for (const f of files) assert.deepEqual(tokensOf(f), base, `token mismatch in skins/${f}`);
 });
 
-test('cli: pin doctor --json returns healthy diagnostics with all 4 skins and TUI status', () => {
+test('cli: pin doctor --json returns healthy diagnostics with both skins and TUI status', () => {
   const r = spawnSync(process.execPath, [path.join(root, 'pin.js'), 'doctor', '--json'], { encoding: 'utf8', timeout: 5000 });
   assert.equal(r.status, 0);
   const j = JSON.parse(r.stdout);
   assert.ok(j.node.startsWith('v'));
-  assert.ok(j.skins.includes('default') && j.skins.includes('alabaster') && j.skins.includes('blueprint') && j.skins.includes('editorial'));
+  assert.ok(j.skins.includes('default') && j.skins.includes('alabaster'));
   assert.equal(j.tui, true);
 });
 

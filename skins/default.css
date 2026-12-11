@@ -8,8 +8,7 @@
   --recess:#060609;                    /* deep pitch-obsidian textarea & inset blocks */
   --raised:#08080C;                    /* solid obsidian panels (history sidebar, receipt) */
   --glass:rgba(4,4,7,.94);             /* deep ink-obsidian floating glass popover */
-  --grid:rgba(255,255,255,.042);       /* 36px stage registration grid */
-  --pop-grid:rgba(255,255,255,.032);   /* subtle 20px Composio micro-grid inside popover */
+  --grid:rgba(255,255,255,.02);        /* 36px stage registration grid, kept faint */
   --ink:#F4F4F6;                       /* primary ink */
   --ink-2:rgba(244,244,246,.68);       /* secondary ink */
   --ink-3:rgba(244,244,246,.42);       /* muted labels & metadata */

@@ -12,7 +12,7 @@
 /* Default Obsidian tokens inline so first paint never flashes; skins/<name>.css loads after and overrides cleanly. */
 :root {
   --desk:#000000; --paper:#050507; --bar-bg:#09090C; --cell:#000000;
-  --recess:#060609; --raised:#08080C; --glass:rgba(4,4,7,.94); --grid:rgba(255,255,255,.042); --pop-grid:rgba(255,255,255,.032);
+  --recess:#060609; --raised:#08080C; --glass:rgba(4,4,7,.94); --grid:rgba(255,255,255,.02);
   --ink:#F4F4F6; --ink-2:rgba(244,244,246,.68); --ink-3:rgba(244,244,246,.42);
   --hair:rgba(255,255,255,.11); --line:rgba(255,255,255,.17); --rim:rgba(255,255,255,.18); --orb-bg:#040508;
   --work-bar:linear-gradient(90deg, #00F5A0, #3FD2FB 50%, #1D6BFF, #00F5A0); --on-ink:#050507;
@@ -37,12 +37,12 @@ textarea { font:inherit; color:inherit; }
 .fix { --c:var(--fix); } .ask { --c:var(--ask); } .keep { --c:var(--keep); }
 
 /* Badges: sparse, crisp sentence-case Hubot Sans */
-.badge { display:inline-flex; align-items:center; gap:6px; height:22px; padding:0 8px; border-radius:4px; background:color-mix(in srgb, var(--c, var(--ink)) 16%, transparent); box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--c, var(--ink)) 55%, transparent); color:var(--c, var(--ink)); font:600 11.5px/1 var(--sans); letter-spacing:-.01em; white-space:nowrap; }
+.badge { display:inline-flex; align-items:center; gap:6px; height:18px; padding:0 6px; border-radius:2px; box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--c, var(--ink)) 70%, transparent); color:var(--c, var(--ink)); font:500 10.5px/1 var(--mono); white-space:nowrap; }
 .badge i.dot { width:5.5px; height:5.5px; border-radius:50%; background:currentColor; box-shadow:0 0 7px currentColor; }
 .badge.broken { --c:var(--alarm); }
 .badge.broken i.dot { animation:pulse-breath 2.4s ease-in-out infinite; }
 .badge.ok { --c:var(--cyan); }
-.badge.live { --c:var(--cyan); height:20px; font-size:11px; }
+.badge.live { --c:var(--cyan); }
 .badge.live i.dot { animation:pulse-breath 3.2s ease-in-out infinite; }
 @keyframes pulse-breath { 0%, 100% { opacity:1; transform:scale(1); } 50% { opacity:.45; transform:scale(.82); } }
 @keyframes beam-breathe { 0%, 100% { background-position:0% 50%; } 50% { background-position:100% 50%; } }
@@ -64,56 +64,67 @@ textarea { font:inherit; color:inherit; }
 
 /* Window & consolidated Plasticity rail */
 #desk { height:100dvh; padding:6px; background:var(--desk); }
-#win { position:relative; height:100%; border-radius:6px; background:var(--paper); overflow:hidden; box-shadow:0 0 0 1px var(--window-edge), 0 24px 56px -16px var(--window-drop); }
+#win { position:relative; height:100%; border-radius:6px; background:var(--paper); overflow:hidden; box-shadow:0 0 0 1px var(--window-edge); }
 #top { position:relative; z-index:8; height:var(--bar); display:flex; align-items:center; gap:8px; padding:0 10px 0 12px; background:var(--bar-bg); border-bottom:1px solid var(--hair); }
-#top::after { content:""; position:absolute; left:0; right:0; bottom:-1px; height:1.5px; opacity:0; pointer-events:none;
-  background:var(--work-bar); background-size:200% 100%; transition:opacity var(--t-in) var(--ease); }
-#top.working::after { opacity:.85; animation:bar-flow 3.2s linear infinite; }
+/* Energy beam: only while the agent works. Its length is the agent phase; the tip breaks into grain. */
+#top::after { content:""; position:absolute; left:0; bottom:-1px; width:var(--beam, 30%); height:2px; opacity:0; pointer-events:none;
+  background:var(--work-bar); background-size:200% 100%; filter:drop-shadow(0 0 6px color-mix(in srgb, var(--cyan) 70%, transparent));
+  -webkit-mask-image:linear-gradient(90deg, #000 calc(100% - 36px), transparent calc(100% - 36px)), repeating-linear-gradient(90deg, #000 0 2px, transparent 2px 5px); mask-image:linear-gradient(90deg, #000 calc(100% - 36px), transparent calc(100% - 36px)), repeating-linear-gradient(90deg, #000 0 2px, transparent 2px 5px);
+  transition:opacity var(--t-in) var(--ease), width 900ms var(--ease); }
+#top.working::after { opacity:1; animation:bar-flow 3.2s linear infinite; }
 
 /* Top-left file + round history trigger */
-#file { flex:none; max-width:30%; height:30px; padding:0 10px; border-radius:4px; display:inline-flex; align-items:center; gap:6px; background:var(--cell); box-shadow:inset 0 0 0 1px var(--hair); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font:600 12.5px/1 var(--sans); letter-spacing:-.015em; transition:background var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease), color var(--t-fast) var(--ease), transform 70ms ease-out; }
+#file { flex:none; max-width:30%; height:30px; padding:0 6px; border-radius:3px; display:inline-flex; align-items:center; gap:6px; background:transparent; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font:600 12.5px/1 var(--sans); letter-spacing:-.015em; transition:background var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease), color var(--t-fast) var(--ease), transform 70ms ease-out; }
 #file:active { transform:scale(.97); }
-#file #round { font:500 11.5px/1 var(--mono); color:var(--ink-3); }
+
 #file .chev { flex:none; opacity:.55; transition:transform var(--t-fast) var(--ease); }
-@media (hover:hover) { #file:hover { box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--ink) 32%, transparent); } }
-#file[aria-expanded="true"] { background:color-mix(in srgb, var(--cyan) 14%, var(--cell)); box-shadow:inset 0 0 0 1px var(--cyan); color:var(--cyan); }
-#file[aria-expanded="true"] #round { color:var(--cyan); opacity:.85; }
+@media (hover:hover) { #file:hover .chev { opacity:1; } }
+#file[aria-expanded="true"] { color:var(--cyan); }
+#file[aria-expanded="true"] #round { color:var(--cyan); box-shadow:inset 0 0 0 1px var(--cyan); }
 #file[aria-expanded="true"] .chev { opacity:1; transform:rotate(180deg); }
 
-#status { flex:1; min-width:0; margin:0; text-align:center; color:var(--ink-3); font:400 12px/1 var(--sans); letter-spacing:-.01em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:flex; align-items:center; justify-content:center; }
+#status { flex:1; min-width:0; margin:0; text-align:left; color:var(--ink-3); font:400 12px/1 var(--sans); letter-spacing:-.01em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:flex; align-items:center; justify-content:flex-start; }
 #status.alarm { color:var(--alarm); font-weight:500; }
-.st-pill { position:relative; display:inline-flex; align-items:center; gap:8px; height:30px; padding:0 11px 0 6px; border-radius:5px;
+.st-pill { position:relative; display:inline-flex; align-items:center; gap:8px; height:30px; padding:0 11px; border-radius:5px;
   background:var(--cell); color:var(--ink);
   box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--cyan) 42%, var(--hair));
   transition:transform 70ms ease-out, box-shadow var(--t-fast) var(--ease), background var(--t-fast); }
 .st-pill:active { transform:scale(.98); }
 @media (hover:hover) { .st-pill:hover { box-shadow:inset 0 0 0 1px var(--cyan); } }
-.st-orb-wrap { width:20px; height:20px; border-radius:50%; overflow:hidden; flex:none; display:grid; place-items:center; }
-#top-orb { width:20px; height:20px; display:block; image-rendering:pixelated; }
+#orb { flex:none; align-self:flex-end; width:64px; height:var(--bar); margin:0 4px 0 6px; display:grid; place-items:end center; cursor:pointer; }
+#top-orb { width:64px; height:48px; display:block; image-rendering:pixelated; transition:filter 700ms var(--ease); }
+#orb.kick #top-orb { filter:drop-shadow(0 0 7px color-mix(in srgb, var(--g, var(--cyan)) 70%, transparent)); transition-duration:120ms; }
+.working #top-orb { filter:drop-shadow(0 0 7px color-mix(in srgb, var(--cyan) 50%, transparent)); }
+#t-zoom { width:58px; padding:0; border:0; outline:0; text-align:center; cursor:ew-resize; font-family:var(--mono); font-weight:500; touch-action:none; }
+#t-zoom:focus { cursor:text; color:var(--ink); box-shadow:inset 0 0 0 1px var(--cyan); }
 .st-txt { font:500 12px/1 var(--sans); letter-spacing:-.015em; color:var(--ink); max-width:240px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .st-time { font:500 11px/1 var(--mono); color:var(--ink-3); font-variant-numeric:tabular-nums; }
 #bar-r { flex:none; display:flex; align-items:center; gap:5px; }
 
 /* Plasticity colour-square rail cells: bold crisp Hubot Sans, sentence case */
-.cell { height:30px; display:inline-flex; align-items:center; gap:7px; padding:0 10px; border-radius:4px; background:var(--cell); box-shadow:inset 0 0 0 1px var(--hair); color:var(--ink-2); font:600 12px/1 var(--sans); letter-spacing:-.015em; font-variant-numeric:tabular-nums; white-space:nowrap; transition:color var(--t-fast) var(--ease), background var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease), transform 70ms ease-out; }
+.cell { height:30px; display:inline-flex; align-items:center; gap:7px; padding:0 7px; border-radius:3px; background:transparent; color:var(--ink-2); font:600 12px/1 var(--sans); letter-spacing:-.015em; font-variant-numeric:tabular-nums; white-space:nowrap; transition:color var(--t-fast) var(--ease), background var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease), transform 70ms ease-out; }
 .cell:active:not(:disabled) { transform:scale(.97); }
 .cell i.sq { width:7px; height:7px; border-radius:1.5px; background:var(--c, var(--ink)); flex:none; transition:transform var(--t-fast) var(--ease); }
 #skin-sq { box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--ink) 35%, transparent); }
-.cell b { font:500 11px/1 var(--mono); opacity:.82; }
+/* The one tag style: mono, outlined, no fill. Only state wears it. */
+.cell b, #file #round, .tag { height:18px; padding:0 5px; border-radius:2px; display:inline-flex; align-items:center; font:500 10.5px/1 var(--mono); letter-spacing:0; color:var(--ink-2); box-shadow:inset 0 0 0 1px var(--line); }
 @media (hover:hover) {
-  .cell:hover { background:color-mix(in srgb, var(--c, var(--ink)) 9%, var(--cell)); box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--c, var(--ink)) 45%, transparent); color:var(--c, var(--ink)); }
+  .cell:hover { color:var(--c, var(--ink)); }
   .cell:hover i.sq { transform:scale(1.14); }
 }
-.cell[aria-pressed="true"] { background:color-mix(in srgb, var(--c, var(--ink)) 18%, var(--cell)); box-shadow:inset 0 0 0 1px var(--c, var(--ink)); color:var(--c, var(--ink)); }
+.cell[aria-pressed="true"] { color:var(--c, var(--ink)); }
+.cell[aria-pressed="true"] i.sq { box-shadow:0 0 8px color-mix(in srgb, var(--c, var(--ink)) 80%, transparent); }
+.cell:not([aria-pressed="true"]):not(#t-broken) i.sq { opacity:.55; }
 .cell.ico { width:30px; padding:0; justify-content:center; font-family:var(--mono); font-size:12px; }
-#t-broken { --c:var(--alarm); background:color-mix(in srgb, var(--alarm) 14%, var(--cell)); box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--alarm) 75%, transparent); color:var(--alarm); }
+#t-broken { --c:var(--alarm); height:22px; padding:0 7px; border-radius:2px; font:500 11px/1 var(--mono); letter-spacing:0; box-shadow:inset 0 0 0 1px var(--alarm); color:var(--alarm); }
 #t-broken i.sq { background:var(--alarm); box-shadow:0 0 8px color-mix(in srgb, var(--alarm) 75%, transparent); animation:pulse-breath 2.2s ease-in-out infinite; }
-#t-notes.has-broken i.sq { background:var(--alarm); box-shadow:0 0 9px color-mix(in srgb, var(--alarm) 80%, transparent); animation:pulse-breath 2.4s ease-in-out infinite; }
+
 
 /* Primary & secondary buttons: bold Hubot Sans sentence case */
 .btn { height:30px; display:inline-flex; align-items:center; justify-content:center; gap:6px; padding:0 12px; border-radius:4px; font:600 12.5px/1 var(--sans); letter-spacing:-.015em; white-space:nowrap; transition:transform 70ms ease-out, background var(--t-fast) var(--ease), color var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease), opacity var(--t-fast); }
 .btn:active:not(:disabled) { transform:scale(.97); }
 .btn.pri { background:var(--ink); color:var(--on-ink); }
+.btn kbd { font:500 12px/1 var(--mono); opacity:.5; }
 @media (hover:hover) { .btn.pri:hover:not(:disabled) { background:var(--cyan); color:#000; } }
 .btn.sec { background:var(--cell); color:var(--ink-2); box-shadow:inset 0 0 0 1px var(--hair); }
 @media (hover:hover) { .btn.sec:hover:not(:disabled) { color:var(--ink); box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--ink) 32%, transparent); } }
@@ -135,7 +146,7 @@ textarea { font:inherit; color:inherit; }
   background-image:linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
   background-size:36px 36px; }
 #stage { padding:28px 36px 76px; }
-#paper { position:relative; width:min(calc(var(--pw, 760px) * var(--zoom, 1)), 100%); margin:0 auto; opacity:0; transition:--f 220ms var(--ease), opacity var(--t-in) var(--ease); }
+#paper { position:relative; width:calc(var(--pw, 760px) * var(--zoom, 1)); max-width:100%; margin:0 auto; opacity:0; transition:--f 220ms var(--ease), opacity var(--t-in) var(--ease); }
 #paper.in { opacity:1; }
 #paper.drag { transition:none; }
 .sheet { position:relative; margin-bottom:24px; background:#fff; border-radius:3px; box-shadow:var(--sheet-shadow); user-select:none; -webkit-user-select:none; touch-action:pan-x pan-y pinch-zoom; }
@@ -156,7 +167,7 @@ textarea { font:inherit; color:inherit; }
 .hover { left:0; top:0; background:color-mix(in srgb, var(--c) 5.5%, transparent); box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--c) 68%, transparent); will-change:transform; transform:translate3d(var(--hx, 0px), var(--hy, 0px), 0); transition:transform 75ms var(--ease), opacity 90ms var(--ease), background var(--t-fast) var(--ease); }
 .hover.snap-target { background:color-mix(in srgb, var(--c) 11%, transparent); box-shadow:inset 0 0 0 1.25px var(--c); }
 .hover .c { animation:corner-breathe 3.4s ease-in-out infinite; }
-.h-dim { position:absolute; right:-1px; bottom:calc(100% + 5px); padding:2px 6px; border-radius:3px; background:var(--glass); color:var(--ink-2); font:500 10px/1.15 var(--mono); letter-spacing:.01em; white-space:nowrap; box-shadow:inset 0 0 0 1px var(--hair), 0 4px 10px rgba(0,0,0,.28); pointer-events:none; }
+.h-dim { position:absolute; right:-1px; bottom:calc(100% + 5px); padding:2px 6px; border-radius:2px; background:var(--raised); color:var(--ink-2); font:500 10px/1.15 var(--mono); letter-spacing:.01em; white-space:nowrap; box-shadow:inset 0 0 0 1px var(--line); pointer-events:none; }
 .h-dim b { color:var(--c); font-weight:600; }
 .ghost { background:color-mix(in srgb, var(--c) 11%, transparent); box-shadow:inset 0 0 0 1.25px var(--c); }
 
@@ -184,11 +195,15 @@ textarea { font:inherit; color:inherit; }
 @media (hover:hover) { .pin-sub:hover { transform:scale(1.22); } }
 .pin-sub.sel, .pin-sub.peek { transform:scale(1.16); box-shadow:0 0 10px color-mix(in srgb, var(--c) 75%, transparent); }
 .wires { position:absolute; inset:0; width:100%; height:100%; z-index:2; pointer-events:none; overflow:visible; }
-.wires path.w-case { fill:none; stroke:rgba(0,0,0,.52); stroke-width:3.5; stroke-linecap:round; stroke-linejoin:round; }
-.wires path.w-line { fill:none; stroke:var(--c); stroke-width:1.65; stroke-linecap:round; stroke-linejoin:round; filter:drop-shadow(0 0 4px color-mix(in srgb, var(--c) 70%, transparent)); stroke-dasharray:var(--len, 300); animation:wire-draw 220ms var(--ease) both; }
-.wires circle.w-dot { fill:var(--c); stroke:var(--paper); stroke-width:1.5; }
+.wires path { fill:none; stroke-linejoin:round; }
+.wires path.w-side { stroke:color-mix(in srgb, var(--c) 40%, #000); stroke-width:4.5; }
+.wires path.w-line { stroke:var(--c); stroke-width:3.5; filter:drop-shadow(0 0 5px color-mix(in srgb, var(--c) 55%, transparent)); stroke-dasharray:100; --len:100; animation:wire-draw 260ms var(--ease) both; }
+.wires path.w-plug { stroke:#fff; stroke-width:3.5; stroke-dasharray:0 89 5 100; }
+.wires rect.w-end { fill:var(--c); }
+.wires rect.w-hole { fill:#07080B; }
+.wires.still path.w-line { animation:none; }
 #paper.diff .wash, #paper.diff .pin, #paper.diff .pin-sub, #paper.diff .wires { opacity:0; pointer-events:none; }
-.p-multi { flex:none; height:20px; padding:0 6px; border-radius:3px; display:inline-flex; align-items:center; font:600 10.5px/1 var(--mono); color:var(--c, var(--cyan)); background:color-mix(in srgb, var(--c, var(--cyan)) 15%, transparent); box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--c, var(--cyan)) 55%, transparent); }
+.p-multi { flex:none; height:18px; padding:0 5px; border-radius:2px; display:inline-flex; align-items:center; font:600 10.5px/1 var(--mono); color:var(--c, var(--cyan)); box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--c, var(--cyan)) 70%, transparent); }
 @keyframes pin-in { 0% { transform:scale(.82); opacity:0; } 70% { transform:scale(1.04); opacity:1; } 100% { transform:scale(1); opacity:1; } }
 
 /* Drift & Checks overlays: clickable tag chips convert any finding into a pre-filled Fix pin in 1 click */
@@ -215,29 +230,26 @@ textarea { font:inherit; color:inherit; }
 .wiping .v-line { animation:beam-v-breathe 8s ease-in-out infinite; }
 .v-line::before { content:""; position:absolute; top:0; bottom:0; right:1px; width:20px; background:linear-gradient(to left, color-mix(in srgb, var(--cyan) 16%, transparent), transparent); }
 .v-labs { position:sticky; top:10px; z-index:6; height:0; pointer-events:none; opacity:0; transition:opacity var(--t-fast) var(--ease); }
-.v-labs span { position:absolute; top:0; padding:4px 9px; border-radius:4px; background:var(--glass); backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); color:var(--ink); font:500 11.5px/1.1 var(--sans); letter-spacing:-.01em; white-space:nowrap; box-shadow:inset 0 1px 0 var(--rim), 0 0 0 1px var(--hair), 0 4px 12px rgba(0,0,0,.25); transition:opacity var(--t-fast) var(--ease); }
+.v-labs span { position:absolute; top:0; padding:4px 9px; border-radius:4px; background:var(--glass); backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); color:var(--ink); font:500 11.5px/1.1 var(--sans); letter-spacing:-.01em; white-space:nowrap; box-shadow:0 0 0 1px var(--hair), 0 4px 12px rgba(0,0,0,.25); transition:opacity var(--t-fast) var(--ease); }
 .v-labs span:first-child { left:10px; } .v-labs span:last-child { right:10px; }
-.v-diff { position:absolute; top:0; left:50%; transform:translateX(-50%); pointer-events:none; display:inline-flex; align-items:center; gap:6px; height:24px; padding:0 10px; border-radius:4px; background:var(--glass); backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); color:var(--ink-2); font:600 11px/1 var(--sans); letter-spacing:-.01em; box-shadow:inset 0 1px 0 var(--rim), 0 0 0 1px var(--hair), 0 4px 12px rgba(0,0,0,.28); transition:color var(--t-fast), box-shadow var(--t-fast), background var(--t-fast); }
+.v-diff { position:absolute; top:0; left:50%; transform:translateX(-50%); pointer-events:none; display:inline-flex; align-items:center; gap:6px; height:24px; padding:0 10px; border-radius:4px; background:var(--glass); backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); color:var(--ink-2); font:600 11px/1 var(--sans); letter-spacing:-.01em; box-shadow:0 0 0 1px var(--hair), 0 4px 12px rgba(0,0,0,.28); transition:color var(--t-fast), box-shadow var(--t-fast), background var(--t-fast); }
 .v-diff i.sq { width:6px; height:6px; border-radius:1.5px; background:var(--drift); }
 .wiping .v-diff { pointer-events:auto; }
-@media (hover:hover) { .v-diff:hover { color:var(--ink); box-shadow:inset 0 1px 0 var(--rim), 0 0 0 1px var(--drift), 0 4px 12px rgba(0,0,0,.32); } }
-.v-diff[aria-pressed="true"] { background:color-mix(in srgb, var(--drift) 24%, var(--glass)); color:var(--drift); box-shadow:inset 0 1px 0 var(--rim), 0 0 0 1px var(--drift), 0 0 14px color-mix(in srgb, var(--drift) 36%, transparent); }
-#blink-hud { position:absolute; z-index:10; top:calc(var(--bar) + 12px); left:50%; transform:translate(-50%, -6px); display:inline-flex; align-items:center; gap:8px; height:28px; padding:0 12px; border-radius:5px; background:var(--glass); backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px); color:var(--ink); font:500 12px/1 var(--sans); box-shadow:inset 0 1px 0 var(--rim), 0 0 0 1px var(--cyan), 0 8px 24px rgba(0,0,0,.45); opacity:0; pointer-events:none; transition:opacity 90ms var(--ease), transform 90ms var(--ease); }
+@media (hover:hover) { .v-diff:hover { color:var(--ink); box-shadow:0 0 0 1px var(--drift), 0 4px 12px rgba(0,0,0,.32); } }
+.v-diff[aria-pressed="true"] { background:color-mix(in srgb, var(--drift) 24%, var(--glass)); color:var(--drift); box-shadow:0 0 0 1px var(--drift), 0 0 14px color-mix(in srgb, var(--drift) 36%, transparent); }
+#blink-hud { position:absolute; z-index:10; top:calc(var(--bar) + 12px); left:50%; transform:translate(-50%, -6px); display:inline-flex; align-items:center; gap:8px; height:28px; padding:0 12px; border-radius:5px; background:var(--glass); backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px); color:var(--ink); font:500 12px/1 var(--sans); box-shadow:0 0 0 1px var(--cyan), 0 8px 24px rgba(0,0,0,.45); opacity:0; pointer-events:none; transition:opacity 90ms var(--ease), transform 90ms var(--ease); }
 #blink-hud.on { opacity:1; transform:translate(-50%, 0); }
 #blink-hud i.dot { width:6px; height:6px; border-radius:50%; background:var(--cyan); box-shadow:0 0 8px var(--cyan); }
 #blink-hud kbd { font:500 10.5px/1 var(--mono); padding:2px 5px; border-radius:3px; background:var(--recess); box-shadow:inset 0 0 0 1px var(--hair); color:var(--ink-2); }
-.v-knob { position:sticky; top:calc(50% - 15px); display:grid; place-items:center; width:28px; height:30px; margin-top:40px; transform:translateX(-50%); border-radius:5px; background:var(--glass); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px); box-shadow:inset 0 1px 0 var(--rim), 0 0 0 1px var(--cyan), 0 0 18px color-mix(in srgb, var(--cyan) 32%, transparent); opacity:0; pointer-events:none; cursor:ew-resize; touch-action:none; transition:opacity var(--t-fast) var(--ease); }
+.v-knob { position:sticky; top:calc(50% - 15px); display:grid; place-items:center; width:28px; height:30px; margin-top:40px; transform:translateX(-50%); border-radius:5px; background:var(--glass); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px); box-shadow:0 0 0 1px var(--cyan), 0 0 18px color-mix(in srgb, var(--cyan) 32%, transparent); opacity:0; pointer-events:none; cursor:ew-resize; touch-action:none; transition:opacity var(--t-fast) var(--ease); }
 .v-knob::before { content:""; width:4px; height:11px; border-left:1.25px solid var(--cyan); border-right:1.25px solid var(--cyan); }
 .wiping .v-line, .wiping .v-labs { opacity:1; transition-duration:var(--t-in); }
 .wiping .v-knob { opacity:1; pointer-events:auto; transition-duration:var(--t-in); }
 
 /* Floating Deep-Obsidian Optical Glass Popover with Composio micro-grid, energy ribbon & atmospheric header bloom */
 #pop { position:absolute; z-index:9; top:0; left:0; width:376px; max-height:min(76vh, 560px); display:flex; flex-direction:column; border-radius:8px; overflow:hidden;
-  background-color:var(--glass);
-  background-image:linear-gradient(var(--pop-grid) 1px, transparent 1px), linear-gradient(90deg, var(--pop-grid) 1px, transparent 1px);
-  background-size:20px 20px;
-  backdrop-filter:blur(22px) saturate(160%); -webkit-backdrop-filter:blur(22px) saturate(160%);
-  color:var(--ink); box-shadow:inset 0 1px 0 var(--rim), 0 0 0 1px var(--hair), var(--shadow-pop);
+  background-color:var(--raised);
+  color:var(--ink); box-shadow:0 0 0 1px var(--hair), var(--shadow-pop);
   opacity:0; pointer-events:none; transform:translate3d(var(--px, 0px), var(--py, 0px), 0) scale(.96); transform-origin:var(--ox, left) var(--oy, top);
   transition:opacity var(--t-fast) var(--ease), transform var(--t-fast) var(--ease); --glow:var(--cyan); }
 #pop.on { opacity:1; pointer-events:auto; transform:translate3d(var(--px, 0px), var(--py, 0px), 0) scale(1); transition:opacity var(--t-in) var(--ease), transform var(--t-in) var(--ease); }
@@ -249,7 +261,7 @@ textarea { font:inherit; color:inherit; }
 .grab { display:none; }
 
 /* Composio energy beam + subtle luminous light-wash bleeding into the top of the card; gently breathes while open */
-.p-beam { position:relative; height:3px; flex:none; background:linear-gradient(90deg, #00F5A0, var(--cyan) 36%, #1D6BFF 68%, #A37BFF); background-size:220% 100%; }
+.p-beam { display:none; position:relative; height:3px; flex:none; background:linear-gradient(90deg, #00F5A0, var(--cyan) 36%, #1D6BFF 68%, #A37BFF); background-size:220% 100%; }
 #pop.on .p-beam, #hist.on .p-beam { animation:beam-breathe 7.5s ease-in-out infinite; }
 .p-beam.flash { animation:beam-flash 220ms var(--ease), beam-breathe 7.5s ease-in-out infinite !important; }
 .p-beam::after { content:""; position:absolute; left:0; right:0; top:3px; height:42px; pointer-events:none; background:linear-gradient(180deg, color-mix(in srgb, var(--glow, var(--cyan)) 18%, transparent), transparent); transition:background var(--t-in) var(--ease); }
@@ -262,11 +274,11 @@ textarea { font:inherit; color:inherit; }
 #pop[data-beam="broken"] { --glow:var(--alarm); }
 #pop[data-beam="broken"] .p-beam { background:linear-gradient(90deg, var(--alarm), var(--fix) 52%, var(--alarm)); background-size:220% 100%; }
 
-#p-head { position:relative; z-index:1; display:flex; align-items:center; gap:7px; padding:10px 9px 9px 12px; border-bottom:1px solid var(--hair); min-height:44px; cursor:grab; user-select:none; -webkit-user-select:none; }
+#p-head { position:relative; z-index:1; display:flex; align-items:center; gap:8px; padding:14px 12px 4px 16px; min-height:44px; cursor:grab; user-select:none; -webkit-user-select:none; }
 #p-head:active { cursor:grabbing; }
 #p-head button { cursor:pointer; }
-#p-body { position:relative; z-index:1; flex:1; min-height:0; overflow:auto; padding:12px; display:flex; flex-direction:column; overscroll-behavior:contain; }
-#p-foot { position:relative; z-index:1; padding:8px 16px 9px 11px; border-top:1px solid var(--hair); display:flex; align-items:center; gap:6px; background:color-mix(in srgb, var(--recess) 55%, transparent); }
+#p-body { position:relative; z-index:1; flex:1; min-height:0; overflow:auto; padding:10px 16px 12px; display:flex; flex-direction:column; overscroll-behavior:contain; }
+#p-foot { position:relative; z-index:1; padding:0 16px 16px 8px; display:flex; align-items:center; gap:4px; }
 #p-foot:empty, #p-foot[hidden] { display:none; }
 
 .p-rz { position:absolute; right:2px; bottom:2px; width:14px; height:14px; cursor:nwse-resize; touch-action:none; opacity:.45; transition:opacity var(--t-fast); }
@@ -298,14 +310,16 @@ textarea { font:inherit; color:inherit; }
 /* Composer with Composio registration frame + Dynamic Sandbox key:value readout */
 .cmp { position:relative; flex:1; display:flex; flex-direction:column; }
 .cmp-box { position:relative; flex:1; display:flex; }
-.cmp-box i.c { opacity:.55; background:var(--glow); width:4px; height:4px; transform:none; }
-.cmp-box:focus-within i.c { opacity:1; }
-.cmp textarea { display:block; width:100%; flex:1; min-height:66px; max-height:260px; padding:10px 11px; border:0; border-radius:2px; outline:0; resize:none; background:var(--recess); color:var(--ink); font:450 13.5px/1.5 var(--sans); letter-spacing:-.01em; box-shadow:inset 0 0 0 1px var(--hair); transition:box-shadow var(--t-fast); }
+.cmp-box i.c { opacity:1; background:var(--glow); width:5px; height:5px; transform:none; z-index:1; }
+.cmp textarea { display:block; width:100%; flex:1; min-height:66px; max-height:260px; padding:12px 14px; border:0; border-radius:0; outline:0; resize:none; background:var(--recess); color:var(--ink); font:450 13.5px/1.5 var(--sans); letter-spacing:-.01em; box-shadow:inset 0 0 0 1px var(--hair); transition:box-shadow var(--t-fast); }
 #pop.sized .cmp textarea { max-height:none; }
-.cmp textarea:focus { box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--glow) 72%, transparent); }
+.cmp textarea:focus { box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--ink) 34%, transparent); }
 .cmp textarea::placeholder { color:var(--ink-3); }
-.cmp-kv { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:8px; color:var(--ink-3); font:400 11.5px/1.2 var(--sans); }
-.cmp-kv strong { color:var(--ink-2); font-weight:500; font-family:var(--mono); font-size:11px; }
+.cmp-kv { display:flex; align-items:baseline; justify-content:space-between; gap:16px; margin-top:8px; padding:0 2px; color:var(--ink-3); font:400 12px/1.2 var(--sans); }
+.cmp-kv span:first-child { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.cmp-kv span:last-child { flex:none; }
+.cmp-kv strong { color:var(--ink); font-weight:500; font-family:var(--mono); font-size:11.5px; }
+.cmp-kv em { font-style:normal; margin-right:16px; }
 #refbox { display:flex; align-items:center; gap:8px; margin-bottom:8px; padding:6px; border-radius:4px; background:var(--recess); box-shadow:inset 0 0 0 1px var(--hair); }
 #refbox img { width:48px; height:36px; object-fit:cover; border-radius:2px; background:#fff; }
 #refbox span { flex:1; color:var(--ink-2); font-size:12px; }
@@ -356,18 +370,21 @@ textarea { font:inherit; color:inherit; }
 .row.ok .k { color:var(--ink-3); }
 .list-overall { margin-top:12px; padding-top:10px; border-top:1px solid var(--hair); }
 .filters { display:flex; flex-wrap:wrap; gap:4px; margin:0 0 10px; }
-.fchip { height:23px; padding:0 8px; border-radius:4px; background:var(--cell); box-shadow:inset 0 0 0 1px var(--hair); color:var(--ink-3); font:600 11px/1 var(--sans); display:inline-flex; align-items:center; gap:5px; transition:color var(--t-fast), background var(--t-fast), box-shadow var(--t-fast), transform 70ms ease-out; }
+.fchip { height:23px; padding:0 8px 0 0; margin-right:6px; border-radius:2px; background:transparent; color:var(--ink-3); font:600 11px/1 var(--sans); display:inline-flex; align-items:center; gap:5px; transition:color var(--t-fast), background var(--t-fast), box-shadow var(--t-fast), transform 70ms ease-out; }
 .fchip:active { transform:scale(.96); }
 .fchip i.sq { width:5.5px; height:5.5px; border-radius:1.5px; background:var(--c, var(--ink-2)); }
 .fchip b { font:500 10px/1 var(--mono); opacity:.78; }
-@media (hover:hover) { .fchip:hover { color:var(--ink); box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--c, var(--ink)) 60%, transparent); } }
-.fchip[aria-pressed="true"] { background:color-mix(in srgb, var(--c, var(--cyan)) 18%, var(--cell)); box-shadow:inset 0 0 0 1px var(--c, var(--cyan)); color:var(--c, var(--cyan)); }
+@media (hover:hover) { .fchip:hover { color:var(--ink); } }
+.fchip[aria-pressed="true"] { color:var(--ink); box-shadow:inset 0 -1px 0 var(--c, var(--cyan)); }
 .p-copy { height:24px; padding:0 8px; margin-right:4px; border-radius:4px; background:var(--cell); box-shadow:inset 0 0 0 1px var(--hair); color:var(--ink-2); font:600 11px/1 var(--sans); transition:color var(--t-fast), box-shadow var(--t-fast), background var(--t-fast); }
 @media (hover:hover) { .p-copy:hover { color:var(--cyan); box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--cyan) 75%, transparent); background:color-mix(in srgb, var(--cyan) 12%, var(--cell)); } }
 
 /* Composio live micro-square status matrix (real pins only) */
 .mat { display:flex; flex-wrap:wrap; gap:4px; margin:10px 0; }
-.mat s { display:block; width:8px; height:8px; border-radius:1.5px; background:color-mix(in srgb, var(--ink) 12%, transparent); transition:opacity var(--t-fast) var(--ease), transform var(--t-fast) var(--ease); }
+.mat s { display:block; width:8px; height:8px; border-radius:0; background:color-mix(in srgb, var(--ink) 12%, transparent); transition:opacity var(--t-fast) var(--ease), transform var(--t-fast) var(--ease); }
+#n-mx { margin:0; gap:3px; flex-wrap:nowrap; }
+#n-mx s { width:7px; height:7px; }
+.mat s.re { background:transparent; box-shadow:inset 0 0 0 1px var(--fix); }
 .mat s.fix { background:var(--fix); }
 .mat s.ask { background:var(--ask); }
 .mat s.keep { background:var(--keep); }
@@ -376,11 +393,8 @@ textarea { font:inherit; color:inherit; }
 
 /* Round history sidebar: deep glass + Composio micro-grid + breathing beam + staggered round cards */
 #hist { position:absolute; z-index:9; top:var(--bar); left:0; bottom:0; width:min(346px, calc(100% - 20px)); display:flex; flex-direction:column;
-  background-color:var(--glass);
-  background-image:linear-gradient(var(--pop-grid) 1px, transparent 1px), linear-gradient(90deg, var(--pop-grid) 1px, transparent 1px);
-  background-size:20px 20px;
-  backdrop-filter:blur(22px) saturate(160%); -webkit-backdrop-filter:blur(22px) saturate(160%);
-  border-right:1px solid var(--hair); box-shadow:16px 0 48px -12px rgba(0,0,0,.55);
+  background-color:var(--raised);
+  border-right:1px solid var(--hair);
   transform:translateX(-100%); visibility:hidden; transition:transform var(--t-fast) var(--ease), visibility 0s linear var(--t-fast); --glow:var(--cyan); }
 #hist.on { transform:none; visibility:visible; transition:transform var(--t-in) var(--ease), visibility 0s; }
 #h-head { position:relative; z-index:1; display:flex; align-items:center; gap:8px; padding:10px 10px 9px 14px; border-bottom:1px solid var(--hair); min-height:44px; }
@@ -408,9 +422,10 @@ textarea { font:inherit; color:inherit; }
 /* Architectural Waiting / Proof Slip: ONE clean surface, hairline dividers, zero nested card boxes */
 #scrim { position:absolute; inset:0; z-index:11; background:rgba(0,0,0,.44); backdrop-filter:blur(4px); -webkit-backdrop-filter:blur(4px); opacity:0; transition:opacity var(--t-fast) var(--ease); }
 #scrim.on { opacity:1; transition-duration:var(--t-in); }
-#receipt { position:absolute; z-index:12; left:50%; bottom:24px; width:min(440px, calc(100% - 28px)); border-radius:10px; overflow:hidden; background:var(--raised); color:var(--ink); box-shadow:inset 0 1px 0 var(--rim), 0 0 0 1px var(--hair), var(--shadow-pop); opacity:0; transform:translate(-50%, 14px) scale(.98); transition:opacity var(--t-fast) var(--ease), transform var(--t-fast) var(--ease); }
+#receipt { position:absolute; z-index:12; left:50%; bottom:24px; width:min(440px, calc(100% - 28px)); border-radius:10px; overflow:hidden; background:var(--raised); color:var(--ink); box-shadow:0 0 0 1px var(--hair), var(--shadow-pop); opacity:0; transform:translate(-50%, 14px) scale(.98); transition:opacity var(--t-fast) var(--ease), transform var(--t-fast) var(--ease); }
 #receipt.on { opacity:1; transform:translate(-50%, 0) scale(1); transition:opacity var(--t-delight) var(--ease), transform var(--t-delight) var(--ease); }
-.rc-beam { height:1.5px; background:var(--work-bar); background-size:200% 100%; }
+.rc-beam { height:2px; background:var(--work-bar); background-size:200% 100%; }
+#receipt.live-work .rc-beam { width:var(--beam, 30%); transition:width 900ms var(--ease); -webkit-mask-image:linear-gradient(90deg, #000 calc(100% - 36px), transparent calc(100% - 36px)), repeating-linear-gradient(90deg, #000 0 2px, transparent 2px 5px); mask-image:linear-gradient(90deg, #000 calc(100% - 36px), transparent calc(100% - 36px)), repeating-linear-gradient(90deg, #000 0 2px, transparent 2px 5px); }
 #receipt.on .rc-beam { animation:beam-sweep 650ms var(--ease) 1; }
 #receipt.on.live-work .rc-beam { animation:bar-flow 3.2s linear infinite; }
 @keyframes beam-sweep { from { background-position:100% 0; opacity:.4; } to { background-position:0% 0; opacity:1; } }
@@ -515,25 +530,22 @@ textarea { font:inherit; color:inherit; }
 .rc-acts { display:flex; justify-content:flex-end; gap:6px; margin-top:16px; }
 
 /* Undo delete toast */
-#toast { position:absolute; z-index:10; left:50%; bottom:18px; display:inline-flex; align-items:center; gap:10px; padding:6px 8px 6px 12px; border-radius:6px; background:var(--glass); backdrop-filter:blur(18px) saturate(150%); -webkit-backdrop-filter:blur(18px) saturate(150%); color:var(--ink); font:500 12.5px/1 var(--sans); box-shadow:inset 0 1px 0 var(--rim), 0 0 0 1px var(--hair), var(--shadow-pop); opacity:0; pointer-events:none; transform:translate(-50%, 10px) scale(.97); transition:opacity var(--t-fast) var(--ease), transform var(--t-fast) var(--ease); }
+#toast { position:absolute; z-index:10; left:50%; bottom:18px; display:inline-flex; align-items:center; gap:10px; padding:6px 8px 6px 12px; border-radius:6px; background:var(--glass); backdrop-filter:blur(18px) saturate(150%); -webkit-backdrop-filter:blur(18px) saturate(150%); color:var(--ink); font:500 12.5px/1 var(--sans); box-shadow:0 0 0 1px var(--hair), var(--shadow-pop); opacity:0; pointer-events:none; transform:translate(-50%, 10px) scale(.97); transition:opacity var(--t-fast) var(--ease), transform var(--t-fast) var(--ease); }
 #toast.on { opacity:1; pointer-events:auto; transform:translate(-50%, 0) scale(1); transition:opacity var(--t-in) var(--ease), transform var(--t-in) var(--ease); }
 #toast .btn { height:24px; padding:0 9px; font-size:11.5px; }
 #toast kbd { font:500 10.5px/1 var(--mono); color:var(--ink-3); }
 
 /* Frosted keyboard shortcut reference (?) */
-#keys { position:absolute; z-index:12; top:50%; left:50%; width:min(624px, calc(100% - 28px)); max-height:min(78vh, 520px); display:flex; flex-direction:column; border-radius:8px; overflow:hidden;
-  background-color:var(--glass); background-image:linear-gradient(var(--pop-grid) 1px, transparent 1px), linear-gradient(90deg, var(--pop-grid) 1px, transparent 1px); background-size:20px 20px;
-  backdrop-filter:blur(22px) saturate(160%); -webkit-backdrop-filter:blur(22px) saturate(160%);
-  color:var(--ink); box-shadow:inset 0 1px 0 var(--rim), 0 0 0 1px var(--hair), var(--shadow-pop);
-  opacity:0; pointer-events:none; transform:translate(-50%, calc(-50% + 10px)) scale(.97); transition:opacity var(--t-fast) var(--ease), transform var(--t-fast) var(--ease); --glow:var(--cyan); }
+#keys { position:absolute; z-index:12; top:50%; left:50%; width:min(720px, calc(100% - 28px)); max-height:min(78vh, 520px); display:flex; flex-direction:column; border-radius:8px; overflow:hidden;
+  background:var(--raised); color:var(--ink); box-shadow:0 0 0 1px var(--hair), var(--shadow-pop);
+  opacity:0; pointer-events:none; transform:translate(-50%, calc(-50% + 10px)) scale(.97); transition:opacity var(--t-fast) var(--ease), transform var(--t-fast) var(--ease); }
 #keys.on { opacity:1; pointer-events:auto; transform:translate(-50%, -50%) scale(1); transition:opacity var(--t-in) var(--ease), transform var(--t-in) var(--ease); }
-#keys.on .p-beam { animation:beam-breathe 7.5s ease-in-out infinite; }
-.k-head { position:relative; z-index:1; display:flex; align-items:center; gap:8px; padding:10px 10px 9px 14px; border-bottom:1px solid var(--hair); }
-.k-grid { position:relative; z-index:1; overflow:auto; padding:14px 16px 16px; display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:16px; }
-.k-col h3 { margin:0 0 8px; font:600 11.5px/1 var(--sans); color:var(--cyan); letter-spacing:-.01em; }
-.k-row { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:5px 0; border-bottom:1px solid color-mix(in srgb, var(--hair) 60%, transparent); font-size:12px; color:var(--ink-2); }
-.k-row:last-child { border-bottom:0; }
-.k-row kbd { flex:none; padding:2px 6px; border-radius:3px; background:var(--recess); box-shadow:inset 0 0 0 1px var(--hair); color:var(--ink); font:500 10.5px/1.2 var(--mono); }
+.k-head { display:flex; align-items:center; gap:8px; padding:14px 12px 2px 24px; }
+.k-grid { overflow:auto; padding:14px 24px 24px; display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:32px; }
+.k-col h3 { margin:0 0 8px; font:500 12px/1 var(--sans); color:var(--ink-3); letter-spacing:-.01em; }
+.k-row { display:flex; align-items:baseline; justify-content:space-between; gap:12px; padding:6px 0; font-size:13px; color:var(--ink-2); }
+.k-row span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.k-row kbd { flex:none; white-space:nowrap; color:var(--ink); font:500 12px/1.2 var(--mono); }
 @media (max-width:600px) { .k-grid { grid-template-columns:1fr; gap:12px; } }
 
 @media (max-width:760px) {
@@ -571,6 +583,7 @@ textarea { font:inherit; color:inherit; }
 <div id="desk"><div id="win">
   <header id="top">
     <button id="file" type="button" aria-expanded="false" aria-controls="hist" title="Round history (H)"><span id="name">Pin Quiver</span><span id="round"></span><svg class="chev" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2.2 3.6L5 6.4l2.8-2.8" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <span id="orb" aria-hidden="true"><canvas id="top-orb" width="32" height="24"></canvas></span>
     <p id="status" role="status"></p>
     <div id="bar-r">
       <button class="cell" id="t-broken" title="Jump to broken Keep" hidden><i class="sq"></i><span id="broken-lab">1 Keep broken</span></button>
@@ -578,9 +591,9 @@ textarea { font:inherit; color:inherit; }
       <button class="cell" id="t-lint" style="--c:var(--checks)" aria-pressed="false" title="Automatic UI checks (C / L)" hidden><i class="sq"></i>Checks</button>
       <button class="cell" id="t-wipe" style="--c:var(--cyan)" aria-pressed="false" title="Compare against last round (W · Hold Space to blink · X for diff)" hidden><i class="sq"></i>Wipe</button>
       <button class="cell" id="t-skin" style="--c:var(--ink)" title="Switch between Obsidian and Studio Paper (T)"><i class="sq" id="skin-sq"></i><span id="skin-lab">Paper</span></button>
-      <button class="cell wide" id="t-zoom" style="--c:var(--ink)" title="Zoom">100%</button>
+      <input class="cell wide" id="t-zoom" style="--c:var(--ink)" value="100%" inputmode="numeric" spellcheck="false" autocomplete="off" aria-label="Zoom percent" title="Zoom · Drag left or right, or click to type · Double-click for 100%">
       <button class="cell wide ico" id="t-keys" style="--c:var(--cyan)" aria-expanded="false" title="Keyboard shortcuts (?)">?</button>
-      <button class="cell" id="t-notes" style="--c:var(--ink)" aria-pressed="false" title="All notes (N)"><i class="sq"></i>Notes <b id="n-count">00</b></button>
+      <button class="cell" id="t-notes" style="--c:var(--ink)" aria-pressed="false" title="All notes (N)"><span class="mat" id="n-mx"><s></s></span>Notes <b id="n-count">00</b></button>
       <button class="btn" id="send" disabled>Send</button>
     </div>
   </header>
@@ -646,7 +659,6 @@ textarea { font:inherit; color:inherit; }
   </section>
 
   <section id="keys" role="dialog" aria-modal="true" aria-label="Keyboard shortcuts" hidden>
-    <div class="p-beam"></div>
     <div class="k-head"><span class="p-title">Keyboard shortcuts</span><div class="p-head-end"><button class="p-ico" id="k-close" aria-label="Close shortcuts"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/></svg></button></div></div>
     <div class="k-grid" id="k-grid"></div>
   </section>
@@ -747,6 +759,7 @@ function pick(k) {
   kind = k;
   if (live(current) && current.kind !== k) {
     current.kind = k; changed(); draw(); renderPop(false);
+    SignalStrip.react(k, current.marker);
     const beam = $('#pop .p-beam');
     if (beam && !still.matches) { beam.classList.remove('flash'); void beam.offsetWidth; beam.classList.add('flash'); }
   }
@@ -872,6 +885,7 @@ function openList(on = mode !== 'list') {
 // Shape-aware placement: wide assets open below/above, compact assets open right/left, never covering the asset.
 function placePop(snap = false) {
   const pop = $('#pop');
+  requestAnimationFrame(drawWires);                                      // the cables follow the card
   if (!mode || pop.hidden) return;
   if (narrow.matches) { pop.style.removeProperty('--px'); pop.style.removeProperty('--py'); return; }
   const W = $('#win').getBoundingClientRect();
@@ -933,6 +947,7 @@ function placePop(snap = false) {
 }
 function queuePop() { cancelAnimationFrame(popRaf); popRaf = requestAnimationFrame(() => placePop(true)); }
 $('#canvas').addEventListener('scroll', queuePop, { passive:true });
+$('#pop').addEventListener('transitionend', e => { if (e.target === e.currentTarget) drawWires(); });
 addEventListener('resize', () => { queuePop(); draw(); });
 
 // Drag popover by header (#p-head)
@@ -955,6 +970,7 @@ addEventListener('resize', () => { queuePop(); draw(); });
     popDragged = true;
     pop.style.setProperty('--px', Math.round(x) + 'px');
     pop.style.setProperty('--py', Math.round(y) + 'px');
+    drawWires();
   };
   const end = () => { if (!drag) return; drag = null; pop.classList.remove('snap'); };
   head.onpointerup = end; head.onpointercancel = end;
@@ -984,35 +1000,55 @@ addEventListener('resize', () => { queuePop(); draw(); });
 })();
 
 const rowOf = p => $(`#p-body .row[data-i="${order().indexOf(p)}"]`);
+// Multi-target cables. With the note card open on the pin, every cable plugs into the card's nearest side and fans
+// out to its target. Otherwise the cables leave the pin badge. Each one is a thick two-tone ribbon (a lit top over a
+// darker offset side, so it reads as a solid cable), with a white plug near the end and a square socket on the target.
+let wireKey = '';
 function drawWires() {
   wireSvgs.forEach(s => { if (s) s.innerHTML = ''; });
   const active = (peek && peek.extra?.length) ? peek : (current && current.extra?.length) ? current : null;
-  if (!active || !active.marker?.isConnected) return;
+  if (!active || !active.marker?.isConnected) { wireKey = ''; return; }
   const svg = wireSvgs[active.page], sheet = sheets[active.page];
   if (!svg || !sheet) return;
   const sr = sheet.getBoundingClientRect(), mr = active.marker.getBoundingClientRect();
   if (!sr.width || !sr.height) return;
-  const sx = mr.left - sr.left + mr.width / 2, sy = mr.top - sr.top + mr.height / 2;
   const col = live(active) ? `var(--${active.kind})` : (active.keepBroken ? 'var(--alarm)' : 'var(--cyan)');
   svg.style.setProperty('--c', col);
-  const targets = [active, ...active.extra];
+  const pts = [active, ...active.extra].map(t => { const b = spotAt(active.page, t); return { x: (b ? b.x : t.x) * sr.width, y: (b ? b.y : t.y) * sr.height }; });
+  const pop = $('#pop'), pr = pop.getBoundingClientRect();
+  let docked = active === current && live(active) && mode === 'pin' && !pop.hidden && !narrow.matches && pr.width > 0;
+  const box = { l: pr.left - sr.left, t: pr.top - sr.top, r: pr.right - sr.left, b: pr.bottom - sr.top };
+  const cen = { x: pts.reduce((a, p) => a + p.x, 0) / pts.length, y: pts.reduce((a, p) => a + p.y, 0) / pts.length };
+  const q = { x: Math.min(box.r, Math.max(box.l, cen.x)), y: Math.min(box.b, Math.max(box.t, cen.y)) };
+  if (docked && q.x === cen.x && q.y === cen.y) docked = false;          // targets sit under the card: fall back to the badge
+  const horiz = Math.abs(cen.x - q.x) > Math.abs(cen.y - q.y);          // true: cables leave the left or right side
+  const n = docked ? (horiz ? { x: Math.sign(cen.x - q.x), y: 0 } : { x: 0, y: Math.sign(cen.y - q.y) }) : null;
+  const order = pts.map((p, i) => i).sort((a, b) => horiz ? pts[a].y - pts[b].y : pts[a].x - pts[b].x);   // sorted, so cables never cross at the card
+  const f = v => v.toFixed(1);
   let out = '';
-  targets.forEach(t => {
-    const b = spotAt(active.page, t);
-    const tx = (b ? b.x : t.x) * sr.width, ty = (b ? b.y : t.y) * sr.height;
-    const dx = tx - sx, dy = ty - sy, dist = Math.hypot(dx, dy);
-    if (dist < 14) return;
-    let d;
-    if (Math.abs(dx) > 28 && Math.abs(dy) > 28) {
-      const k = Math.min(26, Math.abs(dx) * .35, Math.abs(dy) * .35);
-      const mx = sx + Math.sign(dx) * (Math.abs(dx) - k), my = sy;
-      d = `M${sx.toFixed(1)},${sy.toFixed(1)} L${mx.toFixed(1)},${my.toFixed(1)} L${tx.toFixed(1)},${ty.toFixed(1)}`;
+  order.forEach((pi, slot) => {
+    const t = pts[pi];
+    let o, d;
+    if (docked) {
+      const off = (slot - (pts.length - 1) / 2) * 10;
+      o = horiz ? { x: n.x > 0 ? box.r : box.l, y: Math.min(box.b - 12, Math.max(box.t + 12, q.y + off)) }
+                : { x: Math.min(box.r - 12, Math.max(box.l + 12, q.x + off)), y: n.y > 0 ? box.b : box.t };
+      // Leave the card straight out, then bend and run into the target from the side, like a cable laid on a desk.
+      const dx = t.x - o.x, dy = t.y - o.y, out = Math.max(0, dx * n.x + dy * n.y), h = Math.min(120, 22 + out * .6);
+      const run = Math.min(90, Math.abs(horiz ? dy : dx) * .5), sg = Math.sign(horiz ? dy : dx) || 1;
+      const c2 = horiz ? { x: t.x, y: t.y - sg * run } : { x: t.x - sg * run, y: t.y + Math.min(10, run * .12) };
+      d = `M${f(o.x)},${f(o.y)} C${f(o.x + n.x * h)},${f(o.y + n.y * h)} ${f(c2.x)},${f(c2.y)} ${f(t.x)},${f(t.y)}`;
     } else {
-      d = `M${sx.toFixed(1)},${sy.toFixed(1)} L${tx.toFixed(1)},${ty.toFixed(1)}`;
+      o = { x: mr.left - sr.left + mr.width / 2, y: mr.top - sr.top + mr.height / 2 };
+      const dx = t.x - o.x, dy = t.y - o.y;
+      if (Math.hypot(dx, dy) < 14) return;
+      d = `M${f(o.x)},${f(o.y)} C${f(o.x + dx * .5)},${f(o.y)} ${f(t.x - dx * .15)},${f(t.y - dy * .5)} ${f(t.x)},${f(t.y)}`;
     }
-    const len = Math.ceil(dist * 1.45);
-    out += `<path class="w-case" d="${d}"/><path class="w-line" style="--len:${len}" d="${d}"/><circle class="w-dot" cx="${tx.toFixed(1)}" cy="${ty.toFixed(1)}" r="3.5"/>`;
+    out += `<path class="w-side" transform="translate(1.6 2.2)" d="${d}"/><path class="w-line" pathLength="100" d="${d}"/><path class="w-plug" pathLength="100" d="${d}"/><rect class="w-end" x="${f(t.x - 5.5)}" y="${f(t.y - 5.5)}" width="11" height="11" rx="2.5"/><rect class="w-hole" x="${f(t.x - 2)}" y="${f(t.y - 2)}" width="4" height="4"/>`;
   });
+  const key = `${pins.indexOf(active)}:${active.kind}:${pts.length}:${docked}`;
+  svg.classList.toggle('still', key === wireKey);                        // redraws on scroll or drag must not replay the draw-in
+  wireKey = key;
   svg.innerHTML = out;
 }
 function applyPeek() {
@@ -1097,6 +1133,10 @@ function controls() {
   $('#t-notes').setAttribute('aria-pressed', mode === 'list');
   $('#t-notes').classList.toggle('has-broken', broken);
   $('#n-count').textContent = two(total);
+  // Pixel-cell matrix: one cell per pin. Earlier-round pins show their result, new pins their kind.
+  const cells = [...old.map(o => o.state === 'ok' ? 'ok' : o.state === 're' ? 're' : o.keepBroken ? 'broken' : o.kind), ...pins.map(p => p.kind)];
+  const mx = cells.slice(0, 14).map(c => `<s class="${c}"></s>`).join('') || '<s></s>';
+  if ($('#n-mx').dataset.k !== mx) { $('#n-mx').dataset.k = mx; $('#n-mx').innerHTML = mx; }
 }
 
 function proofOf(o) {
@@ -1176,19 +1216,19 @@ function renderPop(openAnim = false) {
       <div class="p-head-end">${close}</div>`;
     const prevBlock = o ? `<div class="quote"><div class="q-meta">Follow up · ${roundOf(o)}</div><p>${esc(o.note)}${o.reply ? ` · Agent: ${esc(o.reply)}` : ''}</p></div>` : '';
     const kvLeft = multiCount
-      ? `<strong>${multiCount} items</strong> · Shift+click to add/remove`
-      : meta ? `Element · <strong>${esc(meta)}</strong> · Shift+click more` : 'Shift+click to link more · <strong>/</strong> macros';
+      ? `<em>Linked: <strong>${multiCount} items</strong></em>Shift+click to add or remove`
+      : meta ? meta.split(' · ').map((v, i) => `<em>${i ? 'Size' : 'Element'}: <strong>${esc(v)}</strong></em>`).join('') : 'Type <strong>/</strong> for critiques';
     B.innerHTML = `${prevBlock}<div class="cmp">
       <div class="slash" id="slash" role="listbox" hidden></div>
       <div id="refbox" hidden><img id="refimg" alt="Pasted reference"><span>Reference attached</span><button class="btn txt" data-act="refx">Remove</button></div>
       <div class="cmp-box">${CORNERS}<textarea id="note" rows="2" aria-label="Note"></textarea></div>
-      <div class="cmp-kv"><span>${kvLeft}</span><span><strong>Enter</strong> to save</span></div>
+      <div class="cmp-kv"><span>${kvLeft}</span></div>
     </div>`;
     F.hidden = false;
-    F.innerHTML = `${matrixHtml(sqs).replace('class="mat"', 'class="mat" style="margin:0 4px 0 0"')}<button class="btn txt" data-act="paste" title="Attach a reference picture">Ref</button>
+    F.innerHTML = `<button class="btn txt" data-act="paste" title="Attach a reference picture">Ref</button>
       <button class="btn txt" data-act="rule" ${p.note.trim() ? '' : 'disabled'}>Save rule</button>
       <button class="btn txt" data-act="remove">Delete</button>
-      <button class="btn pri" data-act="done" style="margin-left:auto">Done</button>`;
+      <button class="btn pri" data-act="done" style="margin-left:auto" title="Save this note (Enter)">Done<kbd>↵</kbd></button>`;
     wireComposer(true);
   } else {
     const p = current, [cls, proof] = proofOf(p) || [], broken = p.keepBroken, stFill = fillOf(p);
@@ -1430,13 +1470,14 @@ function link() {
   const s = $('#status'), top = $('#top'), paper = $('#paper'), first = notices[0];
   const isWork = sending || (sent && waiting && !down && !first?.alarm);
   top.classList.toggle('working', isWork);
+  document.documentElement.style.setProperty('--beam', sending ? '12%' : ({ reading:'30%', editing:'62%', checking:'88%', done:'100%' })[agentPhase] || '30%');
   paper.classList.toggle('working', sent && waiting && !down);
   if (isWork) {
     const n = pins.length + (overall.trim() ? 1 : 0);
     const msg = sending ? 'Sending notes…' : agentStep || `Agent working on ${n ? `${n} ${n === 1 ? 'note' : 'notes'}` : 'your review'}`;
     s.className = 'working';
     s.title = sent && waiting ? 'Click to open live agent panel' : msg;
-    s.innerHTML = `<button class="st-pill" id="st-reopen" type="button"><span class="st-orb-wrap" aria-hidden="true"><canvas id="top-orb" width="18" height="18"></canvas></span><span class="st-txt">${esc(msg)}</span>${sent && waiting ? `<span class="st-time">${fmtElapsed(Date.now() - sentAt)}</span>` : ''}</button>`;
+    s.innerHTML = `<button class="st-pill" id="st-reopen" type="button"><span class="st-txt">${esc(msg)}</span>${sent && waiting ? `<span class="st-time">${fmtElapsed(Date.now() - sentAt)}</span>` : ''}</button>`;
     const re = $('#st-reopen');
     if (re) re.onclick = () => { if (sent && lastSave) receipt(lastSave.path, lastSave.line, false); };
     SignalStrip.start(pins, agentPhase);
@@ -1479,6 +1520,7 @@ function remove(p) {
   const back = old.find(o => o.n === p.from); if (back) back.state = '';
   lastDeleted = { pin: p, index: i, fromOld: back || null };
   changed();
+  SignalStrip.react('del');
   if (back) select(back, false); else closePop(false);
   showUndoToast(`${WHAT[p.kind]} note deleted`);
 }
@@ -1492,6 +1534,7 @@ function add(page, where) {
   const p = { page, kind, note:'', ref:null, ...where };
   Object.defineProperty(p, 'fresh', { value:true, writable:true });
   pins.push(p); current = p; mode = 'pin'; changed(); draw(p); renderPop(true);
+  SignalStrip.react(kind, p.marker);
   $('#note')?.focus({ preventScroll:true });
 }
 function wire(sheet, page) {
@@ -1568,8 +1611,6 @@ $('#top').addEventListener('click', e => { const b = e.detail && e.target.closes
 const SKIN_META = {
   default:   { label: 'Obsidian',  swatch: '#050507', light: false },
   alabaster: { label: 'Paper',     swatch: '#F3F2EE', light: true  },
-  blueprint: { label: 'Blueprint', swatch: '#071324', light: false },
-  editorial: { label: 'Vellum',    swatch: '#F5EFE4', light: true  },
 };
 const skinInfo = name => SKIN_META[name] || { label: name.charAt(0).toUpperCase() + name.slice(1), swatch: '#888', light: false };
 function useSkin(name, persist = false) {
@@ -1586,9 +1627,31 @@ function useSkin(name, persist = false) {
   if (persist && !demo) call('/prefs', { skin: name }).catch(() => {});
 }
 $('#t-skin').onclick = () => { const list = info.skins?.length ? info.skins : Object.keys(SKIN_META); useSkin(list[(list.indexOf(skin) + 1) % list.length], true); };
-const ZOOMS = [1, .75, .5];
-function setZoom(z) { zoom = ZOOMS.includes(z) ? z : 1; $('#paper').style.setProperty('--zoom', zoom); $('#t-zoom').textContent = Math.round(zoom * 100) + '%'; keep.set('zoom', zoom); queuePop(); }
-$('#t-zoom').onclick = () => setZoom(ZOOMS[(ZOOMS.indexOf(zoom) + 1) % ZOOMS.length]);
+// Zoom field: drag left/right to scrub (1px = 0.5%), click to type, double-click for 100%. Range 25% to 200%.
+function setZoom(z) {
+  zoom = Math.min(2, Math.max(.25, Math.round((+z || 1) * 100) / 100));
+  const paper = $('#paper');
+  paper.style.setProperty('--zoom', zoom);
+  paper.style.maxWidth = zoom > 1 ? 'none' : '';              // above 100% the sheet may be wider than the stage
+  $('#canvas').style.overflowX = zoom > 1 ? 'auto' : '';
+  $('#t-zoom').value = Math.round(zoom * 100) + '%'; keep.set('zoom', zoom); queuePop();
+}
+{
+  const zi = $('#t-zoom'); let scrub = null;
+  const commit = () => setZoom((parseFloat(zi.value) || zoom * 100) / 100);
+  zi.onpointerdown = e => { if (document.activeElement === zi) return; e.preventDefault(); scrub = { x: e.clientX, z: zoom, moved: false }; zi.setPointerCapture(e.pointerId); };
+  zi.onpointermove = e => { if (!scrub) return; const dx = e.clientX - scrub.x; if (!scrub.moved && Math.abs(dx) < 3) return; scrub.moved = true; setZoom(scrub.z + dx * .005); };
+  zi.onpointerup = () => { if (!scrub) return; const moved = scrub.moved; scrub = null; if (!moved) { zi.focus(); zi.select(); } };
+  zi.onpointercancel = () => { scrub = null; };
+  zi.ondblclick = () => { setZoom(1); zi.blur(); };
+  zi.onblur = commit;
+  zi.onkeydown = e => {
+    e.stopPropagation();                                        // keep page shortcuts (T, W, 1/2/3) quiet while typing a number
+    if (e.key === 'Enter') { e.preventDefault(); zi.blur(); }
+    else if (e.key === 'Escape') { e.preventDefault(); zi.value = Math.round(zoom * 100) + '%'; zi.blur(); }
+    else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); setZoom(zoom + (e.key === 'ArrowUp' ? .05 : -.05)); zi.select(); }
+  };
+}
 
 // Refractive prism full-page Wipe + Difference scan + Space Blink Comparator
 function syncWipeLabs(v) {
@@ -1825,15 +1888,15 @@ async function send() {
   }
 }
 
-// Skin-aware 3D Bayer 8x8 Dither Orb shared by BOTH the top bar (#top-orb) and the waiting card (#rc-orb)
+// The agent companion: a small dithered creature, planted on the ground and wider at the base, drawn in BOTH the
+// top bar (#top-orb) and the waiting card (#rc-orb). It leans toward the cursor like a weighted toy, looks at what you
+// pin, blinks, squashes when a pin lands, and says what it saw in the status line. Idle it is ink grey at ~20fps.
+// A pin tints it with that pin's colour for about a second. After Send it runs in full colour by agent phase.
 const SignalStrip = (() => {
-  let raf = 0, pal = [], phase = 'reading', ptr = { x:.35, y:-.45, on:false };
-  const KIND_RGB = {
-    fix:  [255, 113, 33],
-    ask:  [255, 184, 1],
-    keep: [104, 255, 33],
-    cyan: [63, 210, 251],
-  };
+  let raf = 0, pal = [], phase = 'reading', ptr = { x:0, y:0, on:false };
+  let working = false, kick = 0, dip = 0, kickRGB = null, look = { x:0, y:0 }, clock = 0, last = 0, tick = 0, sayT = 0;
+  let lean = 0, leanV = 0, stretch = 1, stretchV = 0, gx = 0, gy = 0, blinkAt = 2200, blinkEnd = 0, hover = false, mouse = null;
+  const KIND_RGB = { fix:[255, 113, 33], ask:[255, 184, 1], keep:[104, 255, 33], cyan:[63, 210, 251] };
   const B8 = [
      0,32, 8,40, 2,34,10,42, 48,16,56,24,50,18,58,26,
     12,44, 4,36,14,46, 6,38, 60,28,52,20,62,30,54,22,
@@ -1841,88 +1904,145 @@ const SignalStrip = (() => {
     15,47, 7,39,13,45, 5,37, 63,31,55,23,61,29,53,21,
   ].map(v => (v + .5) / 64);
   const imgs = new WeakMap();
+  const parseHex = h => {
+    const m = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec((h || '').trim());
+    return m ? [parseInt(m[1], 16), parseInt(m[2], 16), parseInt(m[3], 16)] : null;
+  };
+  const mix = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+  const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
-  function renderOrbOn(cv, t, mult, clearBg) {
+  function renderOn(cv, t, clearBg, blink) {
     if (!cv || !cv.isConnected) return;
-    const g = cv.getContext('2d'), S = cv.width;
+    const g = cv.getContext('2d'), W = cv.width, H = cv.height;
     let img = imgs.get(cv);
-    if (!img || img.width !== S) { img = g.createImageData(S, S); imgs.set(cv, img); }
-    const d = img.data, half = S * .5, rad = S * (clearBg ? .46 : .42);
-    const parseHex = h => {
-      const m = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec((h || '').trim());
-      return m ? [parseInt(m[1], 16), parseInt(m[2], 16), parseInt(m[3], 16)] : null;
-    };
-    const bgHex = parseHex(token('--orb-bg'));
-    const bg = bgHex || (skinInfo(skin).light ? [239, 237, 231] : [4, 5, 8]);
-    const isLight = (bg[0] * .299 + bg[1] * .587 + bg[2] * .114) > 150;
-    const bgA = clearBg ? 0 : 255;
+    if (!img || img.width !== W || img.height !== H) { img = g.createImageData(W, H); imgs.set(cv, img); }
+    const d = img.data;
+    const bg = parseHex(token('--orb-bg')) || (skinInfo(skin).light ? [239, 237, 231] : [4, 5, 8]);
+    const isLight = (bg[0] * .299 + bg[1] * .587 + bg[2] * .114) > 150, bgA = clearBg ? 0 : 255;
 
-    const lx = ptr.on ? ptr.x : Math.cos(t * .75 * mult) * .65;
-    const ly = ptr.on ? ptr.y : Math.sin(t * .55 * mult) * .55 - .25;
-    const lz = .78, lLen = Math.hypot(lx, ly, lz);
-    const Lx = lx / lLen, Ly = ly / lLen, Lz = lz / lLen;
-
-    // On Obsidian: luminous Composio spectrum on pure dark; on Studio Paper: crisp archival ink + pigment accent
-    const cHi = isLight
-      ? (phase === 'editing' ? [217, 75, 20] : phase === 'checking' ? [13, 138, 70] : [15, 17, 21])
+    // Colours. Working: Composio spectrum on Obsidian, ink and pigment on Paper. Idle: ink greys, tinted by the last pin.
+    let cHi = isLight
+      ? (phase === 'editing' ? [217, 75, 20] : phase === 'checking' ? [13, 138, 70] : [0, 133, 199])
       : (phase === 'editing' ? [255, 184, 1] : phase === 'checking' ? [104, 255, 33] : [0, 245, 160]);
-    const cMid = isLight
-      ? (phase === 'editing' ? [180, 52, 14] : phase === 'checking' ? [0, 133, 199] : [36, 42, 52])
+    let cMid = isLight
+      ? (phase === 'editing' ? [180, 52, 14] : phase === 'checking' ? [0, 110, 120] : [36, 42, 52])
       : (phase === 'editing' ? [255, 113, 33] : phase === 'checking' ? [0, 245, 160] : (pal[0] || [63, 210, 251]));
-    const cRim = isLight ? [90, 96, 108] : (phase === 'editing' ? [243, 101, 255] : [29, 107, 255]);
+    let cLow = isLight ? [15, 17, 21] : (phase === 'editing' ? [120, 40, 130] : [20, 60, 150]), gain = 1;
+    if (!working) {
+      const iHi = isLight ? [120, 126, 138] : [244, 246, 250], iMid = isLight ? [52, 58, 70] : [150, 154, 166], c = kickRGB || iMid;
+      cHi = mix(iHi, c, kick * .6); cMid = mix(iMid, c, kick); cLow = isLight ? [15, 17, 21] : mix([58, 62, 74], c, kick * .35);
+      gain = 1 - dip * .5;
+    }
 
-    for (let y = 0; y < S; y++) {
-      for (let x = 0; x < S; x++) {
-        const idx = (y * S + x) * 4;
-        const ux = (x - half + .5) / rad, uy = (y - half + .5) / rad;
-        const r2 = ux * ux + uy * uy;
-        if (r2 > 1.0) { d[idx] = bg[0]; d[idx+1] = bg[1]; d[idx+2] = bg[2]; d[idx+3] = bgA; continue; }
-        const uz = Math.sqrt(Math.max(0, 1 - r2));
-        const ndl = Math.max(0, ux * Lx + uy * Ly + uz * Lz);
-        const swirl = Math.sin(ux * 3.6 + t * 1.5 * mult + Math.cos(uy * 3.1 - t * 1.1)) * .5 + .5;
-        const band = Math.sin((ux * .7 - uy * .9) * 4.2 - t * 2.0 * mult) * .5 + .5;
-        const rim = Math.pow(1 - uz, 2.2) * .4;
-        const lum = Math.max(0, Math.min(.94, ndl * (.52 + swirl * .40) + band * .20 * uz + rim * .30));
-        const thr = B8[(y & 7) * 8 + (x & 7)];
-        if (lum > thr && lum > .06) {
-          let r, gr, b;
-          if (!isLight && lum > .84) { r = 248; gr = 254; b = 255; }
-          else if (lum > .55) { const k = (lum - .55) / .35; r = cMid[0] + (cHi[0] - cMid[0]) * k; gr = cMid[1] + (cHi[1] - cMid[1]) * k; b = cMid[2] + (cHi[2] - cMid[2]) * k; }
-          else { const k = lum / .55; r = cRim[0] + (cMid[0] - cRim[0]) * k; gr = cRim[1] + (cMid[1] - cRim[1]) * k; b = cRim[2] + (cMid[2] - cRim[2]) * k; }
-          d[idx] = r | 0; d[idx+1] = gr | 0; d[idx+2] = b | 0; d[idx+3] = 255;
-        } else {
-          d[idx] = bg[0]; d[idx+1] = bg[1]; d[idx+2] = bg[2]; d[idx+3] = bgA;
+    // Body: planted on the ground line, wider at the base. Only the top leans, so it rocks like a weighted toy.
+    const cx = W / 2, ground = H - .5, bh = (H - 2.5) * stretch, bw = Math.min(W * .34, bh * .6) / Math.sqrt(stretch);
+    const offAt = tt => lean * Math.pow(tt, 1.4) * bw * .95;
+    const lx = .45 + gx * .5, ly = -.55 + gy * .3, lz = .7, ll = Math.hypot(lx, ly, lz);
+    // Eyes: two gaps that show the bar through the body. They follow the gaze and close on a blink.
+    const eT = .56, eyeY = Math.round(ground - bh * eT + gy * 1.2), eyeW = Math.max(1, Math.round(W / 16)), eyeH = blink ? 0 : Math.max(2, Math.round(H / 8));
+    const eC = cx + offAt(eT) + gx * 1.6, eS = Math.max(2, bw * .42);
+    const eL = Math.round(eC - eS - eyeW / 2), eR = Math.round(eC + eS - eyeW / 2);
+
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        const idx = (y * W + x) * 4, h = ground - y;
+        let r = bg[0], gr = bg[1], b = bg[2], al = bgA;
+        if (h >= 0 && h <= bh) {
+          const tt = h / bh, hw = bw * Math.sqrt(1 - Math.pow(tt, 2.6)) * (1 + .3 * (1 - tt));
+          const u = (x + .5 - cx - offAt(tt)) / hw;
+          if (Math.abs(u) <= 1) {
+            const inEye = eyeH && y >= eyeY && y < eyeY + eyeH && ((x >= eL && x < eL + eyeW) || (x >= eR && x < eR + eyeW));
+            const face = y >= eyeY - 1 && y <= eyeY + eyeH && x >= eL - 1 && x <= eR + eyeW;
+            if (inEye) al = 255;                                // solid, so the glow never fills the eyes
+            else {
+              const ux = u * .9, uy = (1 - tt * 2) * .7, uz = Math.sqrt(Math.max(0, 1 - ux * ux - uy * uy));
+              const ndl = Math.max(0, (ux * lx + uy * ly + uz * lz) / ll);
+              const swirl = Math.sin(ux * 3.4 + t * 1.5 + Math.cos(uy * 3 - t * 1.1)) * .5 + .5;
+              const lum = clamp((ndl * (.55 + swirl * .4) + .12) * gain, 0, .97), thr = B8[(y & 7) * 8 + (x & 7)];
+              const edge = Math.abs(u) > .8 || tt > .9;
+              let c;
+              if (face) c = cMid;                                 // a calm plate so the eyes always read
+              else if (lum > thr) c = lum > .62 ? cHi : cMid;
+              else c = edge && lum < thr * .55 ? null : cLow;     // the rim breaks up into loose grains
+              if (c) { r = c[0] | 0; gr = c[1] | 0; b = c[2] | 0; al = 255; }
+            }
+          }
         }
+        d[idx] = r; d[idx + 1] = gr; d[idx + 2] = b; d[idx + 3] = al;
       }
     }
     g.putImageData(img, 0, 0);
   }
 
   function frame(now) {
-    const t = now * .0016, mult = phase === 'editing' ? 1.5 : phase === 'checking' ? .75 : 1.0;
+    const dt = Math.min(64, now - (last || now)), f = dt / 16.7; last = now;
+    kick = Math.max(0, kick - dt / 1100); dip = Math.max(0, dip - dt / 700);
+    clock += dt * .0016 * (working ? (phase === 'editing' ? 1.5 : phase === 'checking' ? .75 : 1) : .45 + kick * 1.2);
     const topOrb = $('#top-orb'), rcOrb = $('#rc-orb');
     const rcVisible = !$('#receipt').hidden && !$('#rc-orb-box').hidden;
-    if (topOrb) renderOrbOn(topOrb, t, mult, true);
-    if (rcVisible && rcOrb) renderOrbOn(rcOrb, t, mult, false);
-    if ((topOrb || rcVisible) && !still.matches) raf = requestAnimationFrame(frame);
-    else raf = 0;
+
+    // Where to lean and look: the pin just dropped, else the cursor when it is close, else a slow idle sway.
+    let tl = Math.sin(clock * .9) * .1, tgx = Math.sin(clock * .6) * .5, tgy = 0, near = false;
+    if (working) { tl = Math.sin(clock * 1.3) * .3; tgx = Math.sin(clock * 2.1) * .9; tgy = .4; }
+    else if (kick > .05) { tl = look.x * .7; tgx = look.x * 1.2; tgy = look.y; }
+    else if (ptr.on) { tl = ptr.x * .6; tgx = ptr.x; tgy = ptr.y; near = true; }
+    else if (mouse && topOrb) {
+      const o = topOrb.getBoundingClientRect(), dx = mouse.x - (o.left + o.width / 2), dy = mouse.y - (o.top + o.height / 2), dist = Math.hypot(dx, dy);
+      if (dist < 320) { const pull = 1 - dist / 320; near = true; tl = clamp(dx / 120, -1, 1) * .75 * pull; tgx = clamp(dx / 60, -1, 1); tgy = clamp(dy / 60, -1, 1); }
+    }
+    leanV += ((tl - lean) * .1 - leanV * .17) * f; lean += leanV * f;
+    stretchV += (((hover ? 1.1 : 1) + Math.sin(clock * 2) * .015 - stretch) * .16 - stretchV * .22) * f; stretch = clamp(stretch + stretchV * f, .7, 1.2);
+    gx += (tgx - gx) * .18 * f; gy += (tgy - gy) * .18 * f;
+    if (now > blinkAt) { blinkEnd = now + 130; blinkAt = now + 2400 + Math.random() * 3200; }
+
+    const calm = !working && !kick && !dip && !near && !hover && Math.abs(leanV) < .003 && Math.abs(stretchV) < .003;
+    if (!calm || !(tick++ % 3)) {                               // at rest it only sways and blinks, so every 3rd frame is enough
+      if (topOrb) renderOn(topOrb, clock, true, now < blinkEnd);
+      if (rcVisible && rcOrb) renderOn(rcOrb, clock, false, now < blinkEnd);
+    }
+    raf = still.matches ? 0 : requestAnimationFrame(frame);    // reduced motion: one still frame per wake
   }
-  const orbBox = $('#rc-orb-box');
+  const wake = () => { if (!raf) { last = 0; raf = requestAnimationFrame(frame); } };
+
+  const orbBox = $('#rc-orb-box'), buddy = $('#orb');
   orbBox.addEventListener('pointermove', e => {
     const r = orbBox.getBoundingClientRect();
     ptr = { x: ((e.clientX - r.left) / r.width) * 2 - 1, y: ((e.clientY - r.top) / r.height) * 2 - 1, on: true };
   });
   orbBox.addEventListener('pointerleave', () => { ptr.on = false; });
+  addEventListener('pointermove', e => { mouse = { x: e.clientX, y: e.clientY }; }, { passive: true });
+  buddy.addEventListener('pointerenter', () => { hover = true; });
+  buddy.addEventListener('pointerleave', () => { hover = false; });
+  buddy.addEventListener('click', () => {                       // a poke: he hops; while the agent works it reopens the live card
+    if (!still.matches) stretchV += .1;
+    $('#st-reopen')?.click();
+  });
+  wake();
   return {
     start(sentPins, ph = 'reading') {
-      phase = ph;
+      phase = ph; working = true;
       const kinds = [...new Set((sentPins || []).map(p => p.kind))];
       if (!kinds.length) kinds.push('cyan');
       pal = kinds.map(k => KIND_RGB[k] || KIND_RGB.cyan);
-      if (!raf) raf = requestAnimationFrame(frame);
+      wake();
     },
     setPhase(ph) { phase = ph || 'reading'; },
-    stop() { if (!sent || !waiting) { cancelAnimationFrame(raf); raf = 0; } },
+    stop() { if (!sent || !waiting) working = false; wake(); },
+    // The reviewer marked something: kind is fix / ask / keep (tint, look at the pin, say so) or 'del' (dim).
+    react(k, el) {
+      if (working) return;
+      const s = $('#status');
+      if (!notices[0]?.alarm) { s.textContent = k === 'del' ? 'Removed' : `${WHAT[k] || 'Note'} noted`; s.className = ''; clearTimeout(sayT); sayT = setTimeout(link, 1400); }
+      if (still.matches) return;
+      if (k === 'del') { dip = 1; stretchV -= .05; }
+      else {
+        kick = 1; stretchV -= .09; kickRGB = parseHex(token('--' + k)) || KIND_RGB[k] || null;
+        buddy.style.setProperty('--g', token('--' + k) || 'currentColor'); buddy.classList.add('kick'); clearTimeout(buddy._k); buddy._k = setTimeout(() => buddy.classList.remove('kick'), 700);
+        const o = $('#top-orb')?.getBoundingClientRect(), r = el?.getBoundingClientRect();
+        if (o && r) { const dx = r.left + r.width / 2 - (o.left + o.width / 2), dy = r.top + r.height / 2 - (o.top + o.height / 2), len = Math.hypot(dx, dy) || 1; look = { x: dx / len, y: dy / len }; }
+      }
+      wake();
+    },
   };
 })();
 
@@ -2293,7 +2413,7 @@ const Demo = (() => {
   }
   const qSaved = storeJson.get(qKey, []);
   if (qSaved.length) notice(`${qSaved.length} queued ${qSaved.length === 1 ? 'note' : 'notes'} from while you waited (open Notes to add).`);
-  $('#name').textContent = info.name; $('#round').textContent = `· R${info.round}`; document.title = `${info.name} · Pin Quiver`;
+  $('#name').textContent = info.name; $('#round').textContent = `R${info.round}`; document.title = `${info.name} · Pin Quiver`;
   const paper = $('#paper');
   info.pages.forEach((pg, i) => {
     const sheet = el('div', 'sheet' + (pg.joined ? ' joined' : '')), img = el('img');

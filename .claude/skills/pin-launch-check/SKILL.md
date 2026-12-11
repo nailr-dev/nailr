@@ -15,7 +15,7 @@ Run from the repo root. Run them one at a time, so you know which one failed.
 git status --short && git log --oneline -1
 npm ci --dry-run            # expect exit 0 (lockfile in sync)
 npm test                    # expect "N passed, 0 failed, 0 skipped"
-node pin.js doctor --json   # expect "ok": true, a browser path, 4 skins, "tui": true
+node pin.js doctor --json   # expect "ok": true, a browser path, 2 skins, "tui": true
 npm run qa                  # expect "7/7 passed, 0 failed"
 npm run perf                # numbers only, no pass/fail
 ```
