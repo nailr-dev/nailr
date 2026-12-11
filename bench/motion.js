@@ -95,6 +95,11 @@ const settled = pg => pg.waitForFunction(() => !document.querySelector('#status 
       assert.equal(lit.n, 3, `a hovered note with 3 targets lit ${lit.n} spots`); assert.match(lit.inset, /255, 255, 255/, 'the lit spot has no white inset line');
       await cp.mouse.move(5, 500); await sleep(200);
       assert.equal(await cp.evaluate(() => document.querySelectorAll('.wash.lit').length), 0, 'spots stay lit after the pointer leaves');
+      // Two notes on one element: their badges sit side by side and read in order, left to right.
+      await cp.keyboard.press('Escape'); await sleep(150);
+      for (const [x, y] of [[.66, .3], [.665, .305]]) { await cp.mouse.click(b.x + b.width * x, b.y + b.width * y); await cp.waitForSelector('#pop.on'); await cp.fill('#pop textarea', 'Twin ' + x); await cp.keyboard.press('Escape'); await sleep(200); }
+      const twins = await cp.evaluate(() => [...document.querySelectorAll('.pin:not(.old)')].filter(n => /^0[23]$/.test(n.textContent)).sort((a, z) => a.getBoundingClientRect().left - z.getBoundingClientRect().left).map(n => n.textContent));
+      assert.deepEqual(twins, ['02', '03'], `badges on one element read ${twins.join(' ')}`);
       // Closing this second tab says goodbye to the server. The first tab is still open, so the server must keep running.
       await cp.context().close(); await sleep(4600);
       assert.equal((await fetch(srv.url.replace('/?', '/info?'))).status, 200, 'closing one of two tabs stopped the server');

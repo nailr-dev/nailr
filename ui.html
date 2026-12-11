@@ -1385,7 +1385,7 @@ function badgeSpot(page, box, sw, sheet, result) {
 }
 function draw(fresh) {
   document.querySelectorAll('.wash,.pin,.pin-sub').forEach(n => n.remove());
-  const taken = {};
+  const taken = {}, rightAligned = {};
   const put = (p, label, look, text) => {
     const sheet = sheets[p.page]; if (!sheet) return;
     const box = spot(p), sel = p === current ? ' sel' : '', o = box || p, key = [p.page, o.x, o.y].join();
@@ -1400,12 +1400,13 @@ function draw(fresh) {
     b.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') setPeek(p); });
     b.addEventListener('pointerleave', () => setPeek(null));
     const off = taken[key] || 0, sw = isOld ? Math.round((label.length + verdict.length) * 6.9 + 20) : label.length > 3 ? 48 : label.length > 2 ? 42 : 26;
-    taken[key] = off + sw + 5;
+    taken[key] = off + sw + 6;
     if (p.state === 'ok') { if (box) { b.style.left = pct(box.x); b.style.top = pct(box.y); } }   // accepted: one square on the corner of its element
     else if (box) {
       // A badge never covers the element under review, and it takes the first spot that covers no other element.
       const sp = badgeSpot(p.page, box, sw, sheet, isOld);
       b.style.left = pct(box.x + box.w * sp.ax); b.style.top = pct(box.y + box.h * sp.ay); b.style.marginLeft = sp.ml + (sp.ml < 0 ? -off : off) + 'px'; b.style.marginTop = sp.mt + 'px';
+      if (sp.ml < 0) (rightAligned[key + sp.ax + sp.ay + sp.mt] ||= []).push({ b, sw, r: sp.ml + sw });
     } else b.style.marginLeft = -(sw / 2) + off + 'px';
     sheet.append(b);
     const extraNodes = [];
@@ -1441,6 +1442,11 @@ function draw(fresh) {
     const b = put(p, lbl, p.kind, `Note ${i + 1}, ${WHAT[p.kind]}: ${p.note || 'nothing written yet'}`);
     if (b) drag(b, p);
   });
+  // Badges that grow leftward from one spot are laid out again, so they read 02 03 from left to right, not 03 02.
+  for (const g of Object.values(rightAligned)) if (g.length > 1) {
+    let x = g[0].r;
+    for (let i = g.length - 1; i >= 0; i--) { x -= g[i].sw; g[i].b.style.marginLeft = x + 'px'; x -= 6; }
+  }
   controls(); applyPeek();
 }
 
