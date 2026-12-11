@@ -33,10 +33,19 @@ Want to preview the UI without starting a server? Open `ui.html` directly in any
 | `pin tui [page.html]` | Open the 60fps `@json-render/tui` terminal mission control (pass `--spec` for machine-readable JSON). |
 | `pin init` | Scaffold a `pin.config.json` in your repo root. |
 
+## Use it from your coding agent
+
+Pin Quiver ships two agent skills in `.claude/skills/`. Claude Code picks them up when you work inside this repo. To use them in other projects, copy them to `~/.claude/skills/`.
+
+- **`pin-review-loop`** teaches the agent the whole loop: open the page with `--stay`, read `notes.md`, obey Fix / Explain / Keep, stream progress with `--notify`, write `replies.json`, and `--reload` the next round in the same tab.
+- **`pin-launch-check`** is a release gate. It runs `npm ci --dry-run`, `npm test`, `pin doctor`, `npm run qa` and `npm run perf`, then gives a Ship or Hold verdict with the raw failing lines.
+
+Other agents can follow the same steps. `notes.md` ends with the exact command to run when the agent is done.
+
 ## What makes the engine different
 
 - **Zero app edits, zero native packages:** Runs on your existing Chrome/Edge/Brave binary and pure-Node PNG pixel decoding (`lib/png.js`).
-- **Warm browser pool + smart settle:** Cold capture in `~708ms`, warm `--stay`/`--watch` reload in `~252ms` (`4.1x` faster than cold-booting per round).
+- **Warm browser pool + smart settle:** Cold capture with lint in about `970ms`, warm `--stay`/`--watch` reload in about `260ms` (`3.7x` faster), measured on an M-series Mac with `npm run perf`.
 - **Visual `KEEP` invariants:** Every `Keep` pin stores a `16x16` unmarked RGB digest (`pix`) measured in Node. If the next round breaks a locked region visually or in text, Pin Quiver raises a loud broken-Keep alarm.
 - **Semantic pin anchoring:** Carried pins follow `exact text -> data-testid -> #id -> aria-label -> fuzzy Jaccard -> tag+class -> neighbors`, so pins stay attached even after copy rewrites.
 - **Shift+Click multi-target pins:** Hold `Shift` and click multiple items to apply one note across all of them with CAD leader lines and a single `notes.md` block.
