@@ -3065,11 +3065,12 @@ const Demo = (() => {
 
 (async () => {
   await Promise.all(['450 13px "Hubot Sans"', '600 13px "Hubot Sans"', '500 12px "Geist Mono"'].map(f => document.fonts.load(f).catch(() => {})));
-  useSkin(keep.get('skin') || 'default'); setZoom(+keep.get('zoom') || 1);
+  const savedSkin = keep.get('skin');                              // read before useSkin writes it: each run has a new port, so a new localStorage
+  useSkin(savedSkin || 'default'); setZoom(+keep.get('zoom') || 1);
   try { info = await call('/info'); }
   catch { down = true; notice('The pin command has stopped. Run it again to review this.', true); return; }
   if (!(info.skins || []).includes(skin)) useSkin(info.defaultSkin && (info.skins || []).includes(info.defaultSkin) ? info.defaultSkin : 'default');
-  else if (!keep.get('skin') && info.defaultSkin && (info.skins || []).includes(info.defaultSkin)) useSkin(info.defaultSkin);
+  else if (!savedSkin && info.defaultSkin && (info.skins || []).includes(info.defaultSkin)) useSkin(info.defaultSkin);
   else useSkin(skin);
   waiting = info.wait || info.stay;
   // Merge user-saved /macros from localStorage

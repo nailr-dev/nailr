@@ -30,6 +30,7 @@ Want to preview the UI without starting a server? Open `ui.html` directly in any
 | `pin page.html --watch --lint` | Auto-recapture and hot-reload Round N+1 whenever the file changes on disk. |
 | `pin --notify page.html "Editing header" --phase=editing --file=page.html:+18:-7` | Stream live agent progress, file diffs, and suggestions into the open `--stay` tab. |
 | `pin --reload page.html` | Trigger an instant warm re-capture in the open `--stay` tab. |
+| `pin --ask page.html "Navy or teal?" --pin=2 --choice=Navy --choice=Teal` | The agent asks you in the open tab and waits. Your answer prints to the agent. |
 | `pin tui [page.html]` | Open the 60fps `@json-render/tui` terminal mission control (pass `--spec` for machine-readable JSON). |
 | `pin init` | Scaffold a `pin.config.json` in your repo root. |
 
@@ -41,6 +42,33 @@ Pin Quiver ships two agent skills in `.claude/skills/`. Claude Code picks them u
 - **`pin-launch-check`** is a release gate. It runs `npm ci --dry-run`, `npm test`, `pin doctor`, `npm run qa` and `npm run perf`, then gives a Ship or Hold verdict with the raw failing lines.
 
 Other agents can follow the same steps. `notes.md` ends with the exact command to run when the agent is done.
+
+## Let Pin Quiver start the agent
+
+With `--stay`, Pin Quiver can start Claude Code, Codex or Gemini CLI for you when you press Send. The switch is off by default.
+
+1. Run `node pin.js page.html --stay` in the folder of the project you want changed.
+2. Click the companion in the top bar, or press `G`, to open the agent panel.
+3. Pick the agent. Only agents found on your `PATH` can be picked.
+4. Optional: set the model and the effort.
+5. Turn on `Start the agent on Send`.
+6. Pin the page and press Send. The button shows which agent it starts.
+
+The agent then works in the folder where you ran `pin`. Its steps show in the tab. If it is not sure about a pin, it asks you in the tab, and the pin turns amber. When it exits, the next round loads by itself. Its log is in `.pins/<name>.agent.log`.
+
+What the agent can do:
+
+- Pin Quiver starts only a fixed command for each agent (see `lib/agent.js`). Text from the page never becomes part of a command.
+- Claude Code runs with `--permission-mode acceptEdits`. It can edit files in the folder. It can run shell commands only through `pin.js`.
+- Codex and Gemini CLI commands come from their docs. They are not tested yet.
+
+Rules: the agent panel also edits `DESIGN.md` in that folder. Each `- ` line is a rule, and `notes.md` tells the agent to read the file before it changes anything.
+
+## After a round lands
+
+- Each earlier pin gets a measured result: `FIXED`, `ANSWERED`, `HELD`, `BROKEN` or `UNCHANGED`.
+- The accept bar (`Shift+A`) accepts only the pins that measured `FIXED`, `ANSWERED` or `HELD`. It never accepts `UNCHANGED` or `BROKEN`.
+- Share (`E`) writes `.pins/<name>.review.html`: one static file with every round, pin, reply and result. It loads nothing from the network, and Pin Quiver never uploads it. You send it yourself.
 
 ## What makes the engine different
 
@@ -77,7 +105,7 @@ Pin Quiver ships with two token-symmetric skins (press `T` to switch):
 - `default` (Obsidian)
 - `alabaster` (Studio Paper)
 
-Drop any `<name>.css` file into `~/.pin-quiver/skins/` matching the CSS custom property contract in `skins/default.css`. The live 3D Bayer dither orb reads `--orb-bg` automatically and adapts to light or dark skins with zero JS changes.
+Drop any `<name>.css` file into `~/.pin-quiver/skins/` matching the CSS custom property contract in `skins/default.css`. The skin you pick is saved in `~/.pin-quiver/prefs.json` and used on the next run.
 
 ### Custom JS lint plugins
 
@@ -114,6 +142,7 @@ module.exports = {
 | `D` / `C` | Toggle Drift / Checks overlays |
 | `J` / `K` / `A` / `F` | Next / prev note, Accept + next, Follow up |
 | `T` / `N` / `H` / `?` | Cycle theme, Notes list, Round history, Shortcuts |
+| `G` / `E` / `Shift + A` | Agent panel, Share, Accept all that passed |
 
 ## Testing & benchmarks
 
@@ -121,6 +150,7 @@ module.exports = {
 npm test      # Deterministic unit, engine, config, plugin, TUI, and server tests
 npm run perf  # Cold vs warm capture, PNG decode, and diff throughput benchmarks
 npm run qa    # 5-persona headless browser Launch-QA, A11y, motion, and security preflight
+npm run motion  # Plays every moment (Send, working, a question, round lands, accept, share) and checks the frames
 ```
 
 ## License

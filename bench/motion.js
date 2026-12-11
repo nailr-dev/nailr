@@ -216,7 +216,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       assert.match(log, /^ARGV: -p Read .*notes\.md and act on each pin\..* --permission-mode acceptEdits --allowedTools Bash\(node .*pin\.js:\*\) --model claude-haiku-5-5 --effort low/);
       assert.deepEqual(await pg.$$eval('.pin.old', n => n.map(x => x.textContent)), ['R1·1FIXED']);
       await pg.context().close();
-      return 'stand-in agent ran, round 2 loaded';
+      // The saved skin applies in a new browser profile. Each run has a new port, so the tab starts with no saved skin of its own.
+      const pf = path.join(tmp, 'home', '.pin-quiver', 'prefs.json'); fs.writeFileSync(pf, JSON.stringify({ ...JSON.parse(fs.readFileSync(pf, 'utf8')), skin: 'alabaster' }));
+      pg = await open(browser, srv.url); assert.ok(await pg.$eval('html', n => n.classList.contains('light')), 'the saved Paper skin did not apply'); await pg.context().close();
+      return 'stand-in agent ran, round 2 loaded, saved skin applied';
     });
 
     await check('Reduced motion · no flight, no beams, the card still opens', async () => {
