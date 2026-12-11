@@ -714,6 +714,9 @@ textarea { font:inherit; color:inherit; }
 .ag-opt .r { margin-left:auto; font:400 11px/1 var(--mono); color:var(--ink-3); } .ag-opt[aria-disabled="true"] { cursor:default; }
 #sh-make { width:100%; position:relative; overflow:hidden; border-radius:2px; background:var(--cta, var(--cyan)); color:#000; } #sh-make:disabled { background:var(--cell); color:var(--ink-3); } .light #sh-make:not(:disabled) { color:#fff; }
 #sh-make .fl-slab { left:0; top:0; bottom:0; --c:#fff; animation:none; } #sh-make.go .fl-slab { animation:fl-slab 620ms var(--ease) both; }
+#sh-make #sh-lab { position:relative; z-index:1; } #sh-make.busy:disabled { background:var(--cell); color:var(--ink); }
+#sh-make.busy .fl-slab { --c:var(--cyan); right:auto; width:28%; opacity:.55; animation:sh-run 1100ms cubic-bezier(.23,1,.32,1) infinite; }
+@keyframes sh-run { from { transform:translateX(-100%); } to { transform:translateX(360%); } }   /* working things breathe: the slab runs until the file is written */
 #sh-out { white-space:normal; min-height:17px; } #sh-out b { color:var(--keep); font-weight:500; } .light #sh-out b { color:var(--ink); }
 @media (max-width:760px) { #share { right:8px; } #t-share { display:none; } }
 
@@ -2630,7 +2633,7 @@ function renderAgent(moved) {
   const sel = $('#ag-sel'); sel.style.transform = `translateY(${Math.max(0, at) * 32}px)`;
   if (moved && !still.matches) { sel.classList.remove('go'); void sel.offsetWidth; sel.classList.add('go'); SignalStrip.hop(); }
   const effs = a.efforts?.[a.harness] || [];
-  $('#ag-set').hidden = manual; $('#ag-model').value = a.model?.[a.harness] || ''; $('#ag-eff-box').hidden = !effs.length;
+  $('#ag-set').hidden = manual; if (document.activeElement !== $('#ag-model')) $('#ag-model').value = a.model?.[a.harness] || '';   // never redraw over what the user is typing $('#ag-eff-box').hidden = !effs.length;
   $('#ag-eff').innerHTML = effs.map(e => `<button type="button" data-e="${e}" aria-pressed="${a.effort?.[a.harness] === e}">${e}</button>`).join('');
   const sw = $('#ag-auto'); sw.setAttribute('aria-checked', on); sw.disabled = manual || !a.can;
   $('#ag-autotag').textContent = on ? 'ON' : 'OFF'; $('#ag-autotag').className = 'tag' + (on ? ' cy' : '');
@@ -2662,23 +2665,24 @@ const shareCfg = { pictures:true, results:true, rules:false };
 function renderShare() {
   const n = (info.history || []).length, list = rulesInfo.list.length;
   $('#sh-rounds').textContent = n ? (n === 1 ? 'Round 01' : `Rounds 01 to ${two(n)}`) : 'No rounds yet';
-  const rows = [['pictures', 'Page picture, each round', `${n + (old.length ? 1 : 0)} × PNG`], ['', 'Pins, notes and replies', 'ALWAYS'], ['results', 'Measured results', `${old.length} ${old.length === 1 ? 'pin' : 'pins'}`], ['rules', 'Rules file', `${rulesInfo.path} · ${list}`]];
+  const rows = [['pictures', 'Page picture, each round', `${n + (old.length ? 1 : 0)} × WebP`], ['', 'Pins, notes and replies', 'ALWAYS'], ['results', 'Measured results', `${old.length} ${old.length === 1 ? 'pin' : 'pins'}`], ['rules', 'Rules file', `${rulesInfo.path} · ${list}`]];
   $('#sh-opts').innerHTML = rows.map(([k, label, right]) => `<button class="ag-opt" type="button" role="checkbox" aria-checked="${k ? shareCfg[k] : true}" ${k ? `data-k="${k}"` : 'aria-disabled="true"'}><i class="sq"></i>${label}<span class="r">${dots(right)}</span></button>`).join('');
   $('#sh-opts').querySelectorAll('[data-k]').forEach(b => b.onclick = () => { shareCfg[b.dataset.k] = !shareCfg[b.dataset.k]; renderShare(); });
   $('#sh-make').disabled = demo || !n;
   if (demo || !n) $('#sh-out').textContent = demo ? 'Demo Mode has no file to write. Run pin on a real page.' : 'Send a round first. The file holds finished rounds.';
 }
 async function makeShare() {
-  const b = $('#sh-make'), out = $('#sh-out'); b.disabled = true;
-  b.classList.remove('go'); void b.offsetWidth; b.classList.add('go');
+  const b = $('#sh-make'), out = $('#sh-out'), was = $('#sh-lab').textContent; b.disabled = true;
+  b.classList.remove('go'); b.classList.add('busy');
+  $('#sh-lab').innerHTML = dots(shareCfg.pictures ? 'Making the file · encoding the pictures' : 'Making the file'); out.textContent = '';
   try {
     const r = await call('/share', { pictures:shareCfg.pictures, rules:shareCfg.rules, results:shareCfg.results ? Object.fromEntries(old.map(o => [o.n, verdictOf(o)])) : false });
     const size = r.bytes > 1e6 ? (r.bytes / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(r.bytes / 1024)) + ' KB';
     let copied = false; try { await navigator.clipboard.writeText(r.path); copied = true; } catch {}
     out.innerHTML = `<b>${esc(r.path)}</b><i class="sep"></i>${size}<i class="sep"></i>${r.rounds} ${r.rounds === 1 ? 'round' : 'rounds'}, ${r.pins} ${r.pins === 1 ? 'pin' : 'pins'}${copied ? '<i class="sep"></i>path copied' : ''}`;
     $('#sh-lab').textContent = 'Make again'; $('#sh-open').disabled = false;
-  } catch (e) { out.textContent = e.message || 'The file was not written.'; }
-  b.disabled = false;
+  } catch (e) { out.textContent = e.message || 'The file was not written.'; $('#sh-lab').textContent = was; }
+  b.classList.remove('busy'); void b.offsetWidth; b.classList.add('go'); b.disabled = false;
 }
 $('#sh-make').onclick = makeShare;
 $('#sh-open').onclick = () => window.open(src('/review'), '_blank', 'noopener');
