@@ -17,7 +17,7 @@ const USAGE = `usage: pin <what | doctor | init | tui> [--wait] [--stay] [--watc
   --stay: keep the local server alive after Send with a warm browser so the agent can push live progress and hot-reload Round N+1
   --watch: imply --stay and auto-recapture whenever the reviewed file changes on disk
   --json: print machine-readable JSON output (works with doctor, --wait, --notify, --reload)
-  --notify <what> "<status>": push live agent progress [--phase=reading|editing|checking|done] [--file=name:+N:-M] [--suggest="..."]
+  --notify <what> "<status>": push live agent progress [--phase=reading|editing|checking|done] [--pin=N] [--file=name:+N:-M] [--suggest="..."]
   --reload <what>: re-capture <what> and hot-reload the next round in the open --stay tab
   --lint: flag contrast, broken images, fallback fonts, pill overload, overflow, tap targets, missing alt, heading skips, text clipping, and type bloat
   --live: open a real Chrome window (logins stick); browse to the state you mean, then press Snap
@@ -120,7 +120,8 @@ if (notifyMode || reloadMode) {
       const [name, add = '', del = ''] = a.slice(7).split(':');
       return { name, add: add ? +add.replace(/^\+/, '') : 0, del: del ? +del.replace(/^-/, '') : 0 };
     }).filter(f => f.name);
-    const out = await postBridge('/agent', { step, phase, suggest: suggest.length ? suggest : undefined, files: files.length ? files : undefined });
+    const pin = parseInt((args.find(a => a.startsWith('--pin=')) || '').slice(6), 10) || undefined;   // the pin this step works on: the tab lights it
+    const out = await postBridge('/agent', { step, phase, pin, suggest: suggest.length ? suggest : undefined, files: files.length ? files : undefined });
     console.log(jsonOut ? out : 'Notified live tab: ' + step);
   })().catch(e => fail('Bridge failed: ' + e.message));
   return;
@@ -234,6 +235,8 @@ function lineOf(b) {
 
 const base = file ? path.dirname(file) : process.cwd();
 const name = (file ? path.basename(file) : target.replace(/^https?:\/\//, '')).replace(/[^\w.-]/g, '_');
+let sentKey = '';
+const draftKey = d => JSON.stringify([(d.pins || []).map(p => [p.page, p.kind, p.note, p.x, p.y]), d.overall || '']);
 const store = path.join(base, '.pins'), draftFile = path.join(store, name + '.draft.json'), refsDir = path.join(store, name + '.refs');
 const bridgeFile = path.join(store, name + '.bridge.json'), contextFile = path.join(store, name + '.context.md');
 const readJson = f => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; } };
@@ -386,6 +389,7 @@ const macros = () => {
       carried,
     }));
     fs.rmSync(draftFile, { force: true });
+    sentKey = draftKey({ pins, overall });
     return { out: path.join(dir, 'notes.md'), md };
   }
 
@@ -442,7 +446,9 @@ const macros = () => {
     // The tab closed. If it doesn't come back (a reload does), stop, so a waiting agent isn't left hanging.
     if (u.pathname === '/bye') { closing = setTimeout(() => { if (!saved) console.log('The reviewer closed the page without sending pins. Nothing new to act on.'); process.exit(0); }, 4000); return send('text/plain', ''); }
     if (u.pathname === '/draft') return body(d => {
-      if (d.pins.length || d.overall || Object.keys(d.ghosts || {}).length) { fs.mkdirSync(store, { recursive: true }); fs.writeFileSync(draftFile, JSON.stringify({ hash, ...d, pins: d.pins.map(p => ({ ...p, anchor: D.anchorOf(pages, p) })) })); }
+      // Pins that were just sent are not a draft. Without this, touching the page after Send brings them back as new pins next round.
+      if (sentKey && draftKey(d) === sentKey) fs.rmSync(draftFile, { force: true });
+      else if (d.pins.length || d.overall || Object.keys(d.ghosts || {}).length) { fs.mkdirSync(store, { recursive: true }); fs.writeFileSync(draftFile, JSON.stringify({ hash, ...d, pins: d.pins.map(p => ({ ...p, anchor: D.anchorOf(pages, p) })) })); }
       else fs.rmSync(draftFile, { force: true });
       send('application/json', '{}');
     });
@@ -457,10 +463,10 @@ const macros = () => {
     });
     if (u.pathname === '/rule') return body(d => send('application/json', JSON.stringify(rule(d))));
     if (u.pathname === '/agent') return body(d => {
-      const stepText = String(d.step ?? agentState.step ?? '').slice(0, 140);
+      const stepText = String(d.step ?? agentState.step ?? '').slice(0, 140), pin = Math.max(0, Math.min(99, parseInt(d.pin, 10) || 0));
       const prevSteps = Array.isArray(agentState.steps) ? agentState.steps : [];
       const steps = stepText && prevSteps.at(-1)?.text !== stepText
-        ? [...prevSteps.map(s => ({ ...s, done: true })), { text: stepText, phase: String(d.phase || 'editing'), done: d.phase === 'done' }]
+        ? [...prevSteps.map(s => ({ ...s, done: true })), { text: stepText, phase: String(d.phase || 'editing'), done: d.phase === 'done', pin }]
         : prevSteps.map((s, i) => i === prevSteps.length - 1 && d.phase === 'done' ? { ...s, done: true } : s);
       const files = Array.isArray(d.files)
         ? d.files.slice(0, 8).map(f => ({
@@ -471,7 +477,7 @@ const macros = () => {
         : (agentState.files || []);
       agentState = {
         step: stepText,
-        phase: String(d.phase || 'editing'),
+        phase: String(d.phase || 'editing'), pin,
         suggest: Array.isArray(d.suggest) ? d.suggest.map(String).filter(Boolean).slice(0, 6) : agentState.suggest,
         steps: steps.slice(-8),
         files,

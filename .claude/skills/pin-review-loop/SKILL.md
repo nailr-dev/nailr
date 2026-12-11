@@ -34,9 +34,11 @@ Send one update per real step. Do not send a stream of small ones.
 
 ```bash
 pin --notify <file> "Reading 4 pins" --phase=reading
-pin --notify <file> "Tightened header spacing" --phase=editing --file=report.html:+12:-4
+pin --notify <file> "Tightened header spacing" --phase=editing --pin=2 --file=report.html:+12:-4
 pin --notify <file> "Running checks" --phase=checking --suggest="Run --mobile next round"
 ```
+
+`--pin=N` names the pin this step works on. The tab lights that pin and sends its pulses there. Pass it on every edit step.
 
 `--suggest` puts a one-line tool or check suggestion in the human's waiting tray. Use it only when it fits this page.
 

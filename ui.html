@@ -15,7 +15,7 @@
   --recess:#060609; --raised:#08080C; --glass:rgba(4,4,7,.94); --grid:rgba(255,255,255,.02);
   --ink:#F4F4F6; --ink-2:rgba(244,244,246,.68); --ink-3:rgba(244,244,246,.42);
   --hair:rgba(255,255,255,.11); --line:rgba(255,255,255,.17); --rim:rgba(255,255,255,.18); --orb-bg:#040508;
-  --work-bar:linear-gradient(90deg, #00F5A0, #3FD2FB 50%, #1D6BFF, #00F5A0); --on-ink:#050507;
+  --work-bar:linear-gradient(90deg, #00F5A0, #3FD2FB 50%, #1D6BFF, #00F5A0); --on-ink:#050507; --hot:#FFFFFF;
   --fix:#FF7121; --ask:#FFB801; --keep:#68FF21; --cyan:#3FD2FB;
   --drift:#F365FF; --checks:#FFB801; --alarm:#FF3B5C;
   --cta-bg:#3FD2FB; --cta-ink:#000000; --pin-ink:#000000;
@@ -68,10 +68,14 @@ textarea { font:inherit; color:inherit; }
 #top { position:relative; z-index:8; height:var(--bar); display:flex; align-items:center; gap:8px; padding:0 10px 0 12px; background:var(--bar-bg); border-bottom:1px solid var(--hair); }
 /* Energy beam: only while the agent works. Its length is the agent phase; the tip breaks into grain. */
 #top::after { content:""; position:absolute; left:0; bottom:-1px; width:var(--beam, 30%); height:2px; opacity:0; pointer-events:none;
-  background:var(--work-bar); background-size:200% 100%; filter:drop-shadow(0 0 6px color-mix(in srgb, var(--cyan) 70%, transparent));
+  background:linear-gradient(90deg, transparent calc(100% - 64px), var(--hot) calc(100% - 38px)), var(--work-bar); background-size:100% 100%, 200% 100%; filter:drop-shadow(0 0 6px color-mix(in srgb, var(--cyan) 70%, transparent));
   -webkit-mask-image:linear-gradient(90deg, #000 calc(100% - 36px), transparent calc(100% - 36px)), repeating-linear-gradient(90deg, #000 0 2px, transparent 2px 5px); mask-image:linear-gradient(90deg, #000 calc(100% - 36px), transparent calc(100% - 36px)), repeating-linear-gradient(90deg, #000 0 2px, transparent 2px 5px);
   transition:opacity var(--t-in) var(--ease), width 900ms var(--ease); }
-#top.working::after { opacity:1; animation:bar-flow 3.2s linear infinite; }
+#top.working::after { opacity:1; animation:bar-flow 2.2s linear infinite, beam-glow 2.4s ease-in-out infinite; }
+#top::before { content:""; position:absolute; z-index:1; left:0; bottom:-1px; width:var(--beam, 30%); height:2px; opacity:0; pointer-events:none; background:linear-gradient(90deg, transparent, var(--hot)) no-repeat; background-size:44px 100%; transition:width 900ms var(--ease); }
+#top.working::before { opacity:1; animation:beam-spark 1.15s linear infinite; }
+@keyframes beam-spark { from { background-position:-44px 0; } to { background-position:calc(100% + 44px) 0; } }
+@keyframes beam-glow { 0%, 100% { filter:drop-shadow(0 0 3px color-mix(in srgb, var(--cyan) 55%, transparent)); } 50% { filter:drop-shadow(0 0 11px var(--cyan)) brightness(1.25); } }
 
 /* Top-left file + round history trigger */
 #file { flex:none; max-width:30%; height:30px; padding:0 6px; border-radius:3px; display:inline-flex; align-items:center; gap:6px; background:transparent; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font:600 12.5px/1 var(--sans); letter-spacing:-.015em; transition:background var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease), color var(--t-fast) var(--ease), transform 70ms ease-out; }
@@ -83,14 +87,15 @@ textarea { font:inherit; color:inherit; }
 #file[aria-expanded="true"] #round { color:var(--cyan); box-shadow:inset 0 0 0 1px var(--cyan); }
 #file[aria-expanded="true"] .chev { opacity:1; transform:rotate(180deg); }
 
-#status { flex:1; min-width:0; margin:0; text-align:left; color:var(--ink-3); font:400 12px/1 var(--sans); letter-spacing:-.01em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:flex; align-items:center; justify-content:flex-start; }
+#status { flex:0 1 auto; min-width:0; margin:0; text-align:left; color:var(--ink-3); font:400 12px/1 var(--sans); letter-spacing:-.01em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:flex; align-items:center; justify-content:flex-start; }
+/* Signal strip: the live middle of the bar. Calm when idle, a pulse per pin, full energy while the agent works. */
+#sig { flex:1 1 0; min-width:0; height:30px; align-self:center; margin:0 18px 0 14px; image-rendering:pixelated; pointer-events:none; filter:drop-shadow(0 0 5px color-mix(in srgb, var(--cyan) 38%, transparent)); transition:filter 600ms var(--ease); }
+.working #sig { filter:drop-shadow(0 0 10px color-mix(in srgb, var(--cyan) 70%, transparent)) brightness(1.1); }
+.light #sig, .light .working #sig { filter:none; }
+@media (max-width:900px) { #sig { visibility:hidden; } }
 #status.alarm { color:var(--alarm); font-weight:500; }
-.st-pill { position:relative; display:inline-flex; align-items:center; gap:8px; height:30px; padding:0 11px; border-radius:5px;
-  background:var(--cell); color:var(--ink);
-  box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--cyan) 42%, var(--hair));
-  transition:transform 70ms ease-out, box-shadow var(--t-fast) var(--ease), background var(--t-fast); }
-.st-pill:active { transform:scale(.98); }
-@media (hover:hover) { .st-pill:hover { box-shadow:inset 0 0 0 1px var(--cyan); } }
+.st-pill { position:relative; display:inline-flex; align-items:center; gap:10px; height:30px; padding:0; color:var(--ink); }
+.st-pill .st-time { height:18px; padding:0 5px; border-radius:2px; display:inline-flex; align-items:center; color:var(--cyan); box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--cyan) 60%, transparent); }
 #orb { flex:none; align-self:flex-end; width:64px; height:var(--bar); margin:0 4px 0 6px; display:grid; place-items:end center; cursor:pointer; }
 #top-orb { width:64px; height:48px; display:block; image-rendering:pixelated; transition:filter 700ms var(--ease); }
 #orb.kick #top-orb { filter:drop-shadow(0 0 7px color-mix(in srgb, var(--g, var(--cyan)) 70%, transparent)); transition-duration:120ms; }
@@ -145,7 +150,11 @@ textarea { font:inherit; color:inherit; }
   background-color:var(--paper);
   background-image:linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
   background-size:36px 36px; }
-#stage { padding:28px 36px 76px; }
+#stage { padding:28px 36px 76px; transform-origin:0 0; transition:transform 480ms var(--ease); }
+/* Pixel effects layer: every beam that crosses the window is drawn here at half resolution (VISUAL RULES 2). */
+.fx { position:absolute; inset:0; width:100%; height:100%; z-index:13; pointer-events:none; image-rendering:pixelated; }
+#fx-glow { filter:blur(9px) saturate(1.5); mix-blend-mode:screen; opacity:.95; }
+.light #fx-glow { display:none; }
 #paper { position:relative; width:calc(var(--pw, 760px) * var(--zoom, 1)); max-width:100%; margin:0 auto; opacity:0; transition:--f 220ms var(--ease), opacity var(--t-in) var(--ease); }
 #paper.in { opacity:1; }
 #paper.drag { transition:none; }
@@ -181,25 +190,70 @@ textarea { font:inherit; color:inherit; }
 @keyframes corner-lock { from { opacity:0; transform:scale(1.6); } }
 
 /* Pin stamps: borderless high-contrast architectural chips with pure elevation */
-.pin { position:absolute; z-index:3; min-width:24px; height:21px; padding:0 6px; margin:-10.5px 0 0 -12px; border-radius:4px; display:grid; place-items:center; font:600 11px/1 var(--mono); letter-spacing:.01em; font-variant-numeric:tabular-nums; background:var(--c); color:var(--pin-ink); box-shadow:0 2px 7px rgba(0,0,0,.26), 0 1px 2px rgba(0,0,0,.16); outline:1.5px solid transparent; outline-offset:2px; touch-action:none; transition:outline-color var(--t-fast) var(--ease), opacity var(--t-fast), transform var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease); }
+.pin { position:absolute; z-index:3; min-width:24px; height:21px; padding:0 6px; margin:-10.5px 0 0 -12px; border-radius:2px; display:grid; place-items:center; font:600 11px/1 var(--mono); letter-spacing:.01em; font-variant-numeric:tabular-nums; background:var(--c); color:var(--pin-ink); box-shadow:0 2px 7px rgba(0,0,0,.26), 0 1px 2px rgba(0,0,0,.16); outline:1.5px solid transparent; outline-offset:2px; touch-action:none; transition:outline-color var(--t-fast) var(--ease), opacity var(--t-fast), transform var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease); }
 @media (hover:hover) { .pin:hover { outline-color:color-mix(in srgb, var(--c) 72%, transparent); transform:translateY(-1px); box-shadow:0 4px 12px rgba(0,0,0,.30), 0 1px 3px rgba(0,0,0,.18); } }
 .pin.peek, .pin.sel { outline-color:var(--c); }
-.pin.old { --c:var(--cyan); background:#181B22; color:#F5F7FA; box-shadow:0 2px 7px rgba(0,0,0,.26), 0 1px 2px rgba(0,0,0,.18); }
+.pin.old { --c:var(--cyan); background:#0B0B0D; color:#F2F2F2; box-shadow:inset 0 0 0 1px var(--c); }
 .pin.broken { --c:var(--alarm); background:var(--alarm); color:#fff; box-shadow:0 2px 10px color-mix(in srgb, var(--alarm) 48%, rgba(0,0,0,.25)); }
 .pin.ok { opacity:.40; }
 .pin.ok-flash { --c:var(--keep) !important; background:var(--keep) !important; color:#000 !important; opacity:1 !important; animation:ok-lock 200ms var(--ease) 1; }
 .pin.fresh { animation:pin-in 210ms var(--ease-spring); }
-#paper.working .pin:not(.old) { animation:pin-work 2.2s ease-in-out infinite; }
+/* After Send a pin is a receipt: outlined, frame dimmed. Only the pin the agent is on is lit. */
+#paper.sent .pin:not(.old) { background:#0B0B0D; color:var(--c); box-shadow:inset 0 0 0 1px var(--c); }
+#paper.sent .wash:not(.old) { opacity:.45; }
+#paper.sent .wash.live { opacity:1; background:color-mix(in srgb, var(--c) 12%, transparent); box-shadow:inset 0 0 0 1px var(--c); overflow:hidden; }
+#paper.sent .wash.live .c { opacity:1; transform:none; animation:corner-breathe 900ms ease-in-out infinite; }
+#paper.sent .wash.live::after { content:""; position:absolute; left:0; right:0; top:0; height:14px; background:linear-gradient(180deg, transparent, color-mix(in srgb, var(--c) 50%, transparent)); animation:live-scan 770ms linear infinite; }
+#paper.sent .pin.live { background:var(--c); color:var(--pin-ink); box-shadow:0 0 12px color-mix(in srgb, var(--c) 70%, transparent); }
+@keyframes live-scan { from { transform:translateY(-14px); } to { transform:translateY(var(--h, 120px)); } }
+.pin.launch { animation:pin-launch 120ms ease-in-out; }
+.pin.flown, .pin-sub.flown { opacity:0 !important; transition:none; }
+@keyframes pin-launch { 50% { transform:scale(.75); } }
+.pin.old { display:flex; align-items:center; white-space:nowrap; }
+.pin.old em { font-style:normal; font-weight:500; letter-spacing:.04em; color:var(--c); margin-left:6px; }
+.pin.old em:empty { display:none; }
+.pin.old.k-ask, .wash.old.k-ask { --c:var(--ask); }
+.pin.old.broken em { color:#fff; }
+.pin.old.nil em { color:rgba(242,242,242,.5); }
+/* A round lands: the old page stays under the sweep line, frames are drawn node by node, badges slide in with their verdict. */
+#paper.landing .vel { clip-path:inset(var(--ly, 0px) 0 0 0); }
+#paper.landing .wash.old { opacity:0; background:transparent; box-shadow:none; transition:none; }
+#paper.landing .wash.old.hit { opacity:1; animation:wash-fill 500ms var(--ease) 520ms both; }
+#paper.landing .pin.old { opacity:0; transition:none; }
+#paper.landing .pin.old.hit { opacity:1; animation:badge-in 400ms var(--ease) 220ms both; }
+#paper.landing .wash.old .c { opacity:0; transform:scale(0); transition:none; }
+#paper.landing .wash.old.hit .c { animation:nd-pop 260ms var(--ease) both; }
+#paper.landing .wash.old.hit .c.tr { animation-delay:140ms; } #paper.landing .wash.old.hit .c.br { animation-delay:280ms; } #paper.landing .wash.old.hit .c.bl { animation-delay:420ms; }
+.wash .ln { position:absolute; background:var(--c); transform:scale(0); }
+.ln.t { left:0; top:0; width:100%; height:1px; transform-origin:left; } .ln.r { right:0; top:0; width:1px; height:100%; transform-origin:top; }
+.ln.b { right:0; bottom:0; width:100%; height:1px; transform-origin:right; } .ln.l { left:0; bottom:0; width:1px; height:100%; transform-origin:bottom; }
+.wash.hit .ln { animation:ln-draw 300ms var(--ease) both; } .wash.hit .ln.r { animation-delay:140ms; } .wash.hit .ln.b { animation-delay:280ms; } .wash.hit .ln.l { animation-delay:420ms; }
+@keyframes ln-draw { from { transform:scale(0); } to { transform:scale(1); } }
+@keyframes nd-pop { 0% { opacity:1; transform:scale(0); } 60% { opacity:1; transform:scale(1.7); } 100% { opacity:1; transform:scale(1); } }
+@keyframes wash-fill { from { background:color-mix(in srgb, var(--c) 22%, transparent); } to { background:color-mix(in srgb, var(--c) 5%, transparent); } }
+@keyframes badge-in { from { opacity:0; transform:translateX(-14px); } to { opacity:1; transform:none; } }
+.pin-reply { position:absolute; z-index:3; height:21px; display:block; line-height:21px; border-radius:2px; background:#0B0B0D; color:rgba(242,242,242,.72); font:450 11.5px/1 var(--sans); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; box-shadow:inset 0 0 0 1px rgba(255,255,255,.14); pointer-events:none; max-width:0; padding-inline:0; margin:0; transition:max-width 420ms var(--ease), padding 420ms var(--ease), opacity 300ms var(--ease); }
+.pin-reply.on { max-width:var(--mw, 320px); padding-inline:8px; }
+.pin-reply.off { opacity:0; }
+#round.roll { position:relative; overflow:hidden; color:var(--cyan); box-shadow:inset 0 0 0 1px var(--cyan); }
+#round.roll span { display:block; animation:r-out 350ms var(--ease) 500ms both; }
+#round.roll span + span { position:absolute; left:0; right:0; text-align:center; animation-name:r-in; }
+@keyframes r-out { to { transform:translateY(-20px); } }
+@keyframes r-in { from { transform:translateY(20px); } }
+#n-mx.land s { animation:cell-land 900ms var(--ease) both; animation-delay:calc(var(--i, 0) * 120ms + 700ms); }
+@keyframes cell-land { 0% { transform:scale(.4); } 30% { background:var(--cyan); box-shadow:0 0 9px var(--cyan); transform:scale(1.25); } 100% { transform:none; } }
+#status b { color:var(--ink); font-weight:500; }
 .pin-sub { position:absolute; z-index:3; width:12px; height:12px; margin:-6px 0 0 -6px; border-radius:3px; background:var(--c); box-shadow:0 2px 6px rgba(0,0,0,.30); transition:transform var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease); }
 .pin-sub::after { content:""; position:absolute; inset:3.5px; border-radius:1px; background:rgba(0,0,0,.55); }
 @media (hover:hover) { .pin-sub:hover { transform:scale(1.22); } }
 .pin-sub.sel, .pin-sub.peek { transform:scale(1.16); box-shadow:0 0 10px color-mix(in srgb, var(--c) 75%, transparent); }
 .wires { position:absolute; inset:0; width:100%; height:100%; z-index:2; pointer-events:none; overflow:visible; }
 .wires path { fill:none; stroke-linejoin:round; }
-.wires path.w-side { stroke:color-mix(in srgb, var(--c) 40%, #000); stroke-width:4.5; }
-.wires path.w-line { stroke:var(--c); stroke-width:3.5; filter:drop-shadow(0 0 5px color-mix(in srgb, var(--c) 55%, transparent)); stroke-dasharray:100; --len:100; animation:wire-draw 260ms var(--ease) both; }
-.wires path.w-plug { stroke:#fff; stroke-width:3.5; stroke-dasharray:0 89 5 100; }
-.wires rect.w-end { fill:var(--c); }
+/* Cables are beams (VISUAL RULES 2 and 3): flat, kind colour running to white-hot at the target, a dither trail beside them, square nodes at both ends. */
+.wires path.w-side { stroke:var(--c); stroke-width:3; stroke-dasharray:1.5 3.5; stroke-linecap:butt; opacity:.55; }
+.wires path.w-line { stroke-width:3; stroke-linecap:butt; filter:drop-shadow(0 0 5px color-mix(in srgb, var(--c) 55%, transparent)); stroke-dasharray:100; --len:100; animation:wire-draw 260ms var(--ease) both; }
+.wires path.w-plug { display:none; }
+.wires rect.w-end { fill:var(--c); stroke:#fff; stroke-width:1; }
 .wires rect.w-hole { fill:#07080B; }
 .wires.still path.w-line { animation:none; }
 #paper.diff .wash, #paper.diff .pin, #paper.diff .pin-sub, #paper.diff .wires { opacity:0; pointer-events:none; }
@@ -422,8 +476,19 @@ textarea { font:inherit; color:inherit; }
 /* Architectural Waiting / Proof Slip: ONE clean surface, hairline dividers, zero nested card boxes */
 #scrim { position:absolute; inset:0; z-index:11; background:rgba(0,0,0,.44); backdrop-filter:blur(4px); -webkit-backdrop-filter:blur(4px); opacity:0; transition:opacity var(--t-fast) var(--ease); }
 #scrim.on { opacity:1; transition-duration:var(--t-in); }
-#receipt { position:absolute; z-index:12; left:50%; bottom:24px; width:min(440px, calc(100% - 28px)); border-radius:10px; overflow:hidden; background:var(--raised); color:var(--ink); box-shadow:0 0 0 1px var(--hair), var(--shadow-pop); opacity:0; transform:translate(-50%, 14px) scale(.98); transition:opacity var(--t-fast) var(--ease), transform var(--t-fast) var(--ease); }
-#receipt.on { opacity:1; transform:translate(-50%, 0) scale(1); transition:opacity var(--t-delight) var(--ease), transform var(--t-delight) var(--ease); }
+#receipt { position:absolute; z-index:12; left:50%; bottom:24px; width:min(440px, calc(100% - 28px)); border-radius:6px; overflow:hidden; background:var(--raised); color:var(--ink); box-shadow:0 0 0 1px var(--hair), var(--shadow-pop); opacity:0; transform:translate(calc(-50% + var(--dx, 0px)), calc(14px + var(--dy, 0px))); transition:opacity var(--t-fast) var(--ease), transform var(--t-fast) var(--ease); }
+#receipt.on { opacity:1; transform:translate(calc(-50% + var(--dx, 0px)), var(--dy, 0px)); transition:opacity var(--t-delight) var(--ease), transform var(--t-delight) var(--ease); }
+/* Live card (agent connected, desktop): docks under the companion and unfolds from it. The page moves aside for it. */
+.rc-nd { display:none; position:absolute; z-index:2; width:5px; height:5px; margin:-2.5px; background:var(--cyan); }
+@media (min-width:761px) {
+  #receipt.live-work { left:16px; top:calc(var(--bar) + 14px); bottom:auto; width:392px; border-radius:0; overflow:visible; box-shadow:0 0 0 1px var(--line); opacity:1; clip-path:inset(-4px calc(100% - var(--ox, 180px)) 100% var(--ox, 180px)); transform:translate(var(--dx, 0px), calc(var(--dy, 0px) - 22px)); transition:clip-path 200ms var(--ease), transform 200ms var(--ease); }
+  #receipt.live-work.on { clip-path:inset(-4px); transform:translate(var(--dx, 0px), var(--dy, 0px)); transition:clip-path 480ms var(--ease), transform 480ms var(--ease); }
+  #receipt.live-work.dragging { transition:none; }
+  #receipt.live-work .rc-in { max-height:calc(100dvh - var(--bar) - 46px); overflow:hidden auto; opacity:0; transition:opacity 120ms var(--ease); }
+  #receipt.live-work.on .rc-in { opacity:1; transition:opacity 260ms var(--ease) 220ms; }
+  #receipt.live-work .rc-nd { display:block; }
+  #receipt.live-work .rc-beam, #receipt.live-work #rc-orb-box { display:none; }
+}
 .rc-beam { height:2px; background:var(--work-bar); background-size:200% 100%; }
 #receipt.live-work .rc-beam { width:var(--beam, 30%); transition:width 900ms var(--ease); -webkit-mask-image:linear-gradient(90deg, #000 calc(100% - 36px), transparent calc(100% - 36px)), repeating-linear-gradient(90deg, #000 0 2px, transparent 2px 5px); mask-image:linear-gradient(90deg, #000 calc(100% - 36px), transparent calc(100% - 36px)), repeating-linear-gradient(90deg, #000 0 2px, transparent 2px 5px); }
 #receipt.on .rc-beam { animation:beam-sweep 650ms var(--ease) 1; }
@@ -432,45 +497,66 @@ textarea { font:inherit; color:inherit; }
 .rc-in { padding:0; }
 
 /* Unified clean top header with live skin-aware 3D Bayer Dither Orb */
-.rc-head { display:flex; align-items:center; gap:12px; padding:16px 18px 14px; }
-.rc-orb-box { flex:none; width:48px; height:48px; border-radius:8px; overflow:hidden; background:var(--orb-bg); box-shadow:inset 0 0 0 1px var(--hair); display:grid; place-items:center; }
+.rc-head { display:flex; align-items:center; gap:12px; padding:16px 18px 14px; cursor:grab; touch-action:none; user-select:none; }
+#receipt.dragging { transition:none; }
+#receipt.dragging .rc-head { cursor:grabbing; }
+.rc-orb-box { flex:none; width:48px; height:48px; border-radius:2px; overflow:hidden; background:var(--orb-bg); box-shadow:inset 0 0 0 1px var(--hair); display:grid; place-items:center; }
 #rc-orb { width:48px; height:48px; display:block; image-rendering:pixelated; }
 .rc-head-info { flex:1; min-width:0; }
 .rc-head-row { display:flex; align-items:baseline; gap:8px; }
 .rc-head h2 { margin:0; font:600 15px/1.2 var(--sans); letter-spacing:-.02em; overflow-wrap:anywhere; }
 .rc-sub { margin:3px 0 0; color:var(--ink-3); font:450 11.5px/1.3 var(--sans); display:flex; align-items:center; gap:7px; flex-wrap:wrap; }
+#rc-phase { margin-left:auto; flex:none; height:18px; padding:0 5px; border-radius:2px; display:inline-flex; align-items:center; font:500 10.5px/1 var(--mono); text-transform:uppercase; letter-spacing:.04em; color:var(--cyan); box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--cyan) 60%, transparent); }
 .rc-sub .mono { font-family:var(--mono); font-size:11px; }
 
 /* Hairline-divided S-curve activity timeline (flat on surface, zero nested box!) */
+.rc-loop { padding:0 18px 14px; }
+.rc-loop .mat { margin:0 0 10px; gap:3px; }
+.rc-loop .mat s { width:10px; height:10px; }
+.rc-loop .mat s.on { background:var(--lit); box-shadow:0 0 7px var(--lit); animation:cell-on 300ms var(--ease) both; }
+.rc-loop .mat s.t0 { --lit:#00F5A0; } .rc-loop .mat s.t1 { --lit:var(--cyan); } .rc-loop .mat s.t2 { --lit:#1D6BFF; }
+.light .rc-loop .mat s.t0, .light .rc-loop .mat s.t2 { --lit:var(--ink); }
+@keyframes cell-on { from { transform:scale(.3); background:var(--hot); } }
+.rc-loop .mat { flex-wrap:nowrap; overflow:hidden; }
+.rc-loop .mat s { flex:none; }
+.rc-loop .mat s.e { animation:cell-scan 2.6s linear infinite; animation-delay:calc(var(--i) * 70ms); }
+@keyframes cell-scan { 0%, 70%, 100% { background:color-mix(in srgb, var(--ink) 9%, transparent); box-shadow:none; } 78% { background:var(--cyan); box-shadow:0 0 7px var(--cyan); } 86% { background:#1D6BFF; } }
+.rc-loop .h-kv { margin:0; justify-content:space-between; }
 .rc-flow { border-top:1px solid var(--hair); }
-.fl-head { width:100%; display:flex; align-items:center; gap:8px; padding:10px 18px; text-align:left; transition:background var(--t-fast); }
-@media (hover:hover) { .fl-head:hover { background:color-mix(in srgb, var(--ink) 3%, transparent); } }
-.fl-ico { flex:none; width:14px; height:14px; display:grid; place-items:center; color:var(--ink-2); }
-.fl-ico.spin svg { animation:fl-spin 3.4s linear infinite; }
-@keyframes fl-spin { to { transform:rotate(360deg); } }
-.fl-title { font:600 12.5px/1 var(--sans); letter-spacing:-.015em; color:var(--ink); }
-.fl-sec { font:500 11px/1 var(--mono); color:var(--ink-3); font-variant-numeric:tabular-nums; }
 .fl-diffs { display:inline-flex; align-items:center; gap:6px; font:500 11px/1 var(--mono); font-variant-numeric:tabular-nums; }
 .fl-chip.add { color:var(--keep); }
 .fl-chip.del { color:var(--alarm); }
-.fl-end { margin-left:auto; display:inline-flex; align-items:center; gap:8px; }
-.fl-state { font:500 11px/1 var(--sans); color:var(--ink-3); }
-.fl-chev { color:var(--ink-3); transition:transform var(--t-fast) var(--ease); }
-.fl-head[aria-expanded="true"] .fl-chev { transform:rotate(180deg); }
-.fl-body { position:relative; padding:0 18px 12px; max-height:208px; overflow:auto; }
+.fl-body { position:relative; padding:10px 18px 12px; max-height:234px; overflow:auto; }
 .fl-body[hidden] { display:none; }
 .fl-curve { display:block; height:13px; width:48px; overflow:visible; pointer-events:none; }
-.fl-curve path { fill:none; stroke:var(--line); stroke-width:1.25; stroke-linecap:round; }
-.fl-row { position:relative; display:flex; align-items:center; gap:8px; min-height:23px; padding-left:20px; font-size:12px; color:var(--ink-2); animation:row-in var(--t-in) var(--ease) both; animation-delay:var(--d, 0ms); }
+.fl-curve { animation:fl-open-c 260ms var(--ease) both; animation-delay:var(--d, 0ms); }
+.fl-curve.old { animation:none; }
+.fl-curve path { fill:none; stroke:var(--line); stroke-width:1; stroke-dasharray:1; stroke-dashoffset:0; animation:fl-draw 220ms var(--ease) both; animation-delay:var(--d, 0ms); }
+@keyframes fl-open-c { from { height:0; } }
+@keyframes fl-open { from { height:0; min-height:0; } to { height:23px; min-height:23px; } }
+/* A new step arrives as a beam: the slab shoots out, then leaves, and the text is behind it. */
+.fl-slab { position:absolute; left:20px; right:0; top:3px; bottom:3px; transform-origin:left; transform:scaleX(0); pointer-events:none; background:linear-gradient(90deg, var(--hot), var(--c) 18%, #1D6BFF);
+  -webkit-mask-image:linear-gradient(90deg, #000 86%, transparent 86%), conic-gradient(#000 25%, transparent 0 50%, #000 0 75%, transparent 0); -webkit-mask-size:100% 100%, 4px 4px; mask-image:linear-gradient(90deg, #000 86%, transparent 86%), conic-gradient(#000 25%, transparent 0 50%, #000 0 75%, transparent 0); mask-size:100% 100%, 4px 4px;
+  animation:fl-slab 620ms var(--ease) both; animation-delay:var(--d, 0ms); }
+@keyframes fl-slab { 0% { transform:scaleX(0); } 45% { transform:scaleX(1); } 100% { transform:translateX(100%) scaleX(0); } }
+@keyframes fl-text { 0%, 45% { clip-path:inset(0 100% 0 0); } 100% { clip-path:inset(0 0 0 0); } }
+.fl-row:not(.old) .fl-txt, .fl-row:not(.old) .fl-diffs { animation:fl-text 620ms var(--ease) both; animation-delay:var(--d, 0ms); }
+@keyframes fl-draw { from { stroke-dashoffset:1; } }
+@keyframes fl-grow { from { transform:scaleY(0); } }
+@keyframes fl-node { from { transform:scale(0); } }
+.fl-body.seen .fl-row.old, .fl-row.old::before, .fl-row.old .fl-node, .fl-curve.old path { animation:none; }
+.fl-row { position:relative; display:flex; align-items:center; gap:8px; min-height:23px; padding-left:20px; font-size:12px; color:var(--ink-2); overflow:hidden; animation:fl-open 300ms var(--ease) both; animation-delay:var(--d, 0ms); }
+.fl-row.old { animation:none; }
 .fl-row.nested { padding-left:38px; }
-.fl-row::before { content:""; position:absolute; left:24px; top:0; bottom:0; width:1.25px; background:var(--line); }
+.fl-row.nested .fl-slab { left:38px; }
+.fl-row::before { content:""; position:absolute; left:24px; top:0; bottom:0; width:1px; background:var(--line); transform-origin:top; animation:fl-grow 200ms var(--ease) both; animation-delay:var(--d, 0ms); }
 .fl-row.nested::before { left:42px; }
 .fl-row.first::before { top:50%; }
 .fl-row.last::before { bottom:50%; }
-.fl-node { position:absolute; left:21px; width:7px; height:7px; border-radius:50%; background:var(--c, var(--ink-2)); }
+.fl-node { position:absolute; left:21px; width:7px; height:7px; border-radius:0; background:var(--c, var(--ink-2)); animation:fl-node 180ms var(--ease) both; animation-delay:calc(var(--d, 0ms) + 80ms); }
 .fl-row.nested .fl-node { left:39px; }
 .fl-row.active { color:var(--ink); font-weight:600; }
-.fl-row.active .fl-node { background:var(--ink); box-shadow:0 0 0 3px color-mix(in srgb, var(--ink) 14%, transparent); animation:pulse-breath 1.8s ease-in-out infinite; }
+.fl-row.active .fl-node { background:var(--cyan); box-shadow:0 0 8px var(--cyan); }
 .fl-txt { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; padding-left:13px; }
 .fl-txt.mono { font:500 11.5px/1.2 var(--mono); }
 
@@ -484,7 +570,7 @@ textarea { font:inherit; color:inherit; }
 .rc-tab[aria-selected="true"]::after { content:""; position:absolute; left:0; right:0; bottom:-1px; height:1.5px; background:var(--ink); }
 .rc-pane { padding:12px 18px 14px; }
 .rc-qform { display:flex; gap:6px; }
-.rc-qform input { flex:1; min-width:0; height:30px; padding:0 10px; border:0; border-radius:5px; background:var(--cell); color:var(--ink); font:450 12.5px/1 var(--sans); box-shadow:inset 0 0 0 1px var(--hair); outline:0; transition:box-shadow var(--t-fast); }
+.rc-qform input { flex:1; min-width:0; height:30px; padding:0 10px; border:0; border-radius:2px; background:var(--cell); color:var(--ink); font:450 12.5px/1 var(--sans); box-shadow:inset 0 0 0 1px var(--hair); outline:0; transition:box-shadow var(--t-fast); }
 .rc-qform input:focus { box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--ink) 40%, transparent); }
 .rc-qform input::placeholder { color:var(--ink-3); }
 .rc-qlist { display:flex; flex-direction:column; margin-top:8px; max-height:92px; overflow:auto; }
@@ -507,7 +593,7 @@ textarea { font:inherit; color:inherit; }
 .rc-rec-t b { display:block; font:500 12px/1.3 var(--sans); color:var(--ink); }
 .rc-rec-t span { display:block; font:400 11.5px/1.35 var(--sans); color:var(--ink-3); }
 .rc-rec .btn { flex:none; height:24px; padding:0 8px; font:500 10.5px/1 var(--mono); }
-.rc-foot { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:11px 18px; border-top:1px solid var(--hair); background:color-mix(in srgb, var(--recess) 45%, transparent); }
+.rc-foot { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:11px 18px; border-top:1px solid var(--hair); }
 .rc-path-inline { flex:1; min-width:0; font:400 10.5px/1.2 var(--mono); color:var(--ink-3); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; user-select:text; }
 .rc-acts { flex:none; display:flex; align-items:center; gap:6px; }
 .rc-static { padding:0 18px 14px; }
@@ -575,6 +661,7 @@ textarea { font:inherit; color:inherit; }
 @media (prefers-reduced-motion:reduce) {
   *, *::before, *::after { transition-duration:1ms !important; animation:none !important; }
   .rc-mat s { opacity:1 !important; transform:none !important; }
+  .fl-slab { display:none; }
 }
 </style>
 <link id="skin" rel="stylesheet" href="skins/default.css">
@@ -585,6 +672,7 @@ textarea { font:inherit; color:inherit; }
     <button id="file" type="button" aria-expanded="false" aria-controls="hist" title="Round history (H)"><span id="name">Pin Quiver</span><span id="round"></span><svg class="chev" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2.2 3.6L5 6.4l2.8-2.8" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     <span id="orb" aria-hidden="true"><canvas id="top-orb" width="32" height="24"></canvas></span>
     <p id="status" role="status"></p>
+    <canvas id="sig" aria-hidden="true"></canvas>
     <div id="bar-r">
       <button class="cell" id="t-broken" title="Jump to broken Keep" hidden><i class="sq"></i><span id="broken-lab">1 Keep broken</span></button>
       <button class="cell" id="t-radar" style="--c:var(--drift)" aria-pressed="false" title="Unrequested changes since last round (D / R)" hidden><i class="sq"></i>Drift</button>
@@ -618,24 +706,20 @@ textarea { font:inherit; color:inherit; }
     <input type="file" id="file-in" accept="image/*" hidden>
   </section>
 
-  <div id="scrim" hidden></div>
-  <section id="receipt" role="dialog" aria-modal="true" aria-labelledby="rc-name" hidden>
+  <section id="receipt" role="dialog" aria-labelledby="rc-name" hidden>
+    <i class="rc-nd" style="left:0;top:0"></i><i class="rc-nd" style="left:100%;top:0"></i><i class="rc-nd" style="left:0;top:100%"></i><i class="rc-nd" style="left:100%;top:100%"></i>
     <div class="rc-beam"></div>
     <div class="rc-in">
       <header class="rc-head">
         <div class="rc-orb-box" id="rc-orb-box" hidden><canvas id="rc-orb" width="26" height="26" aria-hidden="true"></canvas></div>
         <div class="rc-head-info">
-          <div class="rc-head-row"><h2 id="rc-name"></h2><span class="badge ok" id="rc-stamp" hidden>Saved</span></div>
+          <div class="rc-head-row"><h2 id="rc-name"></h2><span class="badge ok" id="rc-stamp" hidden>Saved</span><span id="rc-phase" hidden>Reading</span></div>
           <p class="rc-sub" id="rc-sub"></p>
         </div>
         <button class="p-ico" id="rc-x" type="button" aria-label="Close"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/></svg></button>
       </header>
+      <div class="rc-loop" id="rc-loop" hidden></div>
       <div class="rc-flow" id="rc-flow" hidden>
-        <button class="fl-head" id="fl-head" type="button" aria-expanded="true">
-          <span class="fl-title" id="fl-title">Activity</span>
-          <span class="fl-diffs" id="fl-diffs"></span>
-          <span class="fl-end"><span class="fl-state" id="fl-state">Running</span><span class="fl-sec" id="fl-sec">0s</span><svg class="fl-chev" width="11" height="11" viewBox="0 0 10 10" aria-hidden="true"><path d="M2.2 3.6L5 6.4l2.8-2.8" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
-        </button>
         <div class="fl-body" id="fl-body"></div>
       </div>
       <div class="rc-tray" id="rc-tray" hidden>
@@ -657,11 +741,13 @@ textarea { font:inherit; color:inherit; }
       </footer>
     </div>
   </section>
+  <div id="scrim" hidden></div>
 
   <section id="keys" role="dialog" aria-modal="true" aria-label="Keyboard shortcuts" hidden>
     <div class="k-head"><span class="p-title">Keyboard shortcuts</span><div class="p-head-end"><button class="p-ico" id="k-close" aria-label="Close shortcuts"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/></svg></button></div></div>
     <div class="k-grid" id="k-grid"></div>
   </section>
+  <canvas class="fx" id="fx-glow" aria-hidden="true"></canvas><canvas class="fx" id="fx" aria-hidden="true"></canvas>
 </div></div>
 
 <script>
@@ -690,7 +776,9 @@ let kind = 'fix', sheets = [], boxes = [], current = null, overall = '', info = 
 let mode = null;
 let rules = 0, wipe = false, wipeF = .5, diff = false, diffOpenedWipe = false, blinking = false, zoom = 1, skin = 'default', notices = [], lastSave = null, peek = null, popRaf = 0, histOpen = false, popDragged = false;
 let listFilter = 'all', lastDeleted = null, toastTimer = null, keysOpen = false, hovers = [], wireSvgs = [], sending = false, sentAt = 0, workTimer = null;
-let rcTab = 'next', agentStep = '', agentPhase = 'reading', agentSuggest = [], agentSteps = [], agentFiles = [], flowOpen = true;
+let rcTab = 'next', agentStep = '', agentPhase = 'reading', agentSuggest = [], agentSteps = [], agentFiles = [], agentPin = 0;
+let livePin = null, landing = false, landMsg = '';
+const flown = new Set();
 const storeJson = {
   get(k, fb) { try { const v = localStorage.getItem('pq.' + k); return v ? JSON.parse(v) : fb; } catch { return fb; } },
   set(k, v) { try { localStorage.setItem('pq.' + k, JSON.stringify(v)); } catch {} },
@@ -1021,20 +1109,31 @@ function drawWires() {
   const cen = { x: pts.reduce((a, p) => a + p.x, 0) / pts.length, y: pts.reduce((a, p) => a + p.y, 0) / pts.length };
   const q = { x: Math.min(box.r, Math.max(box.l, cen.x)), y: Math.min(box.b, Math.max(box.t, cen.y)) };
   if (docked && q.x === cen.x && q.y === cen.y) docked = false;          // targets sit under the card: fall back to the badge
-  const horiz = Math.abs(cen.x - q.x) > Math.abs(cen.y - q.y);          // true: cables leave the left or right side
-  const n = docked ? (horiz ? { x: Math.sign(cen.x - q.x), y: 0 } : { x: 0, y: Math.sign(cen.y - q.y) }) : null;
-  const order = pts.map((p, i) => i).sort((a, b) => horiz ? pts[a].y - pts[b].y : pts[a].x - pts[b].x);   // sorted, so cables never cross at the card
+  // Each cable leaves the card side that faces its own target, so no cable wraps around the card.
+  const sideOf = t => {
+    const gx = t.x < box.l ? box.l - t.x : t.x > box.r ? t.x - box.r : 0, gy = t.y < box.t ? box.t - t.y : t.y > box.b ? t.y - box.b : 0;
+    return gx >= gy ? (t.x < box.l ? 'l' : 'r') : (t.y < box.t ? 't' : 'b');
+  };
+  const sides = pts.map(sideOf), groups = { l: [], r: [], t: [], b: [] };
+  pts.forEach((t, i) => groups[sides[i]].push(i));
+  for (const k in groups) groups[k].sort((a, b) => k === 'l' || k === 'r' ? pts[a].y - pts[b].y : pts[a].x - pts[b].x);   // sorted, so cables never cross at the card
+  const order = pts.map((p, i) => i);
   const f = v => v.toFixed(1);
   let out = '';
   order.forEach((pi, slot) => {
     const t = pts[pi];
-    let o, d;
+    let o, d, port = '';
     if (docked) {
-      const off = (slot - (pts.length - 1) / 2) * 10;
-      o = horiz ? { x: n.x > 0 ? box.r : box.l, y: Math.min(box.b - 12, Math.max(box.t + 12, q.y + off)) }
-                : { x: Math.min(box.r - 12, Math.max(box.l + 12, q.x + off)), y: n.y > 0 ? box.b : box.t };
+      // Each cable gets its own port on the card edge. Clamp the whole fan, not each cable, so ports never stack.
+      const sd = sides[pi], g = groups[sd], horiz = sd === 'l' || sd === 'r', n = { x: sd === 'l' ? -1 : sd === 'r' ? 1 : 0, y: sd === 't' ? -1 : sd === 'b' ? 1 : 0 };
+      const gap = 16, half = (g.length - 1) / 2 * gap, off = (g.indexOf(pi) - (g.length - 1) / 2) * gap;
+      const mid = (v, lo, hi) => lo > hi ? (lo + hi) / 2 : Math.min(hi, Math.max(lo, v));
+      const gc = g.reduce((a, i) => a + (horiz ? pts[i].y : pts[i].x), 0) / g.length;
+      o = horiz ? { x: (n.x > 0 ? box.r : box.l) + n.x * 4, y: mid(gc, box.t + 18 + half, box.b - 18 - half) + off }
+                : { x: mid(gc, box.l + 18 + half, box.r - 18 - half) + off, y: (n.y > 0 ? box.b : box.t) + n.y * 4 };
+      port = `<rect class="w-end" x="${f(o.x - 3.5)}" y="${f(o.y - 3.5)}" width="7" height="7"/>`;
       // Leave the card straight out, then bend and run into the target from the side, like a cable laid on a desk.
-      const dx = t.x - o.x, dy = t.y - o.y, out = Math.max(0, dx * n.x + dy * n.y), h = Math.min(120, 22 + out * .6);
+      const dx = t.x - o.x, dy = t.y - o.y, out = Math.max(0, dx * n.x + dy * n.y), h = Math.min(140, 44 + out * .6);
       const run = Math.min(90, Math.abs(horiz ? dy : dx) * .5), sg = Math.sign(horiz ? dy : dx) || 1;
       const c2 = horiz ? { x: t.x, y: t.y - sg * run } : { x: t.x - sg * run, y: t.y + Math.min(10, run * .12) };
       d = `M${f(o.x)},${f(o.y)} C${f(o.x + n.x * h)},${f(o.y + n.y * h)} ${f(c2.x)},${f(c2.y)} ${f(t.x)},${f(t.y)}`;
@@ -1044,7 +1143,9 @@ function drawWires() {
       if (Math.hypot(dx, dy) < 14) return;
       d = `M${f(o.x)},${f(o.y)} C${f(o.x + dx * .5)},${f(o.y)} ${f(t.x - dx * .15)},${f(t.y - dy * .5)} ${f(t.x)},${f(t.y)}`;
     }
-    out += `<path class="w-side" transform="translate(1.6 2.2)" d="${d}"/><path class="w-line" pathLength="100" d="${d}"/><path class="w-plug" pathLength="100" d="${d}"/><rect class="w-end" x="${f(t.x - 5.5)}" y="${f(t.y - 5.5)}" width="11" height="11" rx="2.5"/><rect class="w-hole" x="${f(t.x - 2)}" y="${f(t.y - 2)}" width="4" height="4"/>`;
+    const gid = `wg${pi}`;
+    out += `<linearGradient id="${gid}" gradientUnits="userSpaceOnUse" x1="${f(o.x)}" y1="${f(o.y)}" x2="${f(t.x)}" y2="${f(t.y)}"><stop offset="0" style="stop-color:var(--c)"/><stop offset=".7" style="stop-color:var(--c)"/><stop offset="1" style="stop-color:color-mix(in srgb, var(--c) 25%, #fff)"/></linearGradient>`
+      + `<path class="w-side" transform="translate(0 4.5)" d="${d}"/><path class="w-line" pathLength="100" stroke="url(#${gid})" d="${d}"/>${port}<rect class="w-end" x="${f(t.x - 3.5)}" y="${f(t.y - 3.5)}" width="7" height="7"/>`;
   });
   const key = `${pins.indexOf(active)}:${active.kind}:${pts.length}:${docked}`;
   svg.classList.toggle('still', key === wireKey);                        // redraws on scroll or drag must not replay the draw-in
@@ -1062,6 +1163,31 @@ function applyPeek() {
 }
 function setPeek(p) { if (peek !== p) { peek = p; applyPeek(); } }
 
+// How much of this rectangle (sheet pixels) lies on other elements: 0 is a free spot, Infinity is off the sheet.
+// The pinned element, what contains it and what is inside it do not count. With andBox, the pinned element counts too.
+function coverOf(page, box, x, y, w, h, W, H, andBox) {
+  if (x < 2 || y < 2 || x + w > W - 2 || y + h > H - 2) return Infinity;
+  const e = 1e-4, lap = b => Math.max(0, Math.min(x + w, (b[0] + b[2]) * W) - Math.max(x, b[0] * W)) * Math.max(0, Math.min(y + h, (b[1] + b[3]) * H) - Math.max(y, b[1] * H));
+  let sum = andBox ? lap([box.x, box.y, box.w, box.h]) * 4 : 0;
+  for (const b of boxes[page] || []) {
+    if (b[0] <= box.x + e && b[1] <= box.y + e && b[0] + b[2] >= box.x + box.w - e && b[1] + b[3] >= box.y + box.h - e) continue;
+    if (b[0] >= box.x - e && b[1] >= box.y - e && b[0] + b[2] <= box.x + box.w + e && b[1] + b[3] <= box.y + box.h + e) continue;
+    sum += lap(b);
+  }
+  return sum;
+}
+// A badge never covers the element under review. Around the box there are six spots. It takes the one that covers the least
+// of the other elements: a result badge tries above the corner first, a new pin the left side.
+function badgeSpot(page, box, sw, sheet, result) {
+  const W = sheet.clientWidth || 760, H = sheet.clientHeight || 1000, bx = box.x * W, by = box.y * H, bw = box.w * W, bh = box.h * H;
+  const spots = [
+    { ax:0, ay:0, ml:-sw - 7, mt:-10.5 }, { ax:0, ay:0, ml:0, mt:-26 }, { ax:0, ay:1, ml:0, mt:5 },
+    { ax:1, ay:0, ml:-sw, mt:-26 }, { ax:1, ay:0, ml:7, mt:-10.5 }, { ax:1, ay:1, ml:-sw, mt:5 },
+  ];
+  let best = spots[1], least = Infinity;
+  for (const i of result ? [1, 0, 2, 3, 4, 5] : [0, 1, 2, 3, 4, 5]) { const sp = spots[i], c = coverOf(page, box, bx + bw * sp.ax + sp.ml, by + bh * sp.ay + sp.mt, sw, 21, W, H); if (c < least) { least = c; best = sp; } }
+  return best;
+}
 function draw(fresh) {
   document.querySelectorAll('.wash,.pin,.pin-sub').forEach(n => n.remove());
   const taken = {};
@@ -1069,16 +1195,19 @@ function draw(fresh) {
     const sheet = sheets[p.page]; if (!sheet) return;
     const box = spot(p), sel = p === current ? ' sel' : '', o = box || p, key = [p.page, o.x, o.y].join();
     let wash = null;
-    if (box) { wash = el('div', `wash ${look}${sel}${fresh === p && !still.matches ? ' fresh' : ''}`); wash.innerHTML = CORNERS; place(wash, box); sheet.append(wash); }
-    const b = el('button', `pin ${look}${sel}${fresh === p && !still.matches ? ' fresh' : ''}`, label);
+    const isOld = look.startsWith('old'), verdict = isOld ? verdictOf(p) : '', nil = /^(UN|NO|CH)/.test(verdict) ? ' nil' : '', liveCls = p === livePin ? ' live' : '';
+    if (box) { wash = el('div', `wash ${look}${sel}${liveCls}${fresh === p && !still.matches ? ' fresh' : ''}`); wash.innerHTML = CORNERS + (landing && isOld ? LINES : ''); place(wash, box); sheet.append(wash); if (liveCls) wash.style.setProperty('--h', wash.offsetHeight + 'px'); }
+    const b = el('button', `pin ${look}${nil}${sel}${liveCls}${flown.has(p) ? ' flown' : ''}${fresh === p && !still.matches ? ' fresh' : ''}`, label);
+    if (isOld) b.innerHTML = `${esc(label)}<em>${landing ? '' : verdict}</em>`;
     b.style.left = pct(o.x); b.style.top = pct(o.y); b.setAttribute('aria-label', text);
     b.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') setPeek(p); });
     b.addEventListener('pointerleave', () => setPeek(null));
-    const off = taken[key] || 0, sw = label.length > 3 ? 48 : label.length > 2 ? 42 : 26;
+    const off = taken[key] || 0, sw = isOld ? Math.round((label.length + verdict.length) * 6.9 + 20) : label.length > 3 ? 48 : label.length > 2 ? 42 : 26;
     taken[key] = off + sw + 5;
     if (box) {
-      const sheetW = sheet.clientWidth || 760, inside = o.x * sheetW < sw + off + 10;
-      Object.assign(b.style, inside ? { marginLeft: 4 + off + 'px', marginTop: '4px' } : { marginLeft: -(sw + 7) - off + 'px', marginTop: '0px' });
+      // A badge never covers the element under review, and it takes the first spot that covers no other element.
+      const sp = badgeSpot(p.page, box, sw, sheet, isOld);
+      b.style.left = pct(box.x + box.w * sp.ax); b.style.top = pct(box.y + box.h * sp.ay); b.style.marginLeft = sp.ml + (sp.ml < 0 ? -off : off) + 'px'; b.style.marginTop = sp.mt + 'px';
     } else b.style.marginLeft = -(sw / 2) + off + 'px';
     sheet.append(b);
     const extraNodes = [];
@@ -1106,7 +1235,7 @@ function draw(fresh) {
   old.forEach(o => {
     if (o.state === 're') return;
     const lbl = o.extra?.length ? `${oldId(o)}×${o.extra.length + 1}` : oldId(o);
-    const b = put(o, lbl, `old${o.keepBroken ? ' broken' : ''}${o.state === 'ok' ? ' ok' : ''}`, `Round ${o.originRound} note ${o.origN ?? o.n}, ${WHAT[o.kind]}: ${o.note || 'no note'}`);
+    const b = put(o, lbl, `old${o.kind === 'ask' ? ' k-ask' : ''}${o.keepBroken ? ' broken' : ''}${o.state === 'ok' ? ' ok' : ''}`, `Round ${o.originRound} note ${o.origN ?? o.n}, ${WHAT[o.kind]}: ${o.note || 'no note'}`);
     if (b) { b.onpointerdown = e => e.stopPropagation(); b.onclick = () => select(o); }
   });
   pins.forEach((p, i) => {
@@ -1139,6 +1268,9 @@ function controls() {
   if ($('#n-mx').dataset.k !== mx) { $('#n-mx').dataset.k = mx; $('#n-mx').innerHTML = mx; }
 }
 
+// The one-word result on an earlier-round badge. It reports what was measured: a reply, changed pixels or text, a held or broken Keep.
+const verdictOf = o => o.state === 'ok' ? 'OK' : o.keepBroken ? 'BROKEN' : o.kind === 'keep' ? (o.visualChanged === false ? 'HELD' : 'CHECK') : o.kind === 'ask' ? (o.reply ? 'ANSWERED' : 'NO REPLY') : (o.unchanged === false || o.visualChanged ? 'FIXED' : 'UNCHANGED');
+const LINES = `<i class="ln t"></i><i class="ln r"></i><i class="ln b"></i><i class="ln l"></i>`;
 function proofOf(o) {
   if (o.keepBroken) return ['alarm', 'Keep broken: this area changed since you pinned it.'];
   if (o.kind === 'keep') return o.visualChanged === false ? ['good', 'Holding: this area looks the same as when you pinned it.'] : ['', 'The picture here could not be compared. Check it by eye.'];
@@ -1216,7 +1348,7 @@ function renderPop(openAnim = false) {
       <div class="p-head-end">${close}</div>`;
     const prevBlock = o ? `<div class="quote"><div class="q-meta">Follow up · ${roundOf(o)}</div><p>${esc(o.note)}${o.reply ? ` · Agent: ${esc(o.reply)}` : ''}</p></div>` : '';
     const kvLeft = multiCount
-      ? `<em>Linked: <strong>${multiCount} items</strong></em>Shift+click to add or remove`
+      ? `Shift+click to add or remove`
       : meta ? meta.split(' · ').map((v, i) => `<em>${i ? 'Size' : 'Element'}: <strong>${esc(v)}</strong></em>`).join('') : 'Type <strong>/</strong> for critiques';
     B.innerHTML = `${prevBlock}<div class="cmp">
       <div class="slash" id="slash" role="listbox" hidden></div>
@@ -1453,12 +1585,12 @@ function seqColors() {
 }
 function stopWorking() { clearInterval(workTimer); workTimer = null; }
 function startWorking() {
-  sentAt = Date.now();
-  stopWorking();
+  sentAt = Date.now(); agentPin = 0;
+  stopWorking(); workFX();
   workTimer = setInterval(() => {
     const secs = Math.max(0, Math.floor((Date.now() - sentAt) / 1000));
     const tStr = fmtElapsed(Date.now() - sentAt);
-    const elT = $('#status .st-time'), rcT = $('#rc-stage-clock'), flS = $('#fl-sec');
+    const elT = $('#status .st-time'), rcT = $('#rc-stage-clock'), flS = $('#rc-time');
     if (sent && waiting) {
       if (elT) elT.textContent = tStr;
       if (rcT) rcT.textContent = tStr;
@@ -1471,7 +1603,7 @@ function link() {
   const isWork = sending || (sent && waiting && !down && !first?.alarm);
   top.classList.toggle('working', isWork);
   document.documentElement.style.setProperty('--beam', sending ? '12%' : ({ reading:'30%', editing:'62%', checking:'88%', done:'100%' })[agentPhase] || '30%');
-  paper.classList.toggle('working', sent && waiting && !down);
+  paper.classList.toggle('working', sent && waiting && !down); paper.classList.toggle('sent', sent);
   if (isWork) {
     const n = pins.length + (overall.trim() ? 1 : 0);
     const msg = sending ? 'Sending notes…' : agentStep || `Agent working on ${n ? `${n} ${n === 1 ? 'note' : 'notes'}` : 'your review'}`;
@@ -1486,6 +1618,7 @@ function link() {
   stopWorking();
   SignalStrip.stop();
   const conn = demo ? 'Demo · Click anywhere to pin' : down ? 'Disconnected' : sent ? 'Saved · Paste path into your agent' : waiting ? 'Agent waiting · Click anywhere to pin' : 'Click or drag to pin';
+  if (landMsg && !first) { s.innerHTML = landMsg; s.title = ''; s.className = ''; return; }
   const text = first ? first.text : conn;
   s.textContent = text; s.title = text; s.className = down || first?.alarm ? 'alarm' : '';
 }
@@ -1616,7 +1749,7 @@ const skinInfo = name => SKIN_META[name] || { label: name.charAt(0).toUpperCase(
 function useSkin(name, persist = false) {
   const link = $('#skin'), next = `skins/${name}.css`;
   if (!link.getAttribute('href')?.endsWith(next)) { link.onload = () => pick(kind); link.href = next; }
-  skin = name;
+  skin = name; document.documentElement.classList.toggle('light', skinInfo(name).light);
   const list = info.skins?.length ? info.skins : Object.keys(SKIN_META);
   const nextName = list[(list.indexOf(name) + 1) % list.length];
   const cur = skinInfo(name), nxt = skinInfo(nextName);
@@ -1873,17 +2006,18 @@ async function send() {
   if (empty) { select(empty, true); notice(`Note ${pins.indexOf(empty) + 1} is empty. Write it, or delete it.`, true); return; }
   sending = true; controls(); link(); clearTimeout(timer);
   try {
-    const { marked, crops } = pictures();
+    const { marked, crops } = pictures(), fly = flight();
     const { path } = await call('/save', { marked, overall, checked:{ ok:old.filter(o => o.state === 'ok').map(o => o.n) }, pins:plain().map((p, i) => ({ ...p, crop:crops[i] })) });
     const line = `Read ${path} and act on each pin.`;
-    sending = false; sent = true; notices = notices.filter(m => !m.alarm); closePop(false);
+    await fly;
+    sending = false; sent = true; flown.clear(); notices = notices.filter(m => !m.alarm); closePop(false);
     if (waiting) startWorking();
-    controls(); link();
+    controls(); link(); draw();
     let copied = false;
     if (!waiting) try { await navigator.clipboard.writeText(line); copied = true; } catch {}
     receipt(path, line, copied);
   } catch {
-    sending = false; down = true; controls(); link();
+    sending = false; down = true; flown.clear(); controls(); link(); draw();
     notice('Not sent: the pin command has stopped. Copy your notes, or run the command again.', true); openList(true);
   }
 }
@@ -1892,10 +2026,205 @@ async function send() {
 // top bar (#top-orb) and the waiting card (#rc-orb). It leans toward the cursor like a weighted toy, looks at what you
 // pin, blinks, squashes when a pin lands, and says what it saw in the status line. Idle it is ink grey at ~20fps.
 // A pin tints it with that pin's colour for about a second. After Send it runs in full colour by agent phase.
+// Pixel beams (VISUAL RULES 2). A slab is flat, its colour runs along it, the head is hot and the tail breaks into Bayer dither.
+// Obsidian: mint to cyan to cobalt with a white head. Paper: ink to pigment blue with an ink head.
+const B4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + .5) / 16);
+const mix3 = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+const cl01 = v => Math.min(1, Math.max(0, v)), easeOut = x => 1 - Math.pow(1 - cl01(x), 4), easeIO = x => { x = cl01(x); return x < .5 ? 8 * x * x * x * x : 1 - Math.pow(-2 * x + 2, 4) / 2; };
+const hexRGB = h => { const m = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec((h || '').trim()); return m ? [parseInt(m[1], 16), parseInt(m[2], 16), parseInt(m[3], 16)] : null; };
+const isLight = () => skinInfo(skin).light;
+const beamHot = () => isLight() ? [15, 17, 21] : [240, 255, 252];
+const beamSpec = u => { const s = isLight() ? [[15, 17, 21], [0, 133, 199], [28, 60, 150]] : [[0, 245, 160], [0, 229, 255], [29, 107, 255]]; return u < .5 ? mix3(s[0], s[1], u * 2) : mix3(s[1], s[2], (u - .5) * 2); };
+function pixels(cv) {
+  const g = cv.getContext('2d'); let W = 0, H = 0, img = null, d = null;
+  return {
+    dirty: false, get W() { return W; }, get H() { return H; },
+    begin(w, h) { if (w !== W || h !== H) { W = cv.width = w; H = cv.height = h; img = g.createImageData(W, H); d = img.data; } else if (this.dirty) d.fill(0); this.dirty = false; },
+    px(x, y, c, dens = 1) { x |= 0; y |= 0; if (x < 0 || y < 0 || x >= W || y >= H || dens < B4[(y & 3) * 4 + (x & 3)]) return; const i = (y * W + x) * 4; d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; d[i + 3] = 255; this.dirty = true; },
+    slab(x0, x1, y0, y1, col, o = {}) {
+      const tail = o.tail ?? 14, hot = o.hot ?? 6, tex = o.tex ?? 1, n = Math.max(1, x1 - x0), hc = beamHot();
+      for (let x = Math.max(0, x0 | 0); x < Math.min(W, x1); x++) {
+        let c = col((x - x0) / n); const hd = hot ? (x1 - x) / hot : 1; if (hd < 1) c = mix3(hc, c, hd);
+        const dens = Math.min(1, (x - x0 + 1) / tail) * tex;
+        for (let y = y0; y < y1; y++) this.px(x, y, c, dens);
+      }
+    },
+    end() { if (img) g.putImageData(img, 0, 0); },
+  };
+}
+
+// Signal strip: three stacked slabs in the bar. Calm when idle, a pulse per pin, traffic while the agent works, one white shot on Send.
+const Meter = (() => {
+  const cv = $('#sig'), P = pixels(cv), pulses = [];
+  let last = 0, energy = 0, t = 0, fireAt = -1e9;
+  function frame(now) {
+    requestAnimationFrame(frame);
+    if (now - last < 33 || document.hidden) return;
+    const dt = Math.min(100, now - last); last = now;
+    const W = Math.floor(cv.clientWidth / 2);
+    if (W < 20) return;
+    P.dirty = true; P.begin(W, 15);
+    const work = $('#top').classList.contains('working'), sp = isLight() ? [[28, 60, 150], [0, 133, 199]] : [[29, 107, 255], [0, 229, 255]];
+    energy += ((work ? 1 : 0) - energy) * .06; t += dt * .001;
+    const e = .28 + energy * .72, tt = t * (.5 + energy * 1.4), X = u => Math.round(cl01(u) * W), S = Math.sin;
+    [[1, 5, .02 + S(tt * .7) * .02, .30 + e * .34 + S(tt * 1.1) * .04, 0], [5, 10, .10 + S(tt * .5 + 2) * .03, .46 + e * .5 + S(tt * .8 + 1) * .04, .3], [9, 14, 0, .24 + e * .52 + S(tt * .9 + 4) * .05, .08]]
+      .forEach(([y0, y1, a, b, sh], k) => P.slab(X(a), X(b), y0, y1, u => k === 1 ? mix3(sp[0], sp[1], u) : beamSpec(cl01(u * .85 + sh)), { tail: k === 1 ? 26 : 12, hot: k === 1 ? 0 : 8, tex: k === 1 ? .78 : 1 }));
+    if (energy > .05) for (let k = 0; k < 5; k++) { const ph = (t * (.55 + k * .13) + k * .37) % 1, x = -30 + ph * (W + 60), y = 1 + (k * 5) % 13; P.slab(x - 22 - k * 3, Math.min(W, x), y, y + 2, beamHot, { tail: 18, hot: 0, tex: energy }); }
+    for (const p of pulses) p.x += dt * .0011;
+    while (pulses.length && pulses[0].x > 1.2) pulses.shift();
+    for (const p of pulses) P.slab(Math.round((p.x - .09) * W), Math.round(p.x * W), 5, 10, () => p.rgb, { tail: 12, hot: 4 });
+    const f = (now - fireAt) / 520; if (f > 0 && f < 1) P.slab(0, easeOut(f) * W, 0, 15, beamHot, { tail: 60 * f + 4, hot: 0, tex: 1 - f * .7 });
+    P.end();
+    if (still.matches) last = Infinity;                             // reduced motion: one still frame
+  }
+  requestAnimationFrame(frame);
+  return { pulse(rgb) { if (rgb && !still.matches) pulses.push({ x: -.1, rgb }); }, fire() { fireAt = performance.now(); } };
+})();
+
+// The effects layer over the whole window. A job draws one frame and returns false when it is finished. No jobs: no frames.
+const FX = (() => {
+  const cv = $('#fx'), glow = $('#fx-glow'), gg = glow.getContext('2d'), P = pixels(cv), win = $('#win');
+  let jobs = [], raf = 0, wasDirty = false;
+  function frame(now) {
+    raf = 0;
+    const r = win.getBoundingClientRect(), W = Math.ceil(r.width / 2), H = Math.ceil(r.height / 2);
+    P.begin(W, H);
+    jobs = jobs.filter(j => j(now) !== false);
+    if (P.dirty || wasDirty) {
+      P.end();
+      if (!isLight()) { if (glow.width !== W || glow.height !== H) { glow.width = W; glow.height = H; } gg.clearRect(0, 0, W, H); gg.drawImage(cv, 0, 0); }
+    }
+    wasDirty = P.dirty;
+    if (jobs.length) raf = requestAnimationFrame(frame);
+  }
+  return {
+    P, add(job) { if (still.matches) return; jobs.push(job); if (!raf) raf = requestAnimationFrame(frame); },
+    // An element's box in effect pixels: half a CSS pixel, measured from the window's corner.
+    box(n) { const r = n.getBoundingClientRect(), w = win.getBoundingClientRect(); return { x: (r.left - w.left) / 2, y: (r.top - w.top) / 2, w: r.width / 2, h: r.height / 2, H: w.height / 2 }; },
+  };
+})();
+
+// A pin's lane: badge, the gutter left of the page, up, along under the bar, the companion. Right angles only, like a circuit trace.
+function laneOf(p, i) {
+  const m = p.marker; if (!m?.isConnected) return null;
+  const b = FX.box(m), o = FX.box($('#top-orb')), pg = FX.box($('#paper')), bar = FX.box($('#top'));
+  const floor = bar.y + bar.h, k = i % 6, gx = Math.max(4 + k * 3, pg.x - 8 - k * 4), ly = floor + 4 + k * 2, ox = o.x + o.w / 2;
+  const y = Math.min(b.H - 3, Math.max(ly + 4, b.y + b.h / 2));
+  const pts = [[b.x + b.w / 2, y], [gx, y], [gx, ly], [ox, ly], [ox, floor - 4]];
+  let L = 0;
+  return { pts: pts.map((q, n) => { if (n) L += Math.abs(q[0] - pts[n - 1][0]) + Math.abs(q[1] - pts[n - 1][1]); return [...q, L]; }), len: L };
+}
+const along = (ln, s) => { s = Math.min(ln.len, Math.max(0, s)); for (let k = 1; k < ln.pts.length; k++) { const a = ln.pts[k - 1], b = ln.pts[k]; if (s <= b[2]) { const f = (s - a[2]) / (b[2] - a[2] || 1); return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]; } } return ln.pts.at(-1); };
+// A short beam on a lane. Forward it runs badge to companion; reversed it runs companion to badge.
+function packet(ln, s, len, col, rev) {
+  const hot = beamHot();
+  for (let k = 0; k < len; k++) { const q = along(ln, rev ? ln.len - (s - k) : s - k), dn = 1 - k / len, c = k < 3 ? hot : col; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) FX.P.px(q[0] + a, q[1] + b, c, dn * dn + .08); }
+}
+// Send: every badge leaves along its lane and the companion takes it in. Resolves when the last one has landed.
+function flight() {
+  if (still.matches || narrow.matches) return Promise.resolve();
+  const list = pins.filter(p => p.marker?.isConnected).slice(0, 12).map((p, i) => ({ p, i, ln: laneOf(p, i), rgb: hexRGB(token('--' + p.kind)) || [63, 210, 251], st: 0 }));
+  if (!list.length) return Promise.resolve();
+  const t0 = performance.now() + 130, gap = Math.min(160, 560 / list.length), dur = 780;
+  return new Promise(done => FX.add(now => {
+    let left = 0;
+    for (const f of list) {
+      const a = now - t0 - f.i * gap, k = a / dur;
+      if (a > -120 && !f.st) { f.st = 1; f.p.marker?.classList.add('launch'); }
+      if (a > 0 && f.st < 2) { f.st = 2; flown.add(f.p); f.p.marker?.classList.add('flown'); }
+      if (k >= 1) { if (f.st < 3) { f.st = 3; SignalStrip.gulp(f.rgb); if (!f.i) Meter.fire(); } continue; }
+      left++;
+      if (k > 0 && f.ln) packet(f.ln, easeIO(k) * (f.ln.len + 15), 23, f.rgb);
+    }
+    if (!left) { done(); return false; }
+  }));
+}
+// While the agent works: pulses run from the companion to the pin it is on, and that pin's frame is lit.
+// The pin comes from `--notify --pin=N` or from a "pin N" in the step text. While it reads, one pulse visits each pin in turn.
+function setLive(p) {
+  if (p === livePin) return;
+  for (const q of [livePin, p]) if (q) { const on = q === p; q.marker?.classList.toggle('live', on); q.wash?.classList.toggle('live', on); if (on && q.wash) q.wash.style.setProperty('--h', q.wash.offsetHeight + 'px'); }
+  livePin = p; SignalStrip.lookAt(p?.marker || null, Infinity);
+}
+let workJob = false;
+function workFX() {
+  if (workJob) return; workJob = true;
+  FX.add(now => {
+    if (!(sent && waiting) || down) { workJob = false; setLive(null); return false; }
+    const n = pins.length, t = (Date.now() - sentAt) / 1000, on = agentPhase !== 'done' && agentPin ? pins[agentPin - 1] : null;
+    setLive(on || null);
+    const p = on || (agentPhase === 'reading' && n ? pins[Math.floor(t / .9) % n] : null);
+    const ln = p && laneOf(p, pins.indexOf(p));
+    if (ln) packet(ln, ((on ? t * 1.7 : t / .9) % 1) * (ln.len + 15), 15, beamSpec(.5), true);
+  });
+}
+// The page moves aside and shrinks to fit beside the docked card, so the card never covers the work.
+function makeRoom(on) {
+  const st = $('#stage'), rc = $('#receipt'), paper = $('#paper'), cvs = $('#canvas');
+  st.style.transform = '';
+  if (!on || !rc.classList.contains('live-work') || innerWidth <= 760) return;
+  const c = cvs.getBoundingClientRect(), r = rc.getBoundingClientRect(), left = paper.offsetLeft, w = paper.offsetWidth, edge = r.right - c.left + 22;
+  if (r.left - c.left > 60 || left >= edge) return;                // the card was dragged away, or there is room already
+  const k = Math.max(.6, Math.min(1, (cvs.clientWidth - edge - 16) / w));
+  st.style.transformOrigin = `0 ${cvs.scrollTop}px`;
+  st.style.transform = `translateX(${Math.round(edge - left * k)}px) scale(${k.toFixed(4)})`;
+}
+addEventListener('resize', () => { if ($('#receipt').classList.contains('on')) makeRoom(true); });
+
+// A new round lands: a stack of beams crosses the page from the top. Above it is the new round, below it the old one.
+// As the beams pass an earlier pin, its frame is drawn node by node and its badge slides in with the result.
+function landRound() {
+  const paper = $('#paper'), cvs = $('#canvas'), win = $('#win'), rd = $('#round'), t0 = performance.now() + 420, dur = 1500;
+  const items = old.filter(o => o.marker).map(o => ({ o, at: 0, em: o.marker.querySelector('em'), v: verdictOf(o), chip: false }));
+  rd.innerHTML = `<span>R${info.round - 1}</span><span>R${info.round}</span>`; rd.classList.add('roll');
+  [...$('#n-mx').children].forEach((c, i) => c.style.setProperty('--i', i)); $('#n-mx').classList.add('land');
+  landMsg = `<b>Round ${info.round} is here</b>`; link();
+  SignalStrip.lookAt(paper, 2200);
+  const chips = [];
+  const finish = () => {
+    landing = false; paper.classList.remove('landing'); sheets.forEach(s => s.querySelector('.vel')?.style.removeProperty('--ly'));
+    rd.classList.remove('roll'); rd.textContent = `R${info.round}`; draw(); SignalStrip.hop();
+    const tally = {}; items.forEach(it => tally[it.v] = (tally[it.v] || 0) + 1);
+    const words = Object.entries(tally).map(([v, n]) => `${n} ${v.toLowerCase()}`).join(', ');
+    landMsg = `<b>Round ${info.round}</b>${words ? ' · ' + esc(words) : ''}`; link();
+    setTimeout(() => { landMsg = ''; link(); $('#n-mx').classList.remove('land'); chips.forEach(c => c.classList.add('off')); setTimeout(() => chips.forEach(c => c.remove()), 320); }, 6500);
+  };
+  FX.add(now => {
+    const k = (now - t0) / dur, c = cvs.getBoundingClientRect(), pr = paper.getBoundingClientRect(), w = win.getBoundingClientRect();
+    const y0 = Math.max(c.top, pr.top), y1 = Math.min(c.bottom, pr.bottom) + 8, Y = y0 + easeIO(k) * (y1 - y0);
+    if (k >= 1 && items.every(it => !it.at || now - it.at > 1500)) { finish(); return false; }
+    sheets.forEach(s => { const v = s.querySelector('.vel'); if (v) { const b = s.getBoundingClientRect(); v.style.setProperty('--ly', Math.max(0, Math.min(b.height, Y - b.top)) + 'px'); } });
+    for (const it of items) {
+      const box = (it.o.wash || it.o.marker).getBoundingClientRect();
+      if (!it.at && k > 0 && Y >= box.top) { it.at = now; it.o.wash?.classList.add('hit'); it.o.marker.classList.add('hit'); }
+      if (!it.at) continue;
+      const q = now - it.at;
+      if (it.em) it.em.textContent = it.v.slice(0, Math.round(cl01((q - 520) / 350) * it.v.length));
+      if (q < 450 && it.o.wash) { const yy = (box.top + box.height * q / 450 - w.top) / 2; for (let x = (box.left - w.left) / 2; x < (box.right - w.left) / 2; x++) FX.P.px(x, yy, beamHot(), 1 - q / 450); }
+      if (q > 920 && !it.chip && it.o.reply && chips.length < 6) {                // the agent's reply unfolds beside the badge, then folds away
+        it.chip = true; const m = it.o.marker, sh = m.parentNode, chip = el('div', 'pin-reply', it.o.reply), bx = spot(it.o);
+        sh.append(chip); chip.style.maxWidth = 'none'; chip.style.paddingInline = '8px';
+        const W = sh.clientWidth, H = sh.clientHeight, cw = Math.min(320, chip.offsetWidth), x = m.offsetLeft, y = m.offsetTop, mw = m.offsetWidth;
+        // Beside the badge, else under it, else over it: the first spot that covers neither the element nor its neighbours.
+        const at = [[x + mw + 5, y], [x, y + 26], [x, y - 26], [x + mw - cw, y + 26]].find(q => !bx || !coverOf(it.o.page, bx, q[0], q[1], cw, 21, W, H, true));
+        chip.style.maxWidth = chip.style.paddingInline = '';
+        if (!at) { chip.remove(); continue; }
+        Object.assign(chip.style, { left: at[0] + 'px', top: at[1] + 'px', marginTop: 0, '--mw': cw + 'px' });
+        chips.push(chip); requestAnimationFrame(() => chip.classList.add('on'));
+      }
+    }
+    if (k > 0 && k < 1) {
+      const y = (Y - w.top) / 2, a = Math.max(0, (pr.left - w.left) / 2), b = Math.min(w.width, pr.right - w.left) / 2, n = b - a, t = now / 1000;
+      for (let i = 0; i < 4; i++) { const wd = [.94, .7, .84, .5][i], x0 = a + Math.sin(t * 5 + i * 1.9) * n * .06 + (1 - wd) * n * (i % 2); FX.P.slab(x0, x0 + wd * n, y - 3 - i * 4, y + 1 - i * 4, u => beamSpec(cl01(u + i * .12 - .1)), { tail: 34, hot: 12, tex: 1 - i * .14 }); }
+      for (let x = a; x < b; x++) for (let r = 1; r < 9; r++) FX.P.px(x, y + r, beamSpec((x - a) / n), .7 - r * .085);
+    }
+  });
+}
+
 const SignalStrip = (() => {
   let raf = 0, pal = [], phase = 'reading', ptr = { x:0, y:0, on:false };
   let working = false, kick = 0, dip = 0, kickRGB = null, look = { x:0, y:0 }, clock = 0, last = 0, tick = 0, sayT = 0;
-  let lean = 0, leanV = 0, stretch = 1, stretchV = 0, gx = 0, gy = 0, blinkAt = 2200, blinkEnd = 0, hover = false, mouse = null;
+  let lean = 0, leanV = 0, stretch = 1, stretchV = 0, gx = 0, gy = 0, blinkAt = 2200, blinkEnd = 0, hover = false, mouse = null, gazeEl = null, gazeEnd = 0;
   const KIND_RGB = { fix:[255, 113, 33], ask:[255, 184, 1], keep:[104, 255, 33], cyan:[63, 210, 251] };
   const B8 = [
      0,32, 8,40, 2,34,10,42, 48,16,56,24,50,18,58,26,
@@ -1929,10 +2258,10 @@ const SignalStrip = (() => {
       : (phase === 'editing' ? [255, 113, 33] : phase === 'checking' ? [0, 245, 160] : (pal[0] || [63, 210, 251]));
     let cLow = isLight ? [15, 17, 21] : (phase === 'editing' ? [120, 40, 130] : [20, 60, 150]), gain = 1;
     if (!working) {
-      const iHi = isLight ? [120, 126, 138] : [244, 246, 250], iMid = isLight ? [52, 58, 70] : [150, 154, 166], c = kickRGB || iMid;
-      cHi = mix(iHi, c, kick * .6); cMid = mix(iMid, c, kick); cLow = isLight ? [15, 17, 21] : mix([58, 62, 74], c, kick * .35);
+      const iHi = isLight ? [0, 133, 199] : [236, 250, 255], iMid = isLight ? [40, 52, 72] : [84, 190, 226], c = kickRGB || iMid;
+      cHi = mix(iHi, c, kick * .6); cMid = mix(iMid, c, kick); cLow = isLight ? [15, 17, 21] : mix([26, 56, 120], c, kick * .35);
       gain = 1 - dip * .5;
-    }
+    } else if (kick > 0 && kickRGB) { cMid = mix(cMid, kickRGB, Math.min(1, kick * 1.4)); cHi = mix(cHi, kickRGB, kick * .6); }   // a sent pin colours him as it lands
 
     // Body: planted on the ground line, wider at the base. Only the top leans, so it rocks like a weighted toy.
     const cx = W / 2, ground = H - .5, bh = (H - 2.5) * stretch, bw = Math.min(W * .34, bh * .6) / Math.sqrt(stretch);
@@ -1983,7 +2312,11 @@ const SignalStrip = (() => {
 
     // Where to lean and look: the pin just dropped, else the cursor when it is close, else a slow idle sway.
     let tl = Math.sin(clock * .9) * .1, tgx = Math.sin(clock * .6) * .5, tgy = 0, near = false;
-    if (working) { tl = Math.sin(clock * 1.3) * .3; tgx = Math.sin(clock * 2.1) * .9; tgy = .4; }
+    if (gazeEl?.isConnected && now < gazeEnd && topOrb) {         // the pin the agent is on, or the round that lands
+      const o = topOrb.getBoundingClientRect(), r = gazeEl.getBoundingClientRect(), dx = r.left + r.width / 2 - (o.left + o.width / 2), dy = r.top + r.height / 2 - o.bottom;
+      tl = clamp(dx / 500, -1, 1) * .5; tgx = clamp(dx / 300, -1, 1); tgy = clamp(dy / 300, 0, 1) * 1.2;
+    }
+    else if (working) { tl = Math.sin(clock * 1.3) * .3; tgx = Math.sin(clock * 2.1) * .9; tgy = .4; }
     else if (kick > .05) { tl = look.x * .7; tgx = look.x * 1.2; tgy = look.y; }
     else if (ptr.on) { tl = ptr.x * .6; tgx = ptr.x; tgy = ptr.y; near = true; }
     else if (mouse && topOrb) {
@@ -1995,7 +2328,7 @@ const SignalStrip = (() => {
     gx += (tgx - gx) * .18 * f; gy += (tgy - gy) * .18 * f;
     if (now > blinkAt) { blinkEnd = now + 130; blinkAt = now + 2400 + Math.random() * 3200; }
 
-    const calm = !working && !kick && !dip && !near && !hover && Math.abs(leanV) < .003 && Math.abs(stretchV) < .003;
+    const calm = !working && !kick && !dip && !near && !hover && !(gazeEl && now < gazeEnd) && Math.abs(leanV) < .003 && Math.abs(stretchV) < .003;
     if (!calm || !(tick++ % 3)) {                               // at rest it only sways and blinks, so every 3rd frame is enough
       if (topOrb) renderOn(topOrb, clock, true, now < blinkEnd);
       if (rcVisible && rcOrb) renderOn(rcOrb, clock, false, now < blinkEnd);
@@ -2027,6 +2360,9 @@ const SignalStrip = (() => {
       wake();
     },
     setPhase(ph) { phase = ph || 'reading'; },
+    gulp(rgb) { if (still.matches) return; kick = 1; kickRGB = rgb; stretchV -= .12; wake(); },
+    lookAt(n, ms) { gazeEl = n; gazeEnd = n ? performance.now() + ms : 0; wake(); },
+    hop() { if (!still.matches) { stretchV += .13; wake(); } },
     stop() { if (!sent || !waiting) working = false; wake(); },
     // The reviewer marked something: kind is fix / ask / keep (tint, look at the pin, say so) or 'del' (dim).
     react(k, el) {
@@ -2036,7 +2372,7 @@ const SignalStrip = (() => {
       if (still.matches) return;
       if (k === 'del') { dip = 1; stretchV -= .05; }
       else {
-        kick = 1; stretchV -= .09; kickRGB = parseHex(token('--' + k)) || KIND_RGB[k] || null;
+        kick = 1; stretchV -= .09; kickRGB = parseHex(token('--' + k)) || KIND_RGB[k] || null; Meter.pulse(kickRGB);
         buddy.style.setProperty('--g', token('--' + k) || 'currentColor'); buddy.classList.add('kick'); clearTimeout(buddy._k); buddy._k = setTimeout(() => buddy.classList.remove('kick'), 700);
         const o = $('#top-orb')?.getBoundingClientRect(), r = el?.getBoundingClientRect();
         if (o && r) { const dx = r.left + r.width / 2 - (o.left + o.width / 2), dy = r.top + r.height / 2 - (o.top + o.height / 2), len = Math.hypot(dx, dy) || 1; look = { x: dx / len, y: dy / len }; }
@@ -2137,23 +2473,13 @@ function renderTray() {
 document.querySelectorAll('.rc-tab').forEach(b => b.onclick = () => { rcTab = b.dataset.tab; renderTray(); });
 
 const FLOW_STATE = { reading:'Reading', thinking:'Thinking', editing:'Editing', checking:'Checking', done:'Done' };
-const CURVE_IN  = (x1, x2) => `<svg class="fl-curve" viewBox="0 0 48 14" aria-hidden="true"><path d="M${x1} 0 C${x1} 8 ${x2} 6 ${x2} 14"/></svg>`;
+const CURVE_IN  = (x1, x2) => `<svg class="fl-curve" viewBox="0 0 48 14" aria-hidden="true"><path pathLength="1" d="M${x1} 0 C${x1} 8 ${x2} 6 ${x2} 14"/></svg>`;
 
 function renderFlow() {
   const box = $('#rc-flow'), body = $('#fl-body'); if (!box || !body) return;
   const ph = agentPhase || 'reading';
-  const stepCount = agentSteps.length || 2;
-  $('#fl-title').textContent = `Activity · ${stepCount} ${stepCount === 1 ? 'step' : 'steps'}`;
-  $('#fl-sec').textContent = Math.max(0, Math.floor((Date.now() - sentAt) / 1000)) + 's';
-  const stEl = $('#fl-state');
-  if (stEl) stEl.textContent = FLOW_STATE[ph] || 'Running';
-  const totAdd = agentFiles.reduce((a, f) => a + (f.add || 0), 0);
-  const totDel = agentFiles.reduce((a, f) => a + (f.del || 0), 0);
-  $('#fl-diffs').innerHTML = (totAdd || totDel)
-    ? `${totAdd ? `<span class="fl-chip add">+${totAdd}</span>` : ''}${totDel ? `<span class="fl-chip del">-${totDel}</span>` : ''}`
-    : '';
-  $('#fl-head').setAttribute('aria-expanded', flowOpen);
-  body.hidden = !flowOpen;
+  $('#rc-phase').textContent = FLOW_STATE[ph] || 'Running';
+  const totAdd = agentFiles.reduce((a, f) => a + (f.add || 0), 0), totDel = agentFiles.reduce((a, f) => a + (f.del || 0), 0);
 
   // Build S-curve step tree: top steps -> nested file diffs or sent pins -> active/final step
   const steps = agentSteps.length
@@ -2179,37 +2505,69 @@ function renderFlow() {
         right: '',
       }));
 
+  // Review-loop block: 30 cells fill with the agent's progress, the rest scan. Readouts are counted, not guessed.
+  const loop = $('#rc-loop');
+  if (loop) {
+    loop.hidden = !waiting;
+    const n = pins.length || 1, doneN = ph === 'done' ? n : agentPin ? Math.min(n, agentPin - 1) : 0;
+    const prog = ph === 'done' ? 1 : agentPin ? (agentPin - .5) / n : ({ reading: .08, editing: .45, checking: .85 })[ph] ?? .08, lit = Math.round(prog * 30);
+    if (loop.dataset.for !== String(sentAt)) {
+      loop.dataset.for = sentAt;
+      loop.innerHTML = `<div class="mat" aria-hidden="true">${Array.from({ length: 30 }, (_, i) => `<s class="e t${Math.floor(i / 10)}" style="--i:${i}"></s>`).join('')}</div>`
+        + `<div class="h-kv"><span>Pins: <strong id="kv-pins"></strong></span><span>Files: <strong id="kv-files"></strong></span><span>Lines: <strong id="kv-lines"></strong></span><span>Time: <strong id="rc-time">${Math.max(0, Math.floor((Date.now() - sentAt) / 1000))}s</strong></span></div>`;
+    }
+    const cells = [...loop.querySelectorAll('.mat s')], was = cells.filter(c => c.classList.contains('on')).length;
+    cells.forEach((c, i) => { const on = i < lit; if (on === c.classList.contains('on')) return; c.classList.toggle('on', on); c.classList.toggle('e', !on); c.style.animationDelay = on ? `${Math.max(0, i - was) * 24}ms` : ''; });
+    $('#kv-pins').textContent = agentPin || ph === 'done' ? `${doneN}/${n}` : n; $('#kv-files').textContent = agentFiles.length; $('#kv-lines').textContent = `+${totAdd} −${totDel}`;
+  }
+  if (flowFor !== sentAt) { flowFor = sentAt; flowSeen = 0; }
   let idx = 0;
+  // A row the user has seen stays still. A new one opens, and a slab crosses it before the text shows.
+  const row = (cls, c, inner) => { const i = idx++, isOld = i < flowSeen; return `<div class="${cls}${isOld ? ' old' : ''}" style="--c:${c};--d:${isOld ? 0 : (i - flowSeen) * 170}ms"><i class="fl-node"></i>${inner}${isOld ? '' : '<i class="fl-slab"></i>'}</div>`; };
+  const colOf = s => s.col || (pins[s.pin - 1] ? `var(--${pins[s.pin - 1].kind})` : s.done ? 'var(--keep)' : 'var(--cyan)');
   let html = CURVE_IN(8, 24.6);
   const splitAt = nested.length ? Math.max(1, steps.length - 1) : steps.length;
   const topPart = steps.slice(0, splitAt), tailPart = steps.slice(splitAt);
 
   topPart.forEach((s, i) => {
     const active = !s.done && !tailPart.length && !nested.length;
-    const cls = `fl-row${i === 0 ? ' first' : ''}${!nested.length && !tailPart.length && i === topPart.length - 1 ? ' last' : ''}${active ? ' active' : ''}`;
-    const c = s.col || (s.done ? 'var(--keep)' : 'var(--cyan)');
-    html += `<div class="${cls}" style="--c:${c};--d:${idx++ * 35}ms"><i class="fl-node"></i><span class="fl-txt">${esc(s.text)}</span></div>`;
+    html += row(`fl-row${i === 0 ? ' first' : ''}${!nested.length && !tailPart.length && i === topPart.length - 1 ? ' last' : ''}${active ? ' active' : ''}`, colOf(s), `<span class="fl-txt">${esc(s.text)}</span>`);
   });
-
   if (nested.length) {
     html += CURVE_IN(24.6, 42.6);
     nested.forEach((n, i) => {
-      const cls = `fl-row nested${i === 0 ? ' first' : ''}${!tailPart.length && i === nested.length - 1 ? ' last' : ''}`;
-      html += `<div class="${cls}" style="--c:${n.col};--d:${idx++ * 35}ms"><i class="fl-node"></i><span class="fl-txt${n.mono ? ' mono' : ''}">${esc(n.text)}</span>${n.right ? `<span class="fl-diffs">${n.right}</span>` : ''}</div>`;
+      html += row(`fl-row nested${i === 0 ? ' first' : ''}${!tailPart.length && i === nested.length - 1 ? ' last' : ''}`, n.col, `<span class="fl-txt${n.mono ? ' mono' : ''}">${esc(n.text)}</span>${n.right ? `<span class="fl-diffs">${n.right}</span>` : ''}`);
     });
     if (tailPart.length) html += CURVE_IN(42.6, 24.6);
   }
-
   tailPart.forEach((s, i) => {
     const active = !s.done && i === tailPart.length - 1;
-    const cls = `fl-row${i === 0 && !nested.length ? ' first' : ''}${i === tailPart.length - 1 ? ' last' : ''}${active ? ' active' : ''}`;
-    const c = s.col || (s.done ? 'var(--keep)' : 'var(--cyan)');
-    html += `<div class="${cls}" style="--c:${c};--d:${idx++ * 35}ms"><i class="fl-node"></i><span class="fl-txt">${esc(s.text)}</span></div>`;
+    html += row(`fl-row${i === 0 && !nested.length ? ' first' : ''}${i === tailPart.length - 1 ? ' last' : ''}${active ? ' active' : ''}`, colOf(s), `<span class="fl-txt">${esc(s.text)}</span>`);
   });
 
   body.innerHTML = html;
+  body.querySelectorAll('.fl-curve').forEach(c => { const nx = c.nextElementSibling; if (nx?.classList.contains('old')) c.classList.add('old'); else if (nx) c.style.setProperty('--d', nx.style.getPropertyValue('--d')); });
+  if (idx > flowSeen && !still.matches) setTimeout(() => body.scrollTo({ top: body.scrollHeight, behavior: 'smooth' }), (idx - flowSeen) * 170 + 80);
+  else if (idx > flowSeen) body.scrollTop = body.scrollHeight;
+  flowSeen = idx;
 }
-$('#fl-head').onclick = () => { flowOpen = !flowOpen; renderFlow(); };
+let flowSeen = 0, flowFor = 0;
+// The waiting card moves: drag it by its header.
+(() => {
+  const rc = $('#receipt'), head = rc.querySelector('.rc-head'); let st = null;
+  head.addEventListener('pointerdown', e => {
+    if (e.target.closest('button') || e.button) return;
+    const cs = getComputedStyle(rc); st = { x: e.clientX, y: e.clientY, dx: parseFloat(cs.getPropertyValue('--dx')) || 0, dy: parseFloat(cs.getPropertyValue('--dy')) || 0, r: rc.getBoundingClientRect() };
+    head.setPointerCapture(e.pointerId); rc.classList.add('dragging');
+  });
+  head.addEventListener('pointermove', e => {
+    if (!st) return;
+    const mx = Math.min(innerWidth - st.r.right, Math.max(-st.r.left, e.clientX - st.x)), my = Math.min(innerHeight - st.r.bottom, Math.max(-st.r.top + 4, e.clientY - st.y));
+    rc.style.setProperty('--dx', st.dx + mx + 'px'); rc.style.setProperty('--dy', st.dy + my + 'px');
+  });
+  const end = () => { st = null; rc.classList.remove('dragging'); };
+  head.addEventListener('pointerup', end); head.addEventListener('pointercancel', end);
+})();
 
 function receipt(path, line, copied) {
   lastSave = { path, line };
@@ -2217,7 +2575,8 @@ function receipt(path, line, copied) {
   const when = new Date(), date = when.toLocaleDateString('en-GB', { day:'numeric', month:'short', year:'numeric' }), time = when.toLocaleTimeString('en-GB', { hour:'2-digit', minute:'2-digit' });
   $('#rc-name').textContent = info.name;
   const st = $('#rc-stamp'), rc = $('#receipt'), orbBox = $('#rc-orb-box'), flow = $('#rc-flow'), tray = $('#rc-tray'), stat = $('#rc-static');
-  rc.classList.toggle('live-work', waiting);
+  const docked = waiting && innerWidth > 760;                        // the live card docks under the companion; no scrim, the page stays in view
+  rc.classList.toggle('live-work', waiting); $('#rc-phase').hidden = !waiting;
   st.hidden = waiting;
   if (!waiting) { st.className = 'badge ok'; st.textContent = demo ? 'Sent' : 'Saved'; }
   orbBox.hidden = !waiting;
@@ -2249,12 +2608,13 @@ function receipt(path, line, copied) {
   $('#rc-path').textContent = path;
   $('#rc-copy').textContent = 'Copy';
   $('#rc-close').textContent = waiting ? 'Keep viewing' : 'Close';
-  const sc = $('#scrim'); sc.hidden = rc.hidden = false;
+  const sc = $('#scrim'); rc.hidden = false; sc.hidden = docked;
+  if (docked) { const o = $('#top-orb').getBoundingClientRect(), r = rc.getBoundingClientRect(); rc.style.setProperty('--ox', Math.max(0, Math.min(r.width, o.left + o.width / 2 - r.left)) + 'px'); makeRoom(true); }
   requestAnimationFrame(() => requestAnimationFrame(() => { sc.classList.add('on'); rc.classList.add('on'); ($('#rc-qin') || $('#rc-close')).focus({ preventScroll:true }); }));
 }
 function closeReceipt() {
-  const sc = $('#scrim'), rc = $('#receipt'); sc.classList.remove('on'); rc.classList.remove('on');
-  setTimeout(() => { sc.hidden = rc.hidden = true; SignalStrip.stop(); }, still.matches ? 0 : 140);
+  const sc = $('#scrim'), rc = $('#receipt'); sc.classList.remove('on'); rc.classList.remove('on'); makeRoom(false);
+  setTimeout(() => { sc.hidden = rc.hidden = true; SignalStrip.stop(); }, still.matches ? 0 : rc.classList.contains('live-work') ? 200 : 140);
 }
 $('#rc-x').onclick = closeReceipt;
 $('#rc-close').onclick = closeReceipt; $('#scrim').onclick = () => { if (keysOpen) toggleKeys(false); else closeReceipt(); };
@@ -2392,6 +2752,7 @@ const Demo = (() => {
           if (Array.isArray(d.agentState.suggest)) agentSuggest = d.agentState.suggest;
           if (Array.isArray(d.agentState.steps)) agentSteps = d.agentState.steps;
           if (Array.isArray(d.agentState.files)) agentFiles = d.agentState.files;
+          agentPin = +d.agentState.pin || +(/\b(?:pin|note)\s*#?0?(\d{1,2})\b/i.exec(agentStep)?.[1] || 0);
           SignalStrip.setPhase(agentPhase);
           if ($('#rc-stage-lab')) $('#rc-stage-lab').textContent = agentStep || `Round ${two(info.round)} · Working`;
           if (!$('#receipt').hidden && waiting) { renderFlow(); renderTray(); }
@@ -2400,6 +2761,7 @@ const Demo = (() => {
           agentStep = `Round ${d.round} ready · reloading…`;
           if ($('#rc-stage-lab')) $('#rc-stage-lab').textContent = agentStep;
           link();
+          try { sessionStorage.setItem('pq.land', d.round); } catch {}
           setTimeout(() => location.reload(), 260);
         }
       };
@@ -2465,9 +2827,15 @@ const Demo = (() => {
     old.forEach(o => o.state = info.draft.ghosts?.[o.n] || '');
     notice(info.draft.moved ? 'Your unsent notes are back. The file changed since, so check they still sit in the right place.' : 'Your unsent notes are back.');
   }
+  // The round that just came in lands with the sweep. Demo Mode shows it on every open.
+  let land = demo; try { land = land || +sessionStorage.getItem('pq.land') === info.round; sessionStorage.removeItem('pq.land'); } catch {}
+  land = land && info.hasOldPages && !still.matches && !narrow.matches;
+  if (land) { landing = true; paper.classList.add('landing'); }
   link(); pick(kind); draw();
-  await sheets[0]?.querySelector('img').decode().catch(() => {});
+  await Promise.all([...paper.querySelectorAll(land ? '.sheet img' : '.sheet > img')].slice(0, 4).map(i => i.decode().catch(() => {})));
+  draw();                                                          // again, now that the sheets have their real height
   paper.classList.add('in');
+  if (land) landRound();
 })();
 </script>
 </body>
