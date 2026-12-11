@@ -191,6 +191,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       assert.deepEqual(JSON.parse(fs.readFileSync(path.join(tmp, 'home', '.pin-quiver', 'prefs.json'), 'utf8')).agent, { harness: 'claude', auto: true, model: { claude: 'claude-haiku-5-5' }, effort: { claude: 'low' } });
       assert.match(fs.readFileSync(path.join(tmp, 'DESIGN.md'), 'utf8'), /- Never change the numbers\n$/);
       assert.match(await pg.textContent('#ag-cmd'), /^claude -p .* --permission-mode acceptEdits .* --model claude-haiku-5-5 --effort low$/);
+      // VISUAL RULE 9: a label and its value are 6px apart, and pairs are at least 16px apart.
+      const gaps = await pg.$$eval('.ag-kv span', n => n.map(sp => { const r = document.createRange(), t = sp.firstChild; r.setStart(t, 0); r.setEnd(t, t.textContent.trimEnd().length); return Math.round(sp.querySelector('b').getBoundingClientRect().left - r.getBoundingClientRect().right); }));
+      assert.deepEqual(gaps, [6, 6, 6], 'label to value gaps in the readout: ' + gaps);
+      const pairs = await pg.$$eval('.ag-kv span', n => n.slice(1).map((sp, i) => Math.round(sp.getBoundingClientRect().left - n[i].getBoundingClientRect().right)));
+      assert.ok(pairs.every(g => g >= 16), 'readout pairs are too close: ' + pairs);
       await pg.keyboard.press('Escape'); await sleep(300);
       await pinAt(pg, .2, .045, 'Shorter headline');
       assert.match(await pg.textContent('#send'), /Send 1\s*CLAUDE CODE/);

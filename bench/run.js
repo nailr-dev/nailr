@@ -359,6 +359,20 @@ test('agent: only allowlisted harnesses, checked model and effort, fixed argv wi
   assert.ok(A.prompt({ notes: '/n', pinJs: '/x/pin.js', target: 'https://a.b/c?x=1&y=$(id)' }).includes(`--notify 'https://a.b/c?x=1&y=$(id)' `));
   assert.equal(A.safePath('/x/pin.js'), true); assert.equal(A.safePath('/x y/pin.js'), false); assert.equal(A.safePath('/x;id/pin.js'), false);
   assert.equal(A.start(a, { notes: '/n', pinJs: '/x $(id)/pin.js', target: '/t', cwd: '.', logFile: '/dev/null' }), null, 'an unsafe pin.js path must not start an agent');
+  // An install folder with a space: a wrapper with a safe path runs the real file with the same arguments.
+  const rd = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'pin-run-'))), odd = path.join(rd, "my $(id) code", 'pin.js');
+  fs.mkdirSync(path.dirname(odd)); fs.writeFileSync(odd, 'console.log(JSON.stringify([__filename, process.argv.slice(2)]))');
+  const run = A.runner(odd, path.join(rd, 'home'));
+  assert.ok(A.safePath(run) && run !== odd, run); assert.equal(A.runner('/x/pin.js', rd), '/x/pin.js'); assert.equal(A.runner(odd, path.join(rd, 'no way'), path.join(rd, 'no tmp')), '');
+  if (process.getuid) {   // an unsafe home folder too: a private folder in the temp folder, never one that other users can write to
+    const mine = path.join(rd, `pin-quiver-${process.getuid()}`), run2 = A.runner(odd, path.join(rd, 'no way'), rd);
+    assert.equal(path.dirname(run2), mine); assert.equal(fs.statSync(mine).mode & 0o077, 0); assert.equal(fs.statSync(run2).mode & 0o077, 0);
+    assert.deepEqual(JSON.parse(require('child_process').execFileSync(process.execPath, [run2, 'x']).toString()), [odd, ['x']]);
+    fs.chmodSync(mine, 0o777); assert.equal(A.runner(odd, path.join(rd, 'no way'), rd), '', 'a temp folder that others can write to was used');
+    fs.rmSync(mine, { recursive: true }); fs.symlinkSync(rd, mine); assert.equal(A.runner(odd, path.join(rd, 'no way'), rd), '', 'a symlink in the temp folder was followed');
+  }
+  assert.deepEqual(JSON.parse(require('child_process').execFileSync(process.execPath, [run, '--ask', 'a b']).toString()), [odd, ['--ask', 'a b']]);
+  fs.rmSync(rd, { recursive: true, force: true });
 });
 
 test('review file: escaped, no network, only known result words', () => {

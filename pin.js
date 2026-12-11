@@ -382,7 +382,7 @@ const macros = () => {
     const ok = new Set(checked.ok || []), re = new Set(pins.map(p => p.from).filter(Boolean)), pick = f => ledger.filter(f).map(labelOf);
     const ctxItems = readContextItems();
     const md = F.formatNotesMd({
-      ask: stay ? `node ${sh(path.join(__dirname, 'pin.js'))} --ask ${sh(file || target)} "<question>" --pin=<n> --choice="<option>"` : '',
+      ask: stay && A.runner(__filename, home) ? `node ${A.runner(__filename, home)} --ask ${A.sh(file || target)} "<question>" --pin=<n> --choice="<option>"` : '',   // same text as the started agent's permission rule
       rulesPath: rulesFile, rulesCount: F.readRules(rulesFile).length,
       title: file || target, round, overall, pins: blocks, again, repliesPath: path.join(dir, 'replies.json'),
       contextPath: stay ? contextFile : (ctxItems.length ? contextFile : ''),
@@ -415,8 +415,9 @@ const macros = () => {
     if (!stay || !a.auto || !A.found()[a.harness] || agentChild) return false;
     const label = A.HARNESS[a.harness].label, logFile = path.join(store, name + '.agent.log');
     const say = (step, phase) => { agentState = { ...agentState, step, phase, steps: [...(agentState.steps || []).map(s => ({ ...s, done: true })), { text: step, phase, done: phase === 'done', pin: 0 }].slice(-8) }; broadcast({ type: 'agent', agentState }); };
-    if (!A.safePath(__filename)) { say(`${label} was not started: the path to pin.js has a space or a shell character`, 'done'); return false; }
-    agentChild = A.start(a, { notes, pinJs: __filename, target: file || target, cwd: process.cwd(), logFile, onExit: async (code, err) => {
+    const runJs = A.runner(__filename, home);
+    if (!runJs) { say(`${label} was not started: the paths to pin.js, to ${home} and to the temp folder all have a space or a shell character`, 'done'); return false; }
+    agentChild = A.start(a, { notes, pinJs: runJs, target: file || target, cwd: process.cwd(), logFile, onExit: async (code, err) => {
       agentChild = null;
       if (code === 0) { try { await reloadRound(); } catch (e) { say(`Reload failed: ${e.message}`, 'done'); } }
       else say(err ? `${label} did not start: ${err.code || err.message}` : `${label} stopped with exit ${code}. Log: ${path.relative(process.cwd(), logFile)}`, 'done');
