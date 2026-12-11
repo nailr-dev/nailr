@@ -525,7 +525,8 @@ const macros = () => {
     if (u.pathname === '/review' && req.method === 'GET') return fs.existsSync(reviewFile) ? send('text/html; charset=utf-8', fs.readFileSync(reviewFile)) : file404();
     if (req.method !== 'POST') return file404();
     // The tab closed. If it doesn't come back (a reload does), stop, so a waiting agent isn't left hanging.
-    if (u.pathname === '/bye') { closing = setTimeout(() => { if (!saved) console.log('The reviewer closed the page without sending pins. Nothing new to act on.'); process.exit(0); }, 4000); return send('text/plain', ''); }
+    // A tab says goodbye when it closes. Stop only when no other tab is still open: each open tab holds an events stream.
+    if (u.pathname === '/bye') { closing = setTimeout(() => { if (sseClients.size) return; if (!saved) console.log('The reviewer closed the page without sending pins. Nothing new to act on.'); process.exit(0); }, +process.env.PIN_BYE_MS || 4000); return send('text/plain', ''); }
     if (u.pathname === '/draft') return body(d => {
       // Pins that were just sent are not a draft. Without this, touching the page after Send brings them back as new pins next round.
       if (sentKey && draftKey(d) === sentKey) fs.rmSync(draftFile, { force: true });

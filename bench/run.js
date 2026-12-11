@@ -561,6 +561,27 @@ test('capture: warm browser pool reuses one instance and 10-rule audit respects 
   } finally { await pool.close(); fs.rmSync(d, { recursive: true, force: true }); }
 }, 'browser');
 
+test('pin.js server: closing one of two tabs keeps it running, closing the last one stops it', async () => {
+  const d = tmpdir(), f = path.join(d, 'report.html');
+  fs.copyFileSync(path.join(root, 'examples', 'report.html'), f);
+  const s = await new Promise((resolve, reject) => {
+    const p = spawn(process.execPath, [path.join(root, 'pin.js'), f, '--no-open'], { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, PIN_BYE_MS: '300' } });
+    let out = '', err = ''; const t = setTimeout(() => { p.kill(); reject(new Error('timeout: ' + out + err)); }, 15000);
+    p.stderr.on('data', c => err += c);
+    p.stdout.on('data', c => { out += c; const m = out.match(/http:\/\/127\.0\.0\.1:(\d+)\/\?t=([a-f0-9]+)/); if (m) { clearTimeout(t); resolve({ p, port: +m[1], token: m[2] }); } });
+  });
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  // Each open tab holds an events stream. Open two, then close them one at a time.
+  const tab = () => new Promise(r => { const q = http.get({ host: '127.0.0.1', port: s.port, path: `/events?t=${s.token}` }, res => { res.once('data', () => r(q)); }); });
+  try {
+    const a = await tab(), b = await tab();
+    a.destroy(); await call(s, 'POST', '/bye'); await sleep(700);
+    assert.equal(s.p.exitCode, null, 'the server stopped while a tab was still open');
+    b.destroy(); await sleep(100); await call(s, 'POST', '/bye'); await sleep(700);
+    assert.equal(s.p.exitCode, 0, 'the server kept running after the last tab closed');
+  } finally { s.p.kill('SIGTERM'); fs.rmSync(d, { recursive: true, force: true }); }
+}, 'browser', true);
+
 test('pin.js --stay bridge: --notify streams steps/files/suggest and --reload hot-recaptures in place', async () => {
   const d = tmpdir(), f = path.join(d, 'report.html');
   fs.copyFileSync(path.join(root, 'examples', 'report.html'), f);

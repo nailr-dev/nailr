@@ -95,8 +95,9 @@ const settled = pg => pg.waitForFunction(() => !document.querySelector('#status 
       assert.equal(lit.n, 3, `a hovered note with 3 targets lit ${lit.n} spots`); assert.match(lit.inset, /255, 255, 255/, 'the lit spot has no white inset line');
       await cp.mouse.move(5, 500); await sleep(200);
       assert.equal(await cp.evaluate(() => document.querySelectorAll('.wash.lit').length), 0, 'spots stay lit after the pointer leaves');
-      // A closing tab tells the server the reviewer left, and the server stops. This second tab must not say that.
-      await cp.evaluate(() => { navigator.sendBeacon = () => true; }); await cp.context().close();
+      // Closing this second tab says goodbye to the server. The first tab is still open, so the server must keep running.
+      await cp.context().close(); await sleep(4600);
+      assert.equal((await fetch(srv.url.replace('/?', '/info?'))).status, 200, 'closing one of two tabs stopped the server');
       return `${w.strips} cables, ${w.ports} ports, ${lit.n} spots lit`;
     });
 
