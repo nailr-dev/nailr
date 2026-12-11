@@ -415,6 +415,7 @@ const macros = () => {
     if (!stay || !a.auto || !A.found()[a.harness] || agentChild) return false;
     const label = A.HARNESS[a.harness].label, logFile = path.join(store, name + '.agent.log');
     const say = (step, phase) => { agentState = { ...agentState, step, phase, steps: [...(agentState.steps || []).map(s => ({ ...s, done: true })), { text: step, phase, done: phase === 'done', pin: 0 }].slice(-8) }; broadcast({ type: 'agent', agentState }); };
+    if (!A.safePath(__filename)) { say(`${label} was not started: the path to pin.js has a space or a shell character`, 'done'); return false; }
     agentChild = A.start(a, { notes, pinJs: __filename, target: file || target, cwd: process.cwd(), logFile, onExit: async (code, err) => {
       agentChild = null;
       if (code === 0) { try { await reloadRound(); } catch (e) { say(`Reload failed: ${e.message}`, 'done'); } }

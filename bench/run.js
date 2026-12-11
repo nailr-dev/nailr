@@ -353,6 +353,12 @@ test('agent: only allowlisted harnesses, checked model and effort, fixed argv wi
   assert.deepEqual(A.command(A.clean({ harness: 'gemini' }), 'P', 'p')[1], ['-p', 'P', '--approval-mode', 'auto_edit']);
   assert.equal(A.command(A.clean({}), 'P', 'p'), null);
   assert.match(A.prompt({ notes: '/n/notes.md', pinJs: '/x/pin.js', target: '/t/a.html' }), /^Read \/n\/notes\.md and act on each pin\./);
+  // The agent runs the prompt's commands in a shell: a hostile file name or URL must arrive as one quoted word.
+  const bad = A.prompt({ notes: '/n/my notes.md', pinJs: '/x/pin.js', target: "/t/a; rm -rf x's.html" });
+  assert.ok(bad.includes(`--notify '/t/a; rm -rf x'\\''s.html' "<short step>"`) && bad.includes(`--ask '/t/a; rm -rf x'\\''s.html' `) && bad.startsWith("Read '/n/my notes.md' "), bad);
+  assert.ok(A.prompt({ notes: '/n', pinJs: '/x/pin.js', target: 'https://a.b/c?x=1&y=$(id)' }).includes(`--notify 'https://a.b/c?x=1&y=$(id)' `));
+  assert.equal(A.safePath('/x/pin.js'), true); assert.equal(A.safePath('/x y/pin.js'), false); assert.equal(A.safePath('/x;id/pin.js'), false);
+  assert.equal(A.start(a, { notes: '/n', pinJs: '/x $(id)/pin.js', target: '/t', cwd: '.', logFile: '/dev/null' }), null, 'an unsafe pin.js path must not start an agent');
 });
 
 test('review file: escaped, no network, only known result words', () => {
