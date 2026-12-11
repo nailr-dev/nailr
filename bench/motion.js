@@ -45,7 +45,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       for (let i = 1; i < kids.length; i++) {
         const a = box(kids[i - 1]), z = box(kids[i]);
         if (Math.abs((a.top + a.bottom) / 2 - (z.top + z.bottom) / 2) > 6) continue;
-        const g = Math.round(z.left - a.right);
+        // Two elements: layout boxes, so an item that is still scaling in (a new cell) does not read as a wider gap.
+        const x = kids[i - 1], y = kids[i], laid = x.nodeType === 1 && y.nodeType === 1 && x.offsetParent && x.offsetParent === y.offsetParent;
+        const g = Math.round(laid ? y.offsetLeft - x.offsetLeft - x.offsetWidth : z.left - a.right);
         if (g >= 0 && g <= 24 && !SCALE.some(v => Math.abs(v - g) <= 1)) out.push(`${name(c)}: ${g}px before "${(kids[i].textContent || '').trim().slice(0, 20)}"`);
       }
     }
