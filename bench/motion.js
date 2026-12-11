@@ -106,6 +106,15 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       await sleep(450); await shot(pg, 'answered');
       const en = await pg.evaluate(() => ({ asks: document.querySelectorAll('.asks').length, on: document.querySelector('#rc-ask').classList.contains('on'), rows: [...document.querySelectorAll('.fl-row .fl-txt')].map(n => n.textContent), phase: document.querySelector('#rc-phase').textContent }));
       assert.equal(en.asks, 0); assert.equal(en.on, false); assert.ok(en.rows.includes('Answer: Brand cobalt'), en.rows.join(' | ')); assert.equal(en.phase, 'Editing');
+      // The tab is reloaded while the agent waits: the question comes back on its own, and the answer still reaches the agent.
+      const ask3 = spawn(process.execPath, [pinJs, '--ask', file, 'Still there?', '--pin=2', '--choice=Yes'], { cwd: tmp, env });
+      let out3 = ''; ask3.stdout.on('data', c => out3 += c); const done3 = new Promise(r => ask3.on('exit', r));
+      await pg.waitForSelector('#rc-ask.on'); await pg.reload({ waitUntil: 'networkidle' }); await pg.waitForSelector('#ask-host:not([hidden]) #rc-ask.on'); await sleep(600); await shot(pg, 'ask-after-reload');
+      const clear = await pg.evaluate(() => document.querySelector('#paper').getBoundingClientRect().left - document.querySelector('#ask-host').getBoundingClientRect().right);
+      assert.ok(clear >= 16, `the page sits under the question (${Math.round(clear)}px)`);
+      assert.equal(await pg.textContent('#ask-host .ask-q'), 'Still there?'); assert.match(await pg.textContent('#ask-host .h-kv'), /Pin: 02/);
+      await pg.click('#ask-host .ask-ch button'); assert.equal(await done3, 0); assert.equal(out3.trim(), 'Yes');
+      await sleep(450); assert.ok(await pg.$eval('#ask-host', n => n.hidden), 'the question frame stayed open after the answer');
       const t0 = Date.now(), late = execFileSync(process.execPath, [pinJs, '--ask', file, 'Anyone?', '--timeout=1'], { cwd: tmp, env }).toString();
       assert.match(late, /No answer from the reviewer/); assert.ok(Date.now() - t0 < 4000);
       return 'answer printed to the agent';

@@ -680,6 +680,9 @@ textarea { font:inherit; color:inherit; }
 .ask-ch button { height:26px; padding:0 10px; border-radius:2px; font-size:12px; color:var(--ink); box-shadow:inset 0 0 0 1px var(--line); transition:box-shadow 160ms var(--ease), background 160ms var(--ease), color 160ms var(--ease); }
 .ask-ch button:hover, .ask-ch button:focus-visible { box-shadow:inset 0 0 0 1px var(--ask); outline:0; } .ask-ch button.pick { background:var(--ask); color:#000; font-weight:600; }
 .rc-ask .rc-qform input:focus { box-shadow:inset 0 0 0 1px var(--ask); }
+/* A question that is open when no live card is (the tab was reloaded): the same block, alone under the companion. */
+#ask-host { position:absolute; z-index:11; left:16px; top:calc(var(--bar) + 16px); width:392px; max-width:calc(100% - 32px); background:var(--raised); color:var(--ink); border-radius:6px; }
+#ask-host[hidden] { display:none; } #ask-host .rc-ask { margin:0; }
 #receipt.asking #rc-phase { color:var(--ask); box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--ask) 60%, transparent); }
 #receipt.asking .rc-loop .mat s.e { animation:none; } .rc-loop .mat s.q { background:var(--ask); box-shadow:0 0 7px var(--ask); animation:ask-blink 1s steps(2) infinite !important; }
 @keyframes ask-blink { 50% { opacity:.3; } }
@@ -858,6 +861,7 @@ textarea { font:inherit; color:inherit; }
       <div class="ag-foot"><button type="button" id="ag-card"><i class="sq"></i>Open live card</button><kbd>Esc</kbd></div>
     </div>
   </section>
+  <section id="ask-host" role="dialog" aria-label="The agent asks" hidden></section>
   <section id="share" role="dialog" aria-label="Review file" hidden>
     <i class="rc-nd" style="left:0;top:0"></i><i class="rc-nd" style="left:100%;top:0"></i><i class="rc-nd" style="left:0;top:100%"></i><i class="rc-nd" style="left:100%;top:100%"></i>
     <div id="sh-in">
@@ -903,7 +907,7 @@ let mode = null;
 let rules = 0, wipe = false, wipeF = .5, diff = false, diffOpenedWipe = false, blinking = false, zoom = 1, skin = 'default', notices = [], lastSave = null, peek = null, popRaf = 0, histOpen = false, popDragged = false;
 let listFilter = 'all', lastDeleted = null, toastTimer = null, keysOpen = false, hovers = [], wireSvgs = [], sending = false, sentAt = 0, workTimer = null;
 let rcTab = 'next', agentStep = '', agentPhase = 'reading', agentSuggest = [], agentSteps = [], agentFiles = [], agentPin = 0;
-let livePin = null, landing = false, landMsg = '', agentAsk = null, askShown = '', shareOpen = false;
+let livePin = null, landing = false, landMsg = '', agentAsk = null, askShown = '', askTimer = 0, shareOpen = false;
 const flown = new Set();
 // Earlier pins the landing sweep did not reach (below the fold). Each one lands when it is first scrolled into view.
 const lateLand = new Set(), lateOf = new WeakMap();
@@ -1763,7 +1767,6 @@ function startWorking() {
       if (elT) elT.textContent = tStr;
       if (rcT) rcT.textContent = tStr;
       if (flS) flS.textContent = secs + 's';
-      if (agentAsk && $('#ask-wait')) $('#ask-wait').textContent = Math.max(0, Math.floor((Date.now() - agentAsk.at) / 1000)) + 's';
     } else if (!sent) stopWorking();
   }, 1000);
 }
@@ -2348,14 +2351,14 @@ function makeRoom(on, rc = $('#receipt')) {
     st.style.transformOrigin = `0 ${cvs.scrollTop}px`; st.style.transform = `translateX(${Math.round(16 - left * k)}px) scale(${k.toFixed(4)})`;
     return;
   }
-  if (!on || !(rc.id === 'agent' || rc.classList.contains('live-work')) || innerWidth <= 760) return;
+  if (!on || !(rc.id === 'agent' || rc.id === 'ask-host' || rc.classList.contains('live-work')) || innerWidth <= 760) return;
   const c = cvs.getBoundingClientRect(), r = rc.getBoundingClientRect(), left = paper.offsetLeft, w = paper.offsetWidth, edge = r.right - c.left + 22;
   if (r.left - c.left > 60 || left >= edge) return;                // the card was dragged away, or there is room already
   const k = Math.max(.6, Math.min(1, (cvs.clientWidth - edge - 16) / w));
   st.style.transformOrigin = `0 ${cvs.scrollTop}px`;
   st.style.transform = `translateX(${Math.round(edge - left * k)}px) scale(${k.toFixed(4)})`;
 }
-const docked = () => shareOpen ? $('#share') : agentOpen ? $('#agent') : $('#receipt').classList.contains('on') ? $('#receipt') : null;   // the panel that the page makes room for
+const docked = () => shareOpen ? $('#share') : agentOpen ? $('#agent') : !$('#ask-host').hidden ? $('#ask-host') : $('#receipt').classList.contains('on') ? $('#receipt') : null;   // the panel that the page makes room for
 addEventListener('resize', () => makeRoom(!!docked(), docked() || undefined));
 
 // A new round lands: a stack of beams crosses the page from the top. Above it is the new round, below it the old one.
@@ -2864,13 +2867,18 @@ function renderAsk() {
   const box = $('#rc-ask'), a = agentAsk, p = a && pins[a.pin - 1];
   document.querySelectorAll('.pin.asks, .wash.asks').forEach(n => n.classList.remove('asks'));
   $('#receipt').classList.toggle('asking', !!a); $('#top').classList.toggle('asking', !!a);
-  if (!a) { if (askShown) { askShown = ''; box.classList.remove('on'); setTimeout(() => { if (!agentAsk) { box.hidden = true; box.innerHTML = ''; } }, still.matches ? 0 : 300); } return; }
+  if (!a) { clearInterval(askTimer); askTimer = 0; if (askShown) { askShown = ''; box.classList.remove('on'); setTimeout(() => { if (!agentAsk) { box.hidden = true; box.innerHTML = ''; if (!$('#ask-host').hidden) { $('#ask-host').hidden = true; makeRoom(!!docked(), docked() || undefined); } } }, still.matches ? 0 : 300); } return; }
+  // With a live card the question sits under the steps. With none (the tab was reloaded while the agent waited) it gets its own frame.
+  const host = sent && waiting ? $('#rc-flow') : $('#ask-host');
+  if (box.parentNode !== host) host.append(box);
+  if ($('#ask-host').hidden !== (host.id !== 'ask-host')) { $('#ask-host').hidden = host.id !== 'ask-host'; makeRoom(!!docked(), docked() || undefined); }
+  if (!askTimer) askTimer = setInterval(() => { if (agentAsk && $('#ask-wait')) $('#ask-wait').textContent = Math.max(0, Math.floor((Date.now() - agentAsk.at) / 1000)) + 's'; }, 1000);
   p?.marker?.classList.add('asks'); p?.wash?.classList.add('asks');
   if (askShown === a.id) return;
   askShown = a.id; box.hidden = false; box.classList.remove('on', 'busy');
   const ch = Array.isArray(a.choices) ? a.choices : [];
   box.innerHTML = `<i class="rc-nd" style="left:0;top:0"></i><i class="rc-nd" style="left:100%;top:0"></i><i class="rc-nd" style="left:0;top:100%"></i><i class="rc-nd" style="left:100%;top:100%"></i>`
-    + `<div class="h-kv"><span>Pin: <strong>${p ? two(a.pin) : 'none'}</strong></span><span>The agent waits: <strong id="ask-wait">0s</strong></span></div><p class="ask-q">${esc(a.text)}</p>`
+    + `<div class="h-kv"><span>Pin: <strong>${a.pin ? two(a.pin) : 'none'}</strong></span><span>The agent waits: <strong id="ask-wait">0s</strong></span></div><p class="ask-q">${esc(a.text)}</p>`
     + (ch.length ? `<div class="ask-ch">${ch.map((c, i) => `<button type="button" data-ch="${i}">${esc(c)}</button>`).join('')}</div>` : '')
     + `<form class="rc-qform" id="ask-form"><input id="ask-in" type="text" maxlength="400" placeholder="${ch.length ? 'Or write an answer' : 'Write an answer'}" autocomplete="off" aria-label="Your answer to the agent"><button class="btn pri" type="submit">Answer</button></form>`;
   const answer = async text => {
@@ -3072,6 +3080,7 @@ const Demo = (() => {
   }
   if (info.agentState?.suggest?.length) agentSuggest = info.agentState.suggest;
   agentInit();
+  if (info.agentState?.ask) { agentAsk = info.agentState.ask; renderAsk(); }   // a question was open when this tab loaded
   // Live SSE bridge when connected to pin.js (--stay pushes live progress + hot-reload Round N+1 in place)
   if (!demo && window.EventSource) {
     try {
@@ -3169,6 +3178,7 @@ const Demo = (() => {
   await Promise.all([...paper.querySelectorAll(land ? '.sheet img' : '.sheet > img')].slice(0, 4).map(i => i.decode().catch(() => {})));
   draw();                                                          // again, now that the sheets have their real height
   paper.classList.add('in');
+  if (docked()) makeRoom(true, docked());                         // a panel opened before the page had its size (a question after a reload)
   if (land) landRound();
 })();
 </script>
