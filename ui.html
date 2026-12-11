@@ -217,13 +217,14 @@ textarea { font:inherit; color:inherit; }
 .pin.old.nil em { color:rgba(242,242,242,.5); }
 /* A round lands: the old page stays under the sweep line, frames are drawn node by node, badges slide in with their verdict. */
 #paper.landing .vel { clip-path:inset(var(--ly, 0px) 0 0 0); }
-#paper.landing .wash.old { opacity:0; background:transparent; box-shadow:none; transition:none; }
-#paper.landing .wash.old.hit { opacity:1; animation:wash-fill 500ms var(--ease) 520ms both; }
-#paper.landing .pin.old { opacity:0; transition:none; }
-#paper.landing .pin.old.hit { opacity:1; animation:badge-in 400ms var(--ease) 220ms both; }
-#paper.landing .wash.old .c { opacity:0; transform:scale(0); transition:none; }
-#paper.landing .wash.old.hit .c { animation:nd-pop 260ms var(--ease) both; }
-#paper.landing .wash.old.hit .c.tr { animation-delay:140ms; } #paper.landing .wash.old.hit .c.br { animation-delay:280ms; } #paper.landing .wash.old.hit .c.bl { animation-delay:420ms; }
+/* `.wait` is the same state for a pin below the fold: it lands when it is first scrolled into view. */
+#paper.landing .wash.old, .wash.old.wait { opacity:0; background:transparent; box-shadow:none; transition:none; }
+#paper.landing .wash.old.hit, .wash.old.wait.hit { opacity:1; animation:wash-fill 500ms var(--ease) 520ms both; }
+#paper.landing .pin.old, .pin.old.wait { opacity:0; transition:none; }
+#paper.landing .pin.old.hit, .pin.old.wait.hit { opacity:1; animation:badge-in 400ms var(--ease) 220ms both; }
+#paper.landing .wash.old .c, .wash.old.wait .c { opacity:0; transform:scale(0); transition:none; }
+#paper.landing .wash.old.hit .c, .wash.old.wait.hit .c { animation:nd-pop 260ms var(--ease) both; }
+:is(#paper.landing .wash.old, .wash.old.wait).hit .c.tr { animation-delay:140ms; } :is(#paper.landing .wash.old, .wash.old.wait).hit .c.br { animation-delay:280ms; } :is(#paper.landing .wash.old, .wash.old.wait).hit .c.bl { animation-delay:420ms; }
 .wash .ln { position:absolute; background:var(--c); transform:scale(0); }
 .ln.t { left:0; top:0; width:100%; height:1px; transform-origin:left; } .ln.r { right:0; top:0; width:1px; height:100%; transform-origin:top; }
 .ln.b { right:0; bottom:0; width:100%; height:1px; transform-origin:right; } .ln.l { left:0; bottom:0; width:1px; height:100%; transform-origin:bottom; }
@@ -615,6 +616,101 @@ textarea { font:inherit; color:inherit; }
 .rc-line { margin:10px 0 0; color:var(--ink-2); font-size:12.5px; }
 .rc-acts { display:flex; justify-content:flex-end; gap:6px; margin-top:16px; }
 
+/* Agent panel: opens from the companion. Same frame as the live card: 1px line, corner nodes, hairline sections. */
+#agent, #share { position:absolute; z-index:12; left:16px; top:calc(var(--bar) + 14px); width:392px; max-width:calc(100% - 32px); background:var(--raised); color:var(--ink); box-shadow:0 0 0 1px var(--line);
+  clip-path:inset(-4px calc(100% - var(--ox, 180px)) 100% var(--ox, 180px)); transform:translateY(-22px); pointer-events:none; transition:clip-path 200ms var(--ease), transform 200ms var(--ease); }
+#agent.on, #share.on { clip-path:inset(-4px); transform:none; pointer-events:auto; transition-duration:460ms; }
+#agent > .rc-nd { display:block; }
+#ag-in, #sh-in { max-height:calc(100dvh - var(--bar) - 46px); overflow:hidden auto; opacity:0; transition:opacity 120ms var(--ease); }
+#agent.on #ag-in, #share.on #sh-in { opacity:1; transition:opacity 260ms var(--ease) 200ms; }
+.ag-head { display:flex; align-items:baseline; gap:10px; padding:15px 18px 12px; }
+.ag-head h2 { margin:0; font:600 15px/1.2 var(--sans); letter-spacing:-.02em; } .ag-head span { color:var(--ink-3); font-size:11.5px; } .ag-head .tag { margin-left:auto; align-self:center; }
+.tag.cy { color:var(--cyan); box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--cyan) 60%, transparent); } .tag.dim { color:var(--ink-3); }
+.ag-sec { border-top:1px solid var(--hair); padding:12px 18px 13px; }
+.ag-lab { display:flex; justify-content:space-between; gap:10px; margin-bottom:8px; font-size:11.5px; color:var(--ink-3); } .ag-lab code { font:400 11px/1.3 var(--mono); }
+#ag-opts { position:relative; margin:0 -8px; }
+.ag-opt { position:relative; width:100%; height:32px; padding:0 8px; display:flex; align-items:center; gap:10px; font-size:13px; color:var(--ink-2); text-align:left; transition:color 160ms var(--ease); }
+@media (hover:hover) { .ag-opt:hover:not(:disabled) { color:var(--ink); } }
+.ag-opt[aria-checked="true"] { color:var(--ink); font-weight:600; } .ag-opt:disabled { color:var(--ink-3); }
+.ag-opt .sq, .ag-rule .sq { flex:none; width:8px; height:8px; background:color-mix(in srgb, var(--ink) 16%, transparent); transition:background 200ms var(--ease), box-shadow 200ms var(--ease); }
+.ag-opt[aria-checked="true"] .sq { background:var(--cyan); box-shadow:0 0 8px var(--cyan); } .light .ag-opt[aria-checked="true"] .sq { box-shadow:none; }
+.ag-opt code { font:400 11px/1 var(--mono); color:var(--ink-3); } .ag-opt .tag { margin-left:auto; }
+#ag-sel { position:absolute; left:0; right:0; top:0; height:32px; box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--cyan) 55%, transparent); pointer-events:none; transition:transform 280ms var(--ease); }
+#ag-sel i { position:absolute; width:5px; height:5px; margin:-2.5px; background:var(--cyan); }
+#ag-sel b { position:absolute; inset:0; transform-origin:left; transform:scaleX(0); background:linear-gradient(90deg, var(--hot), var(--cyan) 18%, #1D6BFF);
+  -webkit-mask-image:linear-gradient(90deg, #000 86%, transparent 86%), conic-gradient(#000 25%, transparent 0 50%, #000 0 75%, transparent 0); -webkit-mask-size:100% 100%, 4px 4px; mask-image:linear-gradient(90deg, #000 86%, transparent 86%), conic-gradient(#000 25%, transparent 0 50%, #000 0 75%, transparent 0); mask-size:100% 100%, 4px 4px; }
+#ag-sel.go b { animation:fl-slab 520ms var(--ease) both; }
+#ag-set { display:flex; align-items:center; gap:14px; margin-top:10px; font-size:11.5px; color:var(--ink-3); }
+#ag-set[hidden] { display:none; }
+#ag-eff-box { display:inline-flex; align-items:center; white-space:nowrap; }
+#ag-model { width:132px; height:24px; padding:0 7px; border:0; border-radius:2px; background:var(--cell); color:var(--ink); font:500 11px/1 var(--mono); box-shadow:inset 0 0 0 1px var(--hair); outline:0; }
+#ag-model:focus { box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--ink) 40%, transparent); } #ag-model::placeholder { color:var(--ink-3); }
+.ag-eff { display:inline-flex; gap:10px; margin-left:6px; } .ag-eff button { font:500 11px/1 var(--mono); color:var(--ink-3); padding:4px 0; }
+.ag-eff button[aria-pressed="true"] { color:var(--ink); box-shadow:0 1.5px 0 var(--cyan); }
+.ag-sw { display:flex; align-items:center; gap:12px; width:100%; font-size:13px; color:var(--ink); text-align:left; } .ag-sw:disabled { opacity:.45; }
+.ag-sw .cells { display:flex; gap:3px; } .ag-sw .cells i { width:10px; height:10px; background:color-mix(in srgb, var(--ink) 12%, transparent); transition:background 200ms var(--ease), box-shadow 200ms var(--ease); }
+.ag-sw[aria-checked="false"] .cells i:first-child { background:var(--ink-3); }
+.ag-sw[aria-checked="true"] .cells i:last-child { background:var(--cyan); box-shadow:0 0 8px var(--cyan); } .light .ag-sw[aria-checked="true"] .cells i:last-child { box-shadow:none; }
+.ag-sw .tag { margin-left:auto; }
+.ag-cmd { margin-top:10px; font:400 11px/1.5 var(--mono); color:var(--ink-3); overflow:hidden; white-space:nowrap; text-overflow:ellipsis; user-select:text; }
+.ag-note { margin-top:6px; font-size:11.5px; color:var(--ink-3); }
+#ag-rules { max-height:132px; overflow:auto; margin:0 -8px; }
+.ag-rule { display:flex; align-items:center; gap:10px; min-height:28px; padding:3px 8px; font-size:12.5px; color:var(--ink-2); animation:row-in 240ms var(--ease) both; }
+.ag-rule .sq { background:var(--cyan); width:6px; height:6px; }
+.ag-rule button.tx { flex:1; min-width:0; text-align:left; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; cursor:text; } .ag-rule input { flex:1; min-width:0; }
+.ag-rule input { height:24px; padding:0 7px; border:0; border-radius:2px; background:var(--cell); color:var(--ink); font:450 12.5px/1 var(--sans); box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--ink) 40%, transparent); outline:0; }
+.ag-rule .rm { flex:none; color:var(--ink-3); font-size:14px; line-height:1; padding:0 2px; } @media (hover:hover) { .ag-rule .rm:hover { color:var(--alarm); } .ag-rule button.tx:hover { color:var(--ink); } }
+#ag-rform { margin-top:8px; }
+.ag-kv { display:flex; justify-content:space-between; gap:10px; font-size:11.5px; color:var(--ink-3); } .ag-kv b { font:500 11.5px/1 var(--mono); color:var(--ink); } .ag-kv span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.ag-foot { border-top:1px solid var(--hair); padding:10px 18px; display:flex; justify-content:space-between; align-items:center; font-size:12.5px; }
+.ag-foot button { font-weight:600; display:flex; gap:8px; align-items:center; } .ag-foot button:disabled { color:var(--ink-3); font-weight:450; } .ag-foot button .sq { width:7px; height:7px; background:var(--cyan); } .ag-foot button:disabled .sq { background:var(--ink-3); } .ag-foot kbd { font:500 10.5px/1 var(--mono); color:var(--ink-3); }
+#send .s-div { width:1px; height:14px; background:currentColor; opacity:.3; margin:0 2px; } #send .s-h { font:500 10.5px/1 var(--mono); }
+@media (max-width:760px) { #agent, #share { left:8px; top:calc(var(--bar) + 8px); width:calc(100% - 16px); } }
+
+
+/* The agent asks (pin --ask): an amber frame under the steps. The pin it asks about holds still and waits. */
+.rc-ask { position:relative; margin:2px 14px 14px; padding:11px 12px 12px; box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--ask) 55%, transparent); clip-path:inset(0 0 100% 0); transition:clip-path 420ms var(--ease), opacity 200ms var(--ease); }
+.rc-ask.on { clip-path:inset(-4px); } .rc-ask.busy { opacity:.55; pointer-events:none; }
+.rc-ask > .rc-nd { display:block; background:var(--ask); }
+.rc-ask .h-kv { margin-top:0; justify-content:space-between; }
+.ask-q { margin:9px 0 10px; font:600 13.5px/1.35 var(--sans); letter-spacing:-.01em; color:var(--ink); overflow-wrap:anywhere; }
+.ask-ch { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px; }
+.ask-ch button { height:26px; padding:0 10px; border-radius:2px; font-size:12px; color:var(--ink); box-shadow:inset 0 0 0 1px var(--line); transition:box-shadow 160ms var(--ease), background 160ms var(--ease), color 160ms var(--ease); }
+.ask-ch button:hover, .ask-ch button:focus-visible { box-shadow:inset 0 0 0 1px var(--ask); outline:0; } .ask-ch button.pick { background:var(--ask); color:#000; font-weight:600; }
+.rc-ask .rc-qform input:focus { box-shadow:inset 0 0 0 1px var(--ask); }
+#receipt.asking #rc-phase { color:var(--ask); box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--ask) 60%, transparent); }
+#receipt.asking .rc-loop .mat s.e { animation:none; } .rc-loop .mat s.q { background:var(--ask); box-shadow:0 0 7px var(--ask); animation:ask-blink 1s steps(2) infinite !important; }
+@keyframes ask-blink { 50% { opacity:.3; } }
+#top.asking #status .st-txt { color:var(--ask); }
+#paper.sent .pin.asks { --c:var(--ask) !important; display:flex; align-items:center; gap:6px; background:#0B0B0D; color:#F2F2F2; box-shadow:inset 0 0 0 1px var(--ask), 0 0 12px color-mix(in srgb, var(--ask) 55%, transparent); opacity:1; }
+#paper.sent .pin.asks::after { content:"ASKS"; font-weight:500; letter-spacing:.04em; color:var(--ask); }
+#paper.sent .wash.asks { --c:var(--ask) !important; opacity:1; background:color-mix(in srgb, var(--ask) 10%, transparent); box-shadow:inset 0 0 0 1px var(--ask); }
+#paper.sent .wash.asks::after { display:none; } #paper.sent .wash.asks .c { opacity:1; transform:none; animation:ask-blink 1s steps(2) infinite; }
+.light #paper.sent .pin.asks { box-shadow:inset 0 0 0 1px var(--ask); }
+
+/* Accept pass: one bar after a round lands. Pins that measured as passed are accepted in one click and fold to a square. */
+#acc { position:absolute; z-index:6; left:50%; top:calc(var(--bar) + 14px); transform:translateX(-50%); display:flex; align-items:center; gap:14px; height:40px; padding:0 7px 0 12px; max-width:calc(100% - 24px); background:var(--raised); color:var(--ink); box-shadow:0 0 0 1px var(--line); white-space:nowrap;
+  clip-path:inset(-4px 50% -4px 50%); pointer-events:none; transition:clip-path 240ms var(--ease); }
+#acc.on { clip-path:inset(-4px); pointer-events:auto; transition-duration:420ms; }
+#acc > .rc-nd { display:block; } #acc .h-kv { margin:0; flex-wrap:nowrap; gap:14px; } #acc .btn { height:26px; padding:0 10px; border-radius:2px; font-size:12px; }
+#acc #acc-go { background:var(--keep); color:#000; } #acc #acc-go[hidden] { display:none; }
+#acc #acc-one { background:none; box-shadow:none; color:var(--ink-2); } #acc #acc-one:hover { color:var(--ink); }
+#stage { transition:transform 480ms var(--ease), padding-top 420ms var(--ease); } #win.has-acc #stage { padding-top:74px; }
+.pin.old.ok { min-width:0; width:9px; height:9px; padding:0; margin:-4.5px 0 0 -4.5px; border-radius:0; font-size:0; background:var(--keep); box-shadow:none; opacity:1; }
+.pin.old.ok::before { content:""; position:absolute; inset:-8px; } .pin.old.ok em { display:none; }
+.pin.old.ok.acc-in { animation:acc-in 360ms var(--ease) both; animation-delay:var(--d, 0ms); }
+@keyframes acc-in { 0% { transform:scale(3.2); background:var(--hot); box-shadow:0 0 14px var(--keep); } 100% { transform:none; } }
+.wash.ok { opacity:0; }
+@media (max-width:760px) { #acc .h-kv { display:none; } }
+
+/* Share: the review file panel. Same frame as the agent panel, docked on the right under its button. */
+#share { left:auto; right:16px; } #share > .rc-nd { display:block; }
+.ag-opt .r { margin-left:auto; font:400 11px/1 var(--mono); color:var(--ink-3); } .ag-opt[aria-disabled="true"] { cursor:default; }
+#sh-make { width:100%; position:relative; overflow:hidden; border-radius:2px; background:var(--cta, var(--cyan)); color:#000; } #sh-make:disabled { background:var(--cell); color:var(--ink-3); } .light #sh-make:not(:disabled) { color:#fff; }
+#sh-make .fl-slab { left:0; top:0; bottom:0; --c:#fff; animation:none; } #sh-make.go .fl-slab { animation:fl-slab 620ms var(--ease) both; }
+#sh-out { white-space:normal; min-height:17px; } #sh-out b { color:var(--keep); font-weight:500; } .light #sh-out b { color:var(--ink); }
+@media (max-width:760px) { #share { right:8px; } #t-share { display:none; } }
+
 /* Undo delete toast */
 #toast { position:absolute; z-index:10; left:50%; bottom:18px; display:inline-flex; align-items:center; gap:10px; padding:6px 8px 6px 12px; border-radius:6px; background:var(--glass); backdrop-filter:blur(18px) saturate(150%); -webkit-backdrop-filter:blur(18px) saturate(150%); color:var(--ink); font:500 12.5px/1 var(--sans); box-shadow:0 0 0 1px var(--hair), var(--shadow-pop); opacity:0; pointer-events:none; transform:translate(-50%, 10px) scale(.97); transition:opacity var(--t-fast) var(--ease), transform var(--t-fast) var(--ease); }
 #toast.on { opacity:1; pointer-events:auto; transform:translate(-50%, 0) scale(1); transition:opacity var(--t-in) var(--ease), transform var(--t-in) var(--ease); }
@@ -681,12 +777,14 @@ textarea { font:inherit; color:inherit; }
       <button class="cell" id="t-skin" style="--c:var(--ink)" title="Switch between Obsidian and Studio Paper (T)"><i class="sq" id="skin-sq"></i><span id="skin-lab">Paper</span></button>
       <input class="cell wide" id="t-zoom" style="--c:var(--ink)" value="100%" inputmode="numeric" spellcheck="false" autocomplete="off" aria-label="Zoom percent" title="Zoom · Drag left or right, or click to type · Double-click for 100%">
       <button class="cell wide ico" id="t-keys" style="--c:var(--cyan)" aria-expanded="false" title="Keyboard shortcuts (?)">?</button>
+      <button class="cell" id="t-share" style="--c:var(--cyan)" aria-expanded="false" title="Review file: one HTML file to share (E)"><i class="sq"></i>Share</button>
       <button class="cell" id="t-notes" style="--c:var(--ink)" aria-pressed="false" title="All notes (N)"><span class="mat" id="n-mx"><s></s></span>Notes <b id="n-count">00</b></button>
       <button class="btn" id="send" disabled>Send</button>
     </div>
   </header>
 
   <main id="canvas"><div id="stage"><div id="paper"></div></div></main>
+  <div id="acc" role="group" aria-label="Last round's results" hidden><i class="rc-nd" style="left:0;top:0"></i><i class="rc-nd" style="left:100%;top:0"></i><i class="rc-nd" style="left:0;top:100%"></i><i class="rc-nd" style="left:100%;top:100%"></i><span class="tag cy" id="acc-r">R2</span><span class="h-kv" id="acc-kv"></span><button class="btn" id="acc-go" type="button"></button><button class="btn" id="acc-one" type="button" title="Open the first pin that is not checked">One by one</button></div>
   <div id="blink-hud" aria-live="polite"><i class="dot"></i><span id="blink-lab">Round 1</span><kbd>Space</kbd></div>
   <div id="toast" role="status" aria-live="polite" hidden><span id="toast-msg">Note deleted</span><button class="btn pri" id="toast-undo" type="button">Undo</button><kbd id="toast-key">⌘Z</kbd></div>
 
@@ -721,6 +819,7 @@ textarea { font:inherit; color:inherit; }
       <div class="rc-loop" id="rc-loop" hidden></div>
       <div class="rc-flow" id="rc-flow" hidden>
         <div class="fl-body" id="fl-body"></div>
+        <div class="rc-ask" id="rc-ask" hidden></div>
       </div>
       <div class="rc-tray" id="rc-tray" hidden>
         <div class="rc-tabs" role="tablist">
@@ -739,6 +838,31 @@ textarea { font:inherit; color:inherit; }
         <span class="rc-path-inline" id="rc-path" title="Saved notes path"></span>
         <div class="rc-acts"><button class="btn sec" id="rc-copy">Copy</button><button class="btn pri" id="rc-close">Close</button></div>
       </footer>
+    </div>
+  </section>
+  <section id="agent" role="dialog" aria-label="Agent" hidden>
+    <i class="rc-nd" style="left:0;top:0"></i><i class="rc-nd" style="left:100%;top:0"></i><i class="rc-nd" style="left:0;top:100%"></i><i class="rc-nd" style="left:100%;top:100%"></i>
+    <div id="ag-in">
+      <div class="ag-head"><h2>Agent</h2><span>Who gets your notes</span><span class="tag" id="ag-tag">WAITING</span></div>
+      <div class="ag-sec"><div class="ag-lab"><span>Harness</span><span>Found on this machine</span></div>
+        <div id="ag-opts" role="radiogroup" aria-label="Agent harness"><div id="ag-sel"><b></b><i style="left:0;top:0"></i><i style="left:100%;top:0"></i><i style="left:0;top:100%"></i><i style="left:100%;top:100%"></i></div></div>
+        <div id="ag-set"><label for="ag-model">Model:</label><input id="ag-model" placeholder="default" spellcheck="false" autocomplete="off" maxlength="64"><span id="ag-eff-box">Effort:<span class="ag-eff" id="ag-eff"></span></span></div></div>
+      <div class="ag-sec"><button class="ag-sw" id="ag-auto" type="button" role="switch" aria-checked="false"><span class="cells"><i></i><i></i></span><span>Start the agent on Send</span><span class="tag" id="ag-autotag">OFF</span></button>
+        <div class="ag-cmd" id="ag-cmd"></div><div class="ag-note" id="ag-note"></div></div>
+      <div class="ag-sec"><div class="ag-lab"><span>Rules the agent must follow</span><code id="ag-rpath">DESIGN.md</code></div>
+        <div id="ag-rules"></div>
+        <form class="rc-qform" id="ag-rform"><input id="ag-rin" type="text" placeholder="Add a rule, like: never change the copy" autocomplete="off" maxlength="400" aria-label="New rule"><button class="btn pri" type="submit">Add</button></form></div>
+      <div class="ag-sec"><div class="ag-kv"><span>Round: <b id="ag-round">01</b></span><span>Last step: <b id="ag-last">none</b></span><span>Elapsed: <b id="ag-time">0:00</b></span></div></div>
+      <div class="ag-foot"><button type="button" id="ag-card"><i class="sq"></i>Open live card</button><kbd>Esc</kbd></div>
+    </div>
+  </section>
+  <section id="share" role="dialog" aria-label="Review file" hidden>
+    <i class="rc-nd" style="left:0;top:0"></i><i class="rc-nd" style="left:100%;top:0"></i><i class="rc-nd" style="left:0;top:100%"></i><i class="rc-nd" style="left:100%;top:100%"></i>
+    <div id="sh-in">
+      <div class="ag-head"><h2>Review file</h2><span>One HTML file, no server</span><span class="tag">READ ONLY</span></div>
+      <div class="ag-sec"><div class="ag-lab"><span>What goes in</span><span id="sh-rounds"></span></div><div id="sh-opts"></div></div>
+      <div class="ag-sec"><button class="btn" id="sh-make" type="button"><span id="sh-lab">Make the file</span><i class="fl-slab"></i></button><div class="ag-cmd" id="sh-out"></div><div class="ag-note">Nothing leaves this machine. You send the file yourself.</div></div>
+      <div class="ag-foot"><button type="button" id="sh-open" disabled><i class="sq"></i>Open the file</button><kbd>Esc</kbd></div>
     </div>
   </section>
   <div id="scrim" hidden></div>
@@ -777,8 +901,18 @@ let mode = null;
 let rules = 0, wipe = false, wipeF = .5, diff = false, diffOpenedWipe = false, blinking = false, zoom = 1, skin = 'default', notices = [], lastSave = null, peek = null, popRaf = 0, histOpen = false, popDragged = false;
 let listFilter = 'all', lastDeleted = null, toastTimer = null, keysOpen = false, hovers = [], wireSvgs = [], sending = false, sentAt = 0, workTimer = null;
 let rcTab = 'next', agentStep = '', agentPhase = 'reading', agentSuggest = [], agentSteps = [], agentFiles = [], agentPin = 0;
-let livePin = null, landing = false, landMsg = '';
+let livePin = null, landing = false, landMsg = '', agentAsk = null, askShown = '', shareOpen = false;
 const flown = new Set();
+// Earlier pins the landing sweep did not reach (below the fold). Each one lands when it is first scrolled into view.
+const lateLand = new Set(), lateOf = new WeakMap();
+const lateSeen = new IntersectionObserver(es => es.forEach(e => {
+  const p = lateOf.get(e.target); if (!e.isIntersecting || !p || !lateLand.has(p) || e.target.classList.contains('hit')) return;
+  const em = e.target.querySelector('em'), v = verdictOf(p), t0 = performance.now();
+  p.wash?.classList.add('hit'); e.target.classList.add('hit');
+  const type = now => { const k = Math.min(1, Math.max(0, (now - t0 - 520) / 350)); if (em?.isConnected) em.textContent = v.slice(0, Math.round(k * v.length)); if (k < 1 && lateLand.has(p)) requestAnimationFrame(type); };
+  requestAnimationFrame(type);
+  setTimeout(() => { lateLand.delete(p); draw(); }, 1500);
+}), { threshold:.6 });
 const storeJson = {
   get(k, fb) { try { const v = localStorage.getItem('pq.' + k); return v ? JSON.parse(v) : fb; } catch { return fb; } },
   set(k, v) { try { localStorage.setItem('pq.' + k, JSON.stringify(v)); } catch {} },
@@ -1196,15 +1330,18 @@ function draw(fresh) {
     const box = spot(p), sel = p === current ? ' sel' : '', o = box || p, key = [p.page, o.x, o.y].join();
     let wash = null;
     const isOld = look.startsWith('old'), verdict = isOld ? verdictOf(p) : '', nil = /^(UN|NO|CH)/.test(verdict) ? ' nil' : '', liveCls = p === livePin ? ' live' : '';
-    if (box) { wash = el('div', `wash ${look}${sel}${liveCls}${fresh === p && !still.matches ? ' fresh' : ''}`); wash.innerHTML = CORNERS + (landing && isOld ? LINES : ''); place(wash, box); sheet.append(wash); if (liveCls) wash.style.setProperty('--h', wash.offsetHeight + 'px'); }
-    const b = el('button', `pin ${look}${nil}${sel}${liveCls}${flown.has(p) ? ' flown' : ''}${fresh === p && !still.matches ? ' fresh' : ''}`, label);
-    if (isOld) b.innerHTML = `${esc(label)}<em>${landing ? '' : verdict}</em>`;
+    const wt = lateLand.has(p) ? ' wait' : '', bare = isOld && (landing || wt);   // not landed yet: frame lines to draw, no result word
+    if (box) { wash = el('div', `wash ${look}${wt}${sel}${liveCls}${fresh === p && !still.matches ? ' fresh' : ''}`); wash.innerHTML = CORNERS + (bare ? LINES : ''); place(wash, box); sheet.append(wash); if (liveCls) wash.style.setProperty('--h', wash.offsetHeight + 'px'); }
+    const b = el('button', `pin ${look}${wt}${nil}${sel}${liveCls}${flown.has(p) ? ' flown' : ''}${fresh === p && !still.matches ? ' fresh' : ''}`, label);
+    if (isOld) b.innerHTML = `${esc(label)}<em>${bare ? '' : verdict}</em>`;
+    if (wt) { lateOf.set(b, p); lateSeen.observe(b); }
     b.style.left = pct(o.x); b.style.top = pct(o.y); b.setAttribute('aria-label', text);
     b.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') setPeek(p); });
     b.addEventListener('pointerleave', () => setPeek(null));
     const off = taken[key] || 0, sw = isOld ? Math.round((label.length + verdict.length) * 6.9 + 20) : label.length > 3 ? 48 : label.length > 2 ? 42 : 26;
     taken[key] = off + sw + 5;
-    if (box) {
+    if (p.state === 'ok') { if (box) { b.style.left = pct(box.x); b.style.top = pct(box.y); } }   // accepted: one square on the corner of its element
+    else if (box) {
       // A badge never covers the element under review, and it takes the first spot that covers no other element.
       const sp = badgeSpot(p.page, box, sw, sheet, isOld);
       b.style.left = pct(box.x + box.w * sp.ax); b.style.top = pct(box.y + box.h * sp.ay); b.style.marginLeft = sp.ml + (sp.ml < 0 ? -off : off) + 'px'; b.style.marginTop = sp.mt + 'px';
@@ -1252,7 +1389,8 @@ function controls() {
   s.disabled = !any || sent || sending;
   s.classList.toggle('sent', sent && !sending);
   s.classList.toggle('sending', sending);
-  if (s.dataset.label !== label) { s.dataset.label = label; s.innerHTML = `<span>${label}</span>${sent || sending ? '' : ARROW}`; }
+  const to = !sent && !sending && n && autoOn() ? HARNESSES.find(h => h[0] === agentCfg.harness)[1].toUpperCase() : '';
+  if (s.dataset.label !== label + to) { s.dataset.label = label + to; s.innerHTML = `<span>${label}</span>${to ? `<i class="s-div"></i><span class="s-h">${to}</span>` : sent || sending ? '' : ARROW}`; }
   s.title = `Send to the agent (${mac ? 'Cmd' : 'Ctrl'}+Enter)`;
   const total = order().length + (overall.trim() ? 1 : 0);
   const brokenList = old.filter(o => o.keepBroken && o.state !== 'ok' && o.state !== 're');
@@ -1266,7 +1404,35 @@ function controls() {
   const cells = [...old.map(o => o.state === 'ok' ? 'ok' : o.state === 're' ? 're' : o.keepBroken ? 'broken' : o.kind), ...pins.map(p => p.kind)];
   const mx = cells.slice(0, 14).map(c => `<s class="${c}"></s>`).join('') || '<s></s>';
   if ($('#n-mx').dataset.k !== mx) { $('#n-mx').dataset.k = mx; $('#n-mx').innerHTML = mx; }
+  renderAcc();
 }
+
+// Accept pass. Only results that were measured as passed can be accepted in one click: FIXED, ANSWERED, HELD.
+const PASSED = new Set(['FIXED', 'ANSWERED', 'HELD']);
+const passedPins = () => old.filter(o => !o.state && PASSED.has(verdictOf(o)));
+function renderAcc() {
+  const bar = $('#acc'), open = old.filter(o => !o.state), show = open.length > 0 && !sent && !sending && !landing;
+  if (show !== bar.classList.contains('on')) {
+    if (show) { bar.hidden = false; requestAnimationFrame(() => requestAnimationFrame(() => bar.classList.add('on'))); } else { bar.classList.remove('on'); setTimeout(() => { if (!bar.classList.contains('on')) bar.hidden = true; }, still.matches ? 0 : 240); }
+    $('#win').classList.toggle('has-acc', show);
+  }
+  if (!show) return;
+  const tally = {}; open.forEach(o => { const v = verdictOf(o); tally[v] = (tally[v] || 0) + 1; });
+  const ok = old.filter(o => o.state === 'ok').length, pass = passedPins(), words = [...new Set(pass.map(verdictOf))];
+  const html = Object.entries(tally).map(([v, n]) => `<span>${v[0] + v.slice(1).toLowerCase()}: <strong>${n}</strong></span>`).join('') + (ok ? `<span>Accepted: <strong>${ok}</strong></span>` : '');
+  if (bar.dataset.k !== html) { bar.dataset.k = html; $('#acc-kv').innerHTML = html; }
+  $('#acc-r').textContent = `R${info.round - 1}`;
+  $('#acc-go').hidden = !pass.length; $('#acc-go').textContent = `Accept ${pass.length} ${words.length === 1 ? words[0].toLowerCase() : 'passed'}`;
+}
+function acceptAll() {
+  const list = passedPins(); if (!list.length) return;
+  list.forEach(o => o.state = 'ok'); closePop(true); changed(); draw();
+  if (!still.matches) list.forEach((o, i) => { o.marker?.style.setProperty('--d', i * 90 + 'ms'); o.marker?.classList.add('acc-in'); });
+  const open = old.filter(o => !o.state).length;
+  notice(`Accepted ${list.length}. ${open ? `${open} still open.` : `All Round ${info.round - 1} notes checked.`}`);
+}
+$('#acc-go').onclick = acceptAll;
+$('#acc-one').onclick = () => { const o = old.find(q => !q.state); if (o) select(o, true); };
 
 // The one-word result on an earlier-round badge. It reports what was measured: a reply, changed pixels or text, a held or broken Keep.
 const verdictOf = o => o.state === 'ok' ? 'OK' : o.keepBroken ? 'BROKEN' : o.kind === 'keep' ? (o.visualChanged === false ? 'HELD' : 'CHECK') : o.kind === 'ask' ? (o.reply ? 'ANSWERED' : 'NO REPLY') : (o.unchanged === false || o.visualChanged ? 'FIXED' : 'UNCHANGED');
@@ -1595,11 +1761,13 @@ function startWorking() {
       if (elT) elT.textContent = tStr;
       if (rcT) rcT.textContent = tStr;
       if (flS) flS.textContent = secs + 's';
+      if (agentAsk && $('#ask-wait')) $('#ask-wait').textContent = Math.max(0, Math.floor((Date.now() - agentAsk.at) / 1000)) + 's';
     } else if (!sent) stopWorking();
   }, 1000);
 }
 function link() {
   const s = $('#status'), top = $('#top'), paper = $('#paper'), first = notices[0];
+  if (agentOpen) { $('#ag-last').textContent = agentStep || 'none'; $('#ag-tag').textContent = demo ? 'DEMO' : sent && waiting ? 'WORKING' : autoOn() ? 'AUTO-START' : waiting ? 'WAITING' : 'MANUAL'; }
   const isWork = sending || (sent && waiting && !down && !first?.alarm);
   top.classList.toggle('working', isWork);
   document.documentElement.style.setProperty('--beam', sending ? '12%' : ({ reading:'30%', editing:'62%', checking:'88%', done:'100%' })[agentPhase] || '30%');
@@ -1856,7 +2024,7 @@ function vellum() {
 const SHORTCUTS = [
   ['Annotate', [['1 / 2 / 3', 'Note type'], ['Shift + Click', 'Link more items'], ['P', 'Pin at center'], ['Enter', 'Save note'], ['/', 'Critique macros'], ['Alt + ↑↓←→', 'Nudge pin'], [mac ? '⌘Z' : 'Ctrl+Z', 'Undo delete'], [mac ? '⌘Enter' : 'Ctrl+Enter', 'Send notes']]],
   ['Compare', [['Space (hold)', 'Blink Round 1'], ['W', 'Toggle Wipe'], ['X', 'Difference scan'], ['D / R', 'Toggle Drift'], ['C / L', 'Toggle Checks'], ['T', 'Obsidian / Paper']]],
-  ['Navigate', [['J / K', 'Next / prev note'], ['A', 'Looks right + next'], ['F', 'Follow up note'], ['N', 'Notes list'], ['H', 'Round history'], ['?', 'This sheet']]],
+  ['Navigate', [['J / K', 'Next / prev note'], ['A', 'Looks right + next'], ['Shift A', 'Accept all that passed'], ['F', 'Follow up note'], ['N', 'Notes list'], ['H', 'Round history'], ['G', 'Agent and rules'], ['E', 'Review file to share'], ['?', 'This sheet']]],
 ];
 function toggleKeys(on = !keysOpen) {
   keysOpen = on;
@@ -1879,6 +2047,14 @@ function toggleKeys(on = !keysOpen) {
 
 addEventListener('keydown', e => {
   if (e.key === 'Shift' && !e.repeat && live(current) && mode === 'pin' && document.activeElement?.tagName !== 'TEXTAREA') $('#pop').classList.add('shift-ghost');
+  if (shareOpen) { if (e.key === 'Escape') { e.preventDefault(); toggleShare(false); } return; }
+  if (agentOpen) {
+    if (e.key === 'Escape') { e.preventDefault(); return toggleAgent(false); }
+    if (e.target.tagName === 'INPUT') return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); const ok = HARNESSES.map(h => h[0]).filter(h => h === 'manual' || agentCfg.found?.[h]), i = ok.indexOf(agentCfg.harness); saveAgent({ harness:ok[(i + (e.key === 'ArrowDown' ? 1 : -1) + ok.length) % ok.length] }, true); }
+    else if (e.key === ' ') { e.preventDefault(); if (!$('#ag-auto').disabled) $('#ag-auto').click(); }
+    return;
+  }
   if (!$('#receipt').hidden) { if (e.key === 'Escape') closeReceipt(); return; }
   if (keysOpen) { if (e.key === 'Escape' || e.key === '?') { e.preventDefault(); toggleKeys(false); } return; }
   const typing = /TEXTAREA|INPUT/.test(e.target.tagName), arrow = { ArrowLeft:[-1, 0], ArrowRight:[1, 0], ArrowUp:[0, -1], ArrowDown:[0, 1] }[e.key];
@@ -1902,6 +2078,7 @@ addEventListener('keydown', e => {
   }
   if (e.key === '?' && !e.metaKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); return toggleKeys(true); }
   if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key === 'A' && e.shiftKey) return acceptAll();
   const k = { 1:'fix', 2:'ask', 3:'keep' }[e.key];
   if (k) return pick(k);
   const o = current && !live(current) ? current : null;
@@ -1911,7 +2088,7 @@ addEventListener('keydown', e => {
     w:() => setWipe(!wipe), x:() => setDiff(!diff),
     r:() => !$('#t-radar').hidden && $('#t-radar').click(), d:() => !$('#t-radar').hidden && $('#t-radar').click(),
     l:() => !$('#t-lint').hidden && $('#t-lint').click(), c:() => !$('#t-lint').hidden && $('#t-lint').click(),
-    n:() => openList(), h:() => toggleHist(), t:() => $('#t-skin').click(),
+    n:() => openList(), h:() => toggleHist(), t:() => $('#t-skin').click(), g:() => toggleAgent(), e:() => toggleShare(),
     escape:() => { if (histOpen) toggleHist(false); else if (mode) closePop(true); },
     backspace:() => live(current) && e.target.tagName !== 'BUTTON' && remove(current), delete:() => live(current) && e.target.tagName !== 'BUTTON' && remove(current),
     p:() => {
@@ -2155,21 +2332,29 @@ function workFX() {
     setLive(on || null);
     const p = on || (agentPhase === 'reading' && n ? pins[Math.floor(t / .9) % n] : null);
     const ln = p && laneOf(p, pins.indexOf(p));
-    if (ln) packet(ln, ((on ? t * 1.7 : t / .9) % 1) * (ln.len + 15), 15, beamSpec(.5), true);
+    if (ln && !agentAsk) packet(ln, ((on ? t * 1.7 : t / .9) % 1) * (ln.len + 15), 15, beamSpec(.5), true);
   });
 }
 // The page moves aside and shrinks to fit beside the docked card, so the card never covers the work.
-function makeRoom(on) {
-  const st = $('#stage'), rc = $('#receipt'), paper = $('#paper'), cvs = $('#canvas');
+function makeRoom(on, rc = $('#receipt')) {
+  const st = $('#stage'), paper = $('#paper'), cvs = $('#canvas');
   st.style.transform = '';
-  if (!on || !rc.classList.contains('live-work') || innerWidth <= 760) return;
+  if (on && rc.id === 'share' && innerWidth > 760) {               // docked on the right: the page moves left and shrinks
+    const c = cvs.getBoundingClientRect(), room = rc.getBoundingClientRect().left - c.left - 22, left = paper.offsetLeft, w = paper.offsetWidth;
+    if (left + w <= room) return;
+    const k = Math.max(.6, Math.min(1, (room - 16) / w));
+    st.style.transformOrigin = `0 ${cvs.scrollTop}px`; st.style.transform = `translateX(${Math.round(16 - left * k)}px) scale(${k.toFixed(4)})`;
+    return;
+  }
+  if (!on || !(rc.id === 'agent' || rc.classList.contains('live-work')) || innerWidth <= 760) return;
   const c = cvs.getBoundingClientRect(), r = rc.getBoundingClientRect(), left = paper.offsetLeft, w = paper.offsetWidth, edge = r.right - c.left + 22;
   if (r.left - c.left > 60 || left >= edge) return;                // the card was dragged away, or there is room already
   const k = Math.max(.6, Math.min(1, (cvs.clientWidth - edge - 16) / w));
   st.style.transformOrigin = `0 ${cvs.scrollTop}px`;
   st.style.transform = `translateX(${Math.round(edge - left * k)}px) scale(${k.toFixed(4)})`;
 }
-addEventListener('resize', () => { if ($('#receipt').classList.contains('on')) makeRoom(true); });
+const docked = () => shareOpen ? $('#share') : agentOpen ? $('#agent') : $('#receipt').classList.contains('on') ? $('#receipt') : null;   // the panel that the page makes room for
+addEventListener('resize', () => makeRoom(!!docked(), docked() || undefined));
 
 // A new round lands: a stack of beams crosses the page from the top. Above it is the new round, below it the old one.
 // As the beams pass an earlier pin, its frame is drawn node by node and its badge slides in with the result.
@@ -2182,9 +2367,10 @@ function landRound() {
   SignalStrip.lookAt(paper, 2200);
   const chips = [];
   const finish = () => {
+    items.forEach(it => { if (!it.at) lateLand.add(it.o); });
     landing = false; paper.classList.remove('landing'); sheets.forEach(s => s.querySelector('.vel')?.style.removeProperty('--ly'));
     rd.classList.remove('roll'); rd.textContent = `R${info.round}`; draw(); SignalStrip.hop();
-    const tally = {}; items.forEach(it => tally[it.v] = (tally[it.v] || 0) + 1);
+    const tally = {}; items.forEach(it => tally[it.v] = (tally[it.v] || 0) + 1);   // every pin counts, seen or not
     const words = Object.entries(tally).map(([v, n]) => `${n} ${v.toLowerCase()}`).join(', ');
     landMsg = `<b>Round ${info.round}</b>${words ? ' · ' + esc(words) : ''}`; link();
     setTimeout(() => { landMsg = ''; link(); $('#n-mx').classList.remove('land'); chips.forEach(c => c.classList.add('off')); setTimeout(() => chips.forEach(c => c.remove()), 320); }, 6500);
@@ -2252,10 +2438,10 @@ const SignalStrip = (() => {
     // Colours. Working: Composio spectrum on Obsidian, ink and pigment on Paper. Idle: ink greys, tinted by the last pin.
     let cHi = isLight
       ? (phase === 'editing' ? [217, 75, 20] : phase === 'checking' ? [13, 138, 70] : [0, 133, 199])
-      : (phase === 'editing' ? [255, 184, 1] : phase === 'checking' ? [104, 255, 33] : [0, 245, 160]);
+      : (phase === 'asking' ? [255, 184, 1] : phase === 'editing' ? [255, 184, 1] : phase === 'checking' ? [104, 255, 33] : [0, 245, 160]);
     let cMid = isLight
       ? (phase === 'editing' ? [180, 52, 14] : phase === 'checking' ? [0, 110, 120] : [36, 42, 52])
-      : (phase === 'editing' ? [255, 113, 33] : phase === 'checking' ? [0, 245, 160] : (pal[0] || [63, 210, 251]));
+      : (phase === 'asking' ? [255, 184, 1] : phase === 'editing' ? [255, 113, 33] : phase === 'checking' ? [0, 245, 160] : (pal[0] || [63, 210, 251]));
     let cLow = isLight ? [15, 17, 21] : (phase === 'editing' ? [120, 40, 130] : [20, 60, 150]), gain = 1;
     if (!working) {
       const iHi = isLight ? [0, 133, 199] : [236, 250, 255], iMid = isLight ? [40, 52, 72] : [84, 190, 226], c = kickRGB || iMid;
@@ -2346,9 +2532,9 @@ const SignalStrip = (() => {
   addEventListener('pointermove', e => { mouse = { x: e.clientX, y: e.clientY }; }, { passive: true });
   buddy.addEventListener('pointerenter', () => { hover = true; });
   buddy.addEventListener('pointerleave', () => { hover = false; });
-  buddy.addEventListener('click', () => {                       // a poke: he hops; while the agent works it reopens the live card
+  buddy.addEventListener('click', () => {                       // a poke: he hops and opens the agent panel
     if (!still.matches) stretchV += .1;
-    $('#st-reopen')?.click();
+    toggleAgent();
   });
   wake();
   return {
@@ -2381,6 +2567,123 @@ const SignalStrip = (() => {
     },
   };
 })();
+
+
+// Agent panel: click the companion (or press G). Which harness gets the notes, whether Send starts it, and the rules file it must follow.
+const HARNESSES = [['claude', 'Claude Code', 'claude -p'], ['codex', 'Codex', 'codex exec'], ['gemini', 'Gemini CLI', 'gemini -p'], ['manual', 'Manual', 'copy the path']];
+let agentOpen = false, agentCfg = null, rulesInfo = { path:'DESIGN.md', list:[] }, ruleEdit = -1;
+const autoOn = () => !!(agentCfg?.auto && agentCfg.can && agentCfg.harness !== 'manual' && agentCfg.found?.[agentCfg.harness]);
+function agentInit() {
+  agentCfg = info.agent || { harness:'manual', auto:false, model:{}, effort:{}, found:{ claude:true, codex:true, gemini:false }, can:true, preview:'', efforts:{ claude:['low', 'medium', 'high'], codex:['low', 'medium', 'high'], gemini:[] }, ...storeJson.get('agent', {}) };
+  rulesInfo = info.rules || { path:'DESIGN.md', list:storeJson.get('rules', []) };
+  $('#ag-opts').insertAdjacentHTML('beforeend', HARNESSES.map(([id, nm, cmd]) => `<button class="ag-opt" type="button" role="radio" data-h="${id}"><i class="sq"></i>${nm}<code>${cmd}</code><span class="tag"></span></button>`).join(''));
+  $('#ag-opts').onclick = e => { const o = e.target.closest('.ag-opt'); if (o && !o.disabled && o.dataset.h !== agentCfg.harness) saveAgent({ harness:o.dataset.h }, true); };
+  $('#ag-auto').onclick = () => saveAgent({ auto:!agentCfg.auto });
+  $('#ag-model').onchange = e => { const v = e.target.value.trim(), h = agentCfg.harness; if (v && !/^[A-Za-z0-9][A-Za-z0-9._:\/-]{0,63}$/.test(v)) { e.target.value = agentCfg.model[h] || ''; return; } const model = { ...agentCfg.model }; if (v) model[h] = v; else delete model[h]; saveAgent({ model }); };
+  $('#ag-model').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
+  $('#ag-eff').onclick = e => { const b = e.target.closest('button'); if (!b) return; const h = agentCfg.harness, effort = { ...agentCfg.effort }; if (effort[h] === b.dataset.e) delete effort[h]; else effort[h] = b.dataset.e; saveAgent({ effort }); };
+  $('#ag-rform').onsubmit = e => { e.preventDefault(); const v = $('#ag-rin').value.trim(); if (v) { $('#ag-rin').value = ''; ruleOp({ add:v }); } };
+  $('#ag-rules').onclick = e => {
+    const r = e.target.closest('.ag-rule'); if (!r) return; const i = +r.dataset.i;
+    if (e.target.closest('.rm')) ruleOp({ remove:i, was:rulesInfo.list[i] });
+    else if (e.target.closest('.tx')) { ruleEdit = i; renderAgent(); const inp = $('#ag-redit'); inp.focus(); inp.select(); }
+  };
+  $('#ag-card').onclick = () => { toggleAgent(false); if (sent && lastSave) receipt(lastSave.path, lastSave.line, false); };
+  renderAgent();
+}
+async function saveAgent(patch, moved) {
+  Object.assign(agentCfg, patch);
+  if (agentCfg.harness === 'manual') agentCfg.auto = false;
+  renderAgent(moved); controls();
+  const keepIt = { harness:agentCfg.harness, auto:agentCfg.auto, model:agentCfg.model, effort:agentCfg.effort };
+  if (demo) return storeJson.set('agent', keepIt);
+  try { const r = await call('/prefs', { agent:keepIt }); if (r.agent) { Object.assign(agentCfg, r.agent); renderAgent(); controls(); } } catch {}
+}
+async function ruleOp(op) {
+  ruleEdit = -1;
+  if (demo) {
+    const l = [...rulesInfo.list];
+    if (op.add !== undefined) l.push(op.add); else if (op.remove !== undefined) l.splice(op.remove, 1); else if (op.text) l[op.edit] = op.text;
+    rulesInfo.list = l; storeJson.set('rules', l);
+  } else { try { rulesInfo = await call('/rules', op); } catch { notice('The rule was not saved: the pin command has stopped.', true); } }
+  renderAgent();
+  if (op.add !== undefined) $('#ag-rules').scrollTop = 1e6;
+}
+function renderAgent(moved) {
+  const a = agentCfg; if (!a) return;
+  const at = HARNESSES.findIndex(h => h[0] === a.harness), manual = a.harness === 'manual', on = autoOn();
+  document.querySelectorAll('.ag-opt').forEach(o => {
+    const h = o.dataset.h, ok = h === 'manual' || a.found?.[h], t = o.querySelector('.tag');
+    o.setAttribute('aria-checked', h === a.harness); o.disabled = !ok;
+    t.textContent = h === 'manual' ? 'ALWAYS' : ok ? 'FOUND' : 'NOT INSTALLED'; t.className = 'tag' + (ok ? '' : ' dim');
+  });
+  const sel = $('#ag-sel'); sel.style.transform = `translateY(${Math.max(0, at) * 32}px)`;
+  if (moved && !still.matches) { sel.classList.remove('go'); void sel.offsetWidth; sel.classList.add('go'); SignalStrip.hop(); }
+  const effs = a.efforts?.[a.harness] || [];
+  $('#ag-set').hidden = manual; $('#ag-model').value = a.model?.[a.harness] || ''; $('#ag-eff-box').hidden = !effs.length;
+  $('#ag-eff').innerHTML = effs.map(e => `<button type="button" data-e="${e}" aria-pressed="${a.effort?.[a.harness] === e}">${e}</button>`).join('');
+  const sw = $('#ag-auto'); sw.setAttribute('aria-checked', on); sw.disabled = manual || !a.can;
+  $('#ag-autotag').textContent = on ? 'ON' : 'OFF'; $('#ag-autotag').className = 'tag' + (on ? ' cy' : '');
+  $('#ag-cmd').textContent = manual ? '' : a.preview || `${HARNESSES[at][2]} "Read notes.md and act on each pin."`; $('#ag-cmd').hidden = manual;
+  $('#ag-note').textContent = manual ? 'Send saves the notes and copies the path. You paste it into your agent.' : !a.can ? 'Run pin with --stay to let Send start the agent.' : on ? 'Send runs this command on your machine. It can edit files in this folder. The tab shows its steps.' : 'Off: Send saves the notes. The agent that opened this tab picks them up.';
+  $('#ag-tag').textContent = demo ? 'DEMO' : sent && waiting ? 'WORKING' : on ? 'AUTO-START' : waiting ? 'WAITING' : 'MANUAL'; $('#ag-tag').className = 'tag' + (on || (sent && waiting) ? ' cy' : '');
+  $('#ag-rpath').textContent = `${rulesInfo.path} · ${rulesInfo.list.length}`;
+  $('#ag-rules').innerHTML = rulesInfo.list.map((r, i) => `<div class="ag-rule" data-i="${i}"><i class="sq"></i>${i === ruleEdit ? `<input id="ag-redit" class="p-in" value="${esc(r)}" maxlength="400" aria-label="Edit rule">` : `<button type="button" class="tx" title="${esc(r)}">${esc(r.replace(/\*\*/g, ''))}</button>`}<button type="button" class="rm" aria-label="Remove rule">×</button></div>`).join('')
+    || `<p class="ag-note" style="margin:0 8px">No rules yet. A rule goes into every round's notes for the agent.</p>`;
+  const ed = $('#ag-redit');
+  if (ed) { const i = ruleEdit, done = () => { if (ruleEdit !== i) return; const v = ed.value.trim(); if (v && v !== rulesInfo.list[i]) ruleOp({ edit:i, was:rulesInfo.list[i], text:v }); else { ruleEdit = -1; renderAgent(); } }; ed.onblur = done; ed.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); done(); } else if (e.key === 'Escape') { e.stopPropagation(); ruleEdit = -1; renderAgent(); } }; }
+  $('#ag-round').textContent = two(info.round || 1); $('#ag-last').textContent = agentStep || 'none'; $('#ag-time').textContent = sent && waiting ? fmtElapsed(Date.now() - sentAt) : '0:00';
+  $('#ag-card').disabled = !(sent && lastSave);
+}
+function toggleAgent(on = !agentOpen) {
+  const pn = $('#agent'); if (!agentCfg || on === agentOpen) return;
+  agentOpen = on; $('#orb').setAttribute('aria-expanded', on);
+  if (on) {
+    toggleShare(false); closePop(true); pn.hidden = false; renderAgent();
+    const o = $('#top-orb').getBoundingClientRect(), r = pn.getBoundingClientRect(); pn.style.setProperty('--ox', Math.max(0, Math.min(r.width, o.left + o.width / 2 - r.left)) + 'px');
+    makeRoom(true, pn);
+    requestAnimationFrame(() => requestAnimationFrame(() => pn.classList.add('on')));
+  } else { pn.classList.remove('on'); makeRoom(!!docked(), docked() || undefined); setTimeout(() => { if (!agentOpen) pn.hidden = true; }, still.matches ? 0 : 200); }
+}
+addEventListener('pointerdown', e => { if (agentOpen && !e.target.closest('#agent, #orb')) toggleAgent(false); }, true);
+
+// Share: the review file. One static HTML file with every round, written next to the notes. The server builds it (lib/share.js).
+const shareCfg = { pictures:true, results:true, rules:false };
+function renderShare() {
+  const n = (info.history || []).length, list = rulesInfo.list.length;
+  $('#sh-rounds').textContent = n ? (n === 1 ? 'Round 01' : `Rounds 01 to ${two(n)}`) : 'No rounds yet';
+  const rows = [['pictures', 'Page picture, each round', `${n + (old.length ? 1 : 0)} × PNG`], ['', 'Pins, notes and replies', 'ALWAYS'], ['results', 'Measured results', `${old.length} ${old.length === 1 ? 'pin' : 'pins'}`], ['rules', 'Rules file', `${rulesInfo.path} · ${list}`]];
+  $('#sh-opts').innerHTML = rows.map(([k, label, right]) => `<button class="ag-opt" type="button" role="checkbox" aria-checked="${k ? shareCfg[k] : true}" ${k ? `data-k="${k}"` : 'aria-disabled="true"'}><i class="sq"></i>${label}<span class="r">${esc(right)}</span></button>`).join('');
+  $('#sh-opts').querySelectorAll('[data-k]').forEach(b => b.onclick = () => { shareCfg[b.dataset.k] = !shareCfg[b.dataset.k]; renderShare(); });
+  $('#sh-make').disabled = demo || !n;
+  if (demo || !n) $('#sh-out').textContent = demo ? 'Demo Mode has no file to write. Run pin on a real page.' : 'Send a round first. The file holds finished rounds.';
+}
+async function makeShare() {
+  const b = $('#sh-make'), out = $('#sh-out'); b.disabled = true;
+  b.classList.remove('go'); void b.offsetWidth; b.classList.add('go');
+  try {
+    const r = await call('/share', { pictures:shareCfg.pictures, rules:shareCfg.rules, results:shareCfg.results ? Object.fromEntries(old.map(o => [o.n, verdictOf(o)])) : false });
+    const size = r.bytes > 1e6 ? (r.bytes / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(r.bytes / 1024)) + ' KB';
+    let copied = false; try { await navigator.clipboard.writeText(r.path); copied = true; } catch {}
+    out.innerHTML = `<b>${esc(r.path)}</b> · ${size} · ${r.rounds} ${r.rounds === 1 ? 'round' : 'rounds'}, ${r.pins} ${r.pins === 1 ? 'pin' : 'pins'}${copied ? ' · path copied' : ''}`;
+    $('#sh-lab').textContent = 'Make again'; $('#sh-open').disabled = false;
+  } catch (e) { out.textContent = e.message || 'The file was not written.'; }
+  b.disabled = false;
+}
+$('#sh-make').onclick = makeShare;
+$('#sh-open').onclick = () => window.open(src('/review'), '_blank', 'noopener');
+function toggleShare(on = !shareOpen) {
+  const pn = $('#share'); if (on === shareOpen || !info.name) return;
+  shareOpen = on; $('#t-share').setAttribute('aria-expanded', on);
+  if (on) {
+    toggleAgent(false); closePop(true); pn.hidden = false; renderShare();
+    const o = $('#t-share').getBoundingClientRect(), r = pn.getBoundingClientRect(); pn.style.setProperty('--ox', Math.max(0, Math.min(r.width, o.left + o.width / 2 - r.left)) + 'px');
+    makeRoom(true, pn);
+    requestAnimationFrame(() => requestAnimationFrame(() => pn.classList.add('on')));
+  } else { pn.classList.remove('on'); makeRoom(!!docked(), docked() || undefined); setTimeout(() => { if (!shareOpen) pn.hidden = true; }, still.matches ? 0 : 200); }
+}
+$('#t-share').onclick = () => toggleShare();
+addEventListener('pointerdown', e => { if (shareOpen && !e.target.closest('#share, #t-share')) toggleShare(false); }, true);
 
 function buildRecs() {
   const recs = [], seen = new Set();
@@ -2472,7 +2775,7 @@ function renderTray() {
 }
 document.querySelectorAll('.rc-tab').forEach(b => b.onclick = () => { rcTab = b.dataset.tab; renderTray(); });
 
-const FLOW_STATE = { reading:'Reading', thinking:'Thinking', editing:'Editing', checking:'Checking', done:'Done' };
+const FLOW_STATE = { asking:'Asking', reading:'Reading', thinking:'Thinking', editing:'Editing', checking:'Checking', done:'Done' };
 const CURVE_IN  = (x1, x2) => `<svg class="fl-curve" viewBox="0 0 48 14" aria-hidden="true"><path pathLength="1" d="M${x1} 0 C${x1} 8 ${x2} 6 ${x2} 14"/></svg>`;
 
 function renderFlow() {
@@ -2518,12 +2821,13 @@ function renderFlow() {
     }
     const cells = [...loop.querySelectorAll('.mat s')], was = cells.filter(c => c.classList.contains('on')).length;
     cells.forEach((c, i) => { const on = i < lit; if (on === c.classList.contains('on')) return; c.classList.toggle('on', on); c.classList.toggle('e', !on); c.style.animationDelay = on ? `${Math.max(0, i - was) * 24}ms` : ''; });
+    cells.forEach((c, i) => c.classList.toggle('q', !!agentAsk && i === lit));
     $('#kv-pins').textContent = agentPin || ph === 'done' ? `${doneN}/${n}` : n; $('#kv-files').textContent = agentFiles.length; $('#kv-lines').textContent = `+${totAdd} −${totDel}`;
   }
-  if (flowFor !== sentAt) { flowFor = sentAt; flowSeen = 0; }
-  let idx = 0;
+  if (flowFor !== sentAt) { flowFor = sentAt; flowSeen = new Set(); }
+  let fresh = 0; const now = new Set();
   // A row the user has seen stays still. A new one opens, and a slab crosses it before the text shows.
-  const row = (cls, c, inner) => { const i = idx++, isOld = i < flowSeen; return `<div class="${cls}${isOld ? ' old' : ''}" style="--c:${c};--d:${isOld ? 0 : (i - flowSeen) * 170}ms"><i class="fl-node"></i>${inner}${isOld ? '' : '<i class="fl-slab"></i>'}</div>`; };
+  const row = (cls, c, inner) => { const key = (cls.includes('nested') ? 'n:' : 's:') + inner, isOld = flowSeen.has(key); now.add(key); return `<div class="${cls}${isOld ? ' old' : ''}" style="--c:${c};--d:${isOld ? 0 : fresh++ * 170}ms"><i class="fl-node"></i>${inner}${isOld ? '' : '<i class="fl-slab"></i>'}</div>`; };
   const colOf = s => s.col || (pins[s.pin - 1] ? `var(--${pins[s.pin - 1].kind})` : s.done ? 'var(--keep)' : 'var(--cyan)');
   let html = CURVE_IN(8, 24.6);
   const splitAt = nested.length ? Math.max(1, steps.length - 1) : steps.length;
@@ -2547,11 +2851,36 @@ function renderFlow() {
 
   body.innerHTML = html;
   body.querySelectorAll('.fl-curve').forEach(c => { const nx = c.nextElementSibling; if (nx?.classList.contains('old')) c.classList.add('old'); else if (nx) c.style.setProperty('--d', nx.style.getPropertyValue('--d')); });
-  if (idx > flowSeen && !still.matches) setTimeout(() => body.scrollTo({ top: body.scrollHeight, behavior: 'smooth' }), (idx - flowSeen) * 170 + 80);
-  else if (idx > flowSeen) body.scrollTop = body.scrollHeight;
-  flowSeen = idx;
+  if (fresh && !still.matches) setTimeout(() => body.scrollTo({ top: body.scrollHeight, behavior: 'smooth' }), fresh * 170 + 80);
+  else if (fresh) body.scrollTop = body.scrollHeight;
+  flowSeen = now;
+  renderAsk();
 }
-let flowSeen = 0, flowFor = 0;
+
+// The agent's question (`pin --ask`). It is drawn once per question, so typed text stays when a new step arrives.
+function renderAsk() {
+  const box = $('#rc-ask'), a = agentAsk, p = a && pins[a.pin - 1];
+  document.querySelectorAll('.pin.asks, .wash.asks').forEach(n => n.classList.remove('asks'));
+  $('#receipt').classList.toggle('asking', !!a); $('#top').classList.toggle('asking', !!a);
+  if (!a) { if (askShown) { askShown = ''; box.classList.remove('on'); setTimeout(() => { if (!agentAsk) { box.hidden = true; box.innerHTML = ''; } }, still.matches ? 0 : 300); } return; }
+  p?.marker?.classList.add('asks'); p?.wash?.classList.add('asks');
+  if (askShown === a.id) return;
+  askShown = a.id; box.hidden = false; box.classList.remove('on', 'busy');
+  const ch = Array.isArray(a.choices) ? a.choices : [];
+  box.innerHTML = `<i class="rc-nd" style="left:0;top:0"></i><i class="rc-nd" style="left:100%;top:0"></i><i class="rc-nd" style="left:0;top:100%"></i><i class="rc-nd" style="left:100%;top:100%"></i>`
+    + `<div class="h-kv"><span>Pin: <strong>${p ? two(a.pin) : 'none'}</strong></span><span>The agent waits: <strong id="ask-wait">0s</strong></span></div><p class="ask-q">${esc(a.text)}</p>`
+    + (ch.length ? `<div class="ask-ch">${ch.map((c, i) => `<button type="button" data-ch="${i}">${esc(c)}</button>`).join('')}</div>` : '')
+    + `<form class="rc-qform" id="ask-form"><input id="ask-in" type="text" maxlength="400" placeholder="${ch.length ? 'Or write an answer' : 'Write an answer'}" autocomplete="off" aria-label="Your answer to the agent"><button class="btn pri" type="submit">Answer</button></form>`;
+  const answer = async text => {
+    if (!text || box.classList.contains('busy')) return;
+    box.classList.add('busy');
+    try { await call('/answer', { id: a.id, text }); } catch { box.classList.remove('busy'); notice('The answer did not reach the agent. It may have stopped waiting.', true); }
+  };
+  box.querySelectorAll('[data-ch]').forEach(b => b.onclick = () => { b.classList.add('pick'); answer(ch[+b.dataset.ch]); });
+  $('#ask-form').onsubmit = e => { e.preventDefault(); answer($('#ask-in').value.trim()); };
+  requestAnimationFrame(() => requestAnimationFrame(() => { box.classList.add('on'); $('#ask-in')?.focus({ preventScroll:true }); $('#fl-body').scrollTop = 1e6; }));
+}
+let flowSeen = new Set(), flowFor = 0;
 // The waiting card moves: drag it by its header.
 (() => {
   const rc = $('#receipt'), head = rc.querySelector('.rc-head'); let st = null;
@@ -2740,6 +3069,7 @@ const Demo = (() => {
     info.macros = [...(info.macros || []), ...savedMacros.filter(m => !seen.has(m.text))];
   }
   if (info.agentState?.suggest?.length) agentSuggest = info.agentState.suggest;
+  agentInit();
   // Live SSE bridge when connected to pin.js (--stay pushes live progress + hot-reload Round N+1 in place)
   if (!demo && window.EventSource) {
     try {
@@ -2752,11 +3082,13 @@ const Demo = (() => {
           if (Array.isArray(d.agentState.suggest)) agentSuggest = d.agentState.suggest;
           if (Array.isArray(d.agentState.steps)) agentSteps = d.agentState.steps;
           if (Array.isArray(d.agentState.files)) agentFiles = d.agentState.files;
+          agentAsk = d.agentState.ask || null;
           agentPin = +d.agentState.pin || +(/\b(?:pin|note)\s*#?0?(\d{1,2})\b/i.exec(agentStep)?.[1] || 0);
           SignalStrip.setPhase(agentPhase);
           if ($('#rc-stage-lab')) $('#rc-stage-lab').textContent = agentStep || `Round ${two(info.round)} · Working`;
-          if (!$('#receipt').hidden && waiting) { renderFlow(); renderTray(); }
-          link();
+          if (agentAsk && $('#receipt').hidden && sent && lastSave) receipt(lastSave.path, lastSave.line, false);   // the agent is blocked: bring the question to the reviewer
+          else if (!$('#receipt').hidden && waiting) { renderFlow(); renderTray(); }
+          renderAsk(); link();
         } else if (d.type === 'reload') {
           agentStep = `Round ${d.round} ready · reloading…`;
           if ($('#rc-stage-lab')) $('#rc-stage-lab').textContent = agentStep;

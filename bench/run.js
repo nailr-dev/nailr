@@ -341,6 +341,50 @@ test('carry: semantic data-testid and #id anchors follow completely rewritten co
   assert.equal(c2.via, 'id'); assert.equal(c2.unchanged, false); assert.ok(c2.y > 0.71 && c2.y < 0.78);
 });
 
+test('agent: only allowlisted harnesses, checked model and effort, fixed argv with no shell text from the tab', () => {
+  const A = require('../lib/agent');
+  assert.deepEqual(A.clean({ harness: 'rm -rf', auto: true }), { harness: 'manual', auto: false, model: {}, effort: {} });
+  const a = A.clean({ harness: 'claude', auto: 1, model: { claude: 'claude-haiku-5-5', codex: 'x; rm -rf /' }, effort: { claude: 'low', gemini: 'high' } });
+  assert.deepEqual(a, { harness: 'claude', auto: true, model: { claude: 'claude-haiku-5-5' }, effort: { claude: 'low' } });
+  const [bin, argv] = A.command(a, 'PROMPT', '/x/pin.js');
+  assert.equal(bin, 'claude');
+  assert.deepEqual(argv, ['-p', 'PROMPT', '--permission-mode', 'acceptEdits', '--allowedTools', 'Bash(node /x/pin.js:*)', '--model', 'claude-haiku-5-5', '--effort', 'low']);
+  assert.deepEqual(A.command(A.clean({ harness: 'codex' }), 'P', 'p')[1], ['exec', 'P', '--sandbox', 'workspace-write', '--skip-git-repo-check']);
+  assert.deepEqual(A.command(A.clean({ harness: 'gemini' }), 'P', 'p')[1], ['-p', 'P', '--approval-mode', 'auto_edit']);
+  assert.equal(A.command(A.clean({}), 'P', 'p'), null);
+  assert.match(A.prompt({ notes: '/n/notes.md', pinJs: '/x/pin.js', target: '/t/a.html' }), /^Read \/n\/notes\.md and act on each pin\./);
+});
+
+test('review file: escaped, no network, only known result words', () => {
+  const SH = require('../lib/share');
+  const html = SH.reviewHtml({ name: 'a<b>.html', made: 'now', rules: ['Never <i>change</i> the copy'], fonts: {},
+    views: [{ label: 'R1', title: 'Round 1', at: '', overall: 'All <script>x</script>', overallReply: '', pages: ['data:image/png;base64,AAAA', ''],
+      pins: [{ label: '01', kind: 'fix', note: '<img src=x onerror=alert(1)>', reply: '"ok"', result: 'fixed', page: 0, x: .1, y: .2, w: .3, h: .1 },
+        { label: '02', kind: 'weird', note: 'point', reply: '', result: '<b>HACK</b>', page: 0, x: 5, y: -1, w: 0, h: 0 }] }] });
+  assert.ok(!/<img src=x|<script>x|<i>change|<b>HACK|a<b>\.html/.test(html), 'a note, reply, rule or name reached the file unescaped');
+  assert.match(html, /&lt;img src=x onerror=alert\(1\)&gt;/); assert.match(html, /<em class="good">FIXED<\/em>/);
+  assert.match(html, /Content-Security-Policy" content="default-src 'none'/); assert.ok(!/(src|href)="https?:/.test(html));
+  assert.match(html, /left:100%;top:0%/, 'positions must be clamped to the page');
+  assert.equal(SH.cleanResult('nope'), ''); assert.equal(SH.cleanResult('no reply'), 'NO REPLY');
+});
+
+test('rules file: add, edit and remove touch only "- " lines, a stale edit changes nothing, notes.md points the agent at it', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pq-rules-')), f = path.join(dir, 'DESIGN.md');
+  try {
+    assert.deepEqual(F.readRules(f), []);
+    assert.deepEqual(F.editRules(f, { add: 'Never change\nthe copy' }), ['Never change the copy']);
+    F.editRules(f, { add: 'Keep headlines short' });
+    fs.appendFileSync(f, '\nA note that is not a rule.\n');
+    assert.deepEqual(F.editRules(f, { edit: 1, was: 'WRONG', text: 'x' }), ['Never change the copy', 'Keep headlines short']);
+    assert.deepEqual(F.editRules(f, { edit: 1, was: 'Keep headlines short', text: 'Keep headlines under six words' }), ['Never change the copy', 'Keep headlines under six words']);
+    assert.deepEqual(F.editRules(f, { remove: 0, was: 'Never change the copy' }), ['Keep headlines under six words']);
+    assert.match(fs.readFileSync(f, 'utf8'), /^# Design rules[\s\S]*A note that is not a rule\./);
+    const md = F.formatNotesMd({ title: 'app', round: 1, overall: '', pins: [], repliesPath: '/x/replies.json', rulesPath: f, rulesCount: 1 });
+    assert.match(md, /## Standing rules from the reviewer[\s\S]*DESIGN\.md before you change anything\. It has 1 rule\./);
+    assert.doesNotMatch(F.formatNotesMd({ title: 'app', round: 1, overall: '', pins: [], repliesPath: '/x/replies.json' }), /Standing rules/);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
 test('formatNotesMd: multi-target extraTargets emit cleanly and stay <= 1.5 KB', () => {
   const md = F.formatNotesMd({
     title: 'report.html', round: 1, overall: '', again: 'pin report.html', repliesPath: 'replies.json',

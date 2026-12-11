@@ -1,0 +1,227 @@
+#!/usr/bin/env node
+// Motion test (`npm run motion`): plays the three moments on the real server in a headless browser and measures them.
+// Send flight, working card, round landing, pins that land on scroll, the agent panel with auto-start, reduced motion.
+// It samples frames, so a moment that stops drawing fails here. `--frames=<dir>` also saves the frames as PNGs to look at.
+const assert = require('assert/strict'), fs = require('fs'), path = require('path'), os = require('os');
+const { spawn, execFileSync } = require('child_process');
+const C = require('../lib/capture');
+
+const root = path.join(__dirname, '..'), pinJs = path.join(root, 'pin.js');
+const framesDir = (process.argv.find(a => a.startsWith('--frames=')) || '').slice(9);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+(async () => {
+  const results = [], errs = [];
+  const check = async (name, fn) => {
+    const t0 = Date.now();
+    try { const note = await fn(); results.push(true); console.log(`PASS  ${name} (${Date.now() - t0}ms)${note ? ' · ' + note : ''}`); }
+    catch (e) { results.push(false); console.log(`FAIL  ${name} (${Date.now() - t0}ms)\n      ${e.message}`); }
+  };
+
+  // An isolated folder, HOME and PATH: the user's prefs are not touched, and `claude` is a stand-in script.
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pin-motion-')), file = path.join(tmp, 'report.html'), bin = path.join(tmp, 'bin');
+  fs.copyFileSync(path.join(root, 'examples', 'report.html'), file);
+  fs.mkdirSync(bin); fs.mkdirSync(path.join(tmp, 'home'));
+  fs.writeFileSync(path.join(bin, 'claude'), `#!/bin/sh\necho "ARGV: $@"\nsleep 0.6\n"${process.execPath}" "${pinJs}" --notify "${file}" "Shortened the headline" --phase=editing --pin=1\nsleep 0.8\n"${process.execPath}" -e "const fs=require('fs'),f=process.argv[1];fs.writeFileSync(f,fs.readFileSync(f,'utf8').replace(/<h1>[^<]*<\\/h1>/,'<h1>Q3 in short</h1>'))" "${file}"\nsleep 0.3\n`, { mode: 0o755 });
+  const env = { ...process.env, HOME: path.join(tmp, 'home'), USERPROFILE: path.join(tmp, 'home'), PATH: bin + path.delimiter + process.env.PATH };
+  const notify = (...a) => execFileSync(process.execPath, [pinJs, '--notify', file, ...a], { cwd: tmp, env });
+  const start = () => new Promise((resolve, reject) => {
+    const p = spawn(process.execPath, [pinJs, file, '--stay', '--no-open'], { cwd: tmp, env, stdio: ['ignore', 'pipe', 'pipe'] });
+    let out = ''; const t = setTimeout(() => { p.kill(); reject(new Error('server did not start: ' + out)); }, 15000);
+    p.stdout.on('data', c => { out += c; const m = out.match(/http:\/\/127\.0\.0\.1:\d+\/\?t=[a-f0-9]+/); if (m) { clearTimeout(t); resolve({ p, url: m[0] }); } });
+  });
+  const lit = pg => pg.evaluate(() => { const c = document.querySelector('#fx'); if (!c.width) return 0; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n; });
+  let shotN = 0;
+  const shot = async (pg, name) => { if (framesDir) { fs.mkdirSync(framesDir, { recursive: true }); await pg.screenshot({ path: path.join(framesDir, `${String(++shotN).padStart(2, '0')}-${name}.png`) }); } };
+  // Sample a moment: every `gap` ms for `ms`, read the effect layer and whatever `probe` returns.
+  const sample = async (pg, name, ms, probe, gap = 70) => { const out = [], t0 = Date.now(); while (Date.now() - t0 < ms) { out.push({ lit: await lit(pg), ...(probe ? await pg.evaluate(probe) : {}) }); if (out.length % 4 === 1) await shot(pg, name); await sleep(gap); } return out; };
+  const open = async (browser, url, opts = {}) => {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 860 }, ...opts }), pg = await ctx.newPage();
+    pg.on('pageerror', e => errs.push(e.message)); pg.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+    await pg.goto(url, { waitUntil: 'networkidle' }); await pg.waitForSelector('#paper.in');
+    return pg;
+  };
+  const pinAt = async (pg, fx, fy, note) => { const b = await pg.locator('#paper').boundingBox(); await pg.mouse.click(b.x + b.width * fx, b.y + b.width * fy); await pg.waitForSelector('#pop.on'); await pg.fill('#pop textarea', note); await pg.keyboard.press('Escape'); await sleep(150); };
+
+  let srv = await start(), browser;
+  try {
+    browser = await C.launchBrowser({ headless: true, args: ['--no-sandbox'] });
+    let pg = await open(browser, srv.url);
+
+    await check('Send · badges fly to the companion, then the card docks and the page makes room', async () => {
+      await pinAt(pg, .3, .09, 'Shorter intro'); await pinAt(pg, .4, .3, 'Calm this bar'); await pinAt(pg, .6, .52, 'Why is this empty?');
+      await pg.click('#send');
+      const f = await sample(pg, 'send', 1300, () => ({ flown: document.querySelectorAll('.pin.flown').length }));
+      assert.ok(f.filter(x => x.lit > 20).length >= 4, `the flight drew on only ${f.filter(x => x.lit > 20).length} of ${f.length} sampled frames`);
+      assert.ok(Math.max(...f.map(x => x.flown)) >= 2, 'badges did not leave the page during the flight');
+      await pg.waitForSelector('#receipt.live-work.on'); await sleep(700); await shot(pg, 'send-card');
+      const g = await pg.evaluate(() => ({ sent: document.querySelector('#paper').classList.contains('sent'), flown: document.querySelectorAll('.pin.flown').length, tf: document.querySelector('#stage').style.transform,
+        card: document.querySelector('#receipt').getBoundingClientRect().right, page: document.querySelector('#paper').getBoundingClientRect().left, scrim: document.querySelector('#scrim').hidden }));
+      assert.ok(g.sent && !g.flown, 'badges did not come back as sent receipts');
+      assert.match(g.tf, /translateX/, 'the page did not move aside');
+      assert.ok(g.page >= g.card, `the card (right edge ${g.card}) covers the page (left edge ${g.page})`);
+      assert.ok(g.scrim, 'the docked card must not dim the page');
+      return `${f.filter(x => x.lit > 20).length}/${f.length} frames drew beams`;
+    });
+
+    await check('Working · steps arrive as slabs, the named pin is lit, pulses run, cells fill', async () => {
+      notify('Reading 3 pins', '--phase=reading');
+      const r = await sample(pg, 'read', 1000);
+      assert.ok(r.some(x => x.lit > 5), 'no pulse visited the pins while the agent was reading');
+      const before = await pg.evaluate(() => document.querySelectorAll('.rc-loop .mat s.on').length);
+      notify('Calmed the bar', '--phase=editing', '--pin=2', '--file=report.html:+3:-1');
+      await sleep(150);
+      const st = await pg.evaluate(() => ({ slabs: document.querySelectorAll('.fl-row:not(.old) .fl-slab').length, live: [...document.querySelectorAll('.pin.live')].map(n => n.textContent), washLive: document.querySelectorAll('.wash.live').length,
+        phase: document.querySelector('#rc-phase').textContent, beam: getComputedStyle(document.documentElement).getPropertyValue('--beam').trim(), pins: document.querySelector('#kv-pins').textContent, lines: document.querySelector('#kv-lines').textContent }));
+      assert.ok(st.slabs >= 1, 'the new step did not arrive as a slab');
+      assert.deepEqual(st.live, ['02'], 'the pin the agent named is not the lit one');
+      assert.equal(st.washLive, 1); assert.equal(st.phase, 'Editing'); assert.equal(st.beam, '62%'); assert.equal(st.pins, '1/3'); assert.equal(st.lines, '+3 −1');
+      const e = await sample(pg, 'edit', 900);
+      assert.ok(e.filter(x => x.lit > 5).length >= 3, 'no pulses ran to the pin under edit');
+      const after = await pg.evaluate(() => document.querySelectorAll('.rc-loop .mat s.on').length);
+      assert.ok(after > before, `progress cells did not fill (${before} -> ${after})`);
+      notify('Checking the page', '--phase=checking'); await sleep(300);
+      assert.equal(await pg.evaluate(() => document.querySelectorAll('.pin.live').length), 0, 'a pin stayed lit after the agent moved on');
+      return `cells ${before} -> ${after}`;
+    });
+
+    await check('Agent asks · the question opens in the card, the pin waits in amber, the answer goes back to the agent', async () => {
+      const ask = spawn(process.execPath, [pinJs, '--ask', file, 'Keep this blue, or use the brand cobalt?', '--pin=2', '--choice=Keep this blue', '--choice=Brand cobalt'], { cwd: tmp, env });
+      let out = ''; ask.stdout.on('data', c => out += c); const done = new Promise(r => ask.on('exit', r));
+      await pg.waitForSelector('#rc-ask.on'); await sleep(500); await shot(pg, 'ask');
+      const st = await pg.evaluate(() => ({ asks: [...document.querySelectorAll('.pin.asks')].map(n => n.textContent), wash: document.querySelectorAll('.wash.asks').length, phase: document.querySelector('#rc-phase').textContent,
+        q: document.querySelector('.ask-q').textContent, ch: [...document.querySelectorAll('.ask-ch button')].map(b => b.textContent), cell: document.querySelectorAll('.rc-loop .mat s.q').length, status: document.querySelector('#status').textContent }));
+      assert.deepEqual(st.asks, ['02']); assert.equal(st.wash, 1); assert.equal(st.phase, 'Asking'); assert.equal(st.cell, 1);
+      assert.equal(st.q, 'Keep this blue, or use the brand cobalt?'); assert.deepEqual(st.ch, ['Keep this blue', 'Brand cobalt']); assert.match(st.status, /Asks: Keep this blue/);
+      const w = await sample(pg, 'ask-wait', 500);
+      assert.ok(w.every(x => x.lit < 5), 'pulses ran while the agent was waiting for an answer');
+      await pg.fill('#ask-in', 'Use the cobalt'); notify('Still here'); await sleep(250);
+      assert.equal(await pg.inputValue('#ask-in'), 'Use the cobalt', 'a new agent step wiped the typed answer');
+      await pg.keyboard.press('Enter');
+      assert.equal(await done, 0); assert.equal(out.trim(), 'Use the cobalt');
+      const ask2 = spawn(process.execPath, [pinJs, '--ask', file, 'Blue or cobalt?', '--pin=2', '--choice=Blue', '--choice=Brand cobalt', '--json'], { cwd: tmp, env });
+      let out2 = ''; ask2.stdout.on('data', c => out2 += c); const done2 = new Promise(r => ask2.on('exit', r));
+      await pg.waitForSelector('#rc-ask.on .ask-ch button:nth-child(2)'); await pg.click('#rc-ask .ask-ch button:nth-child(2)');
+      assert.equal(await done2, 0); assert.deepEqual(JSON.parse(out2), { answer: 'Brand cobalt', timedOut: false });
+      await sleep(450); await shot(pg, 'answered');
+      const en = await pg.evaluate(() => ({ asks: document.querySelectorAll('.asks').length, on: document.querySelector('#rc-ask').classList.contains('on'), rows: [...document.querySelectorAll('.fl-row .fl-txt')].map(n => n.textContent), phase: document.querySelector('#rc-phase').textContent }));
+      assert.equal(en.asks, 0); assert.equal(en.on, false); assert.ok(en.rows.includes('Answer: Brand cobalt'), en.rows.join(' | ')); assert.equal(en.phase, 'Editing');
+      const t0 = Date.now(), late = execFileSync(process.execPath, [pinJs, '--ask', file, 'Anyone?', '--timeout=1'], { cwd: tmp, env }).toString();
+      assert.match(late, /No answer from the reviewer/); assert.ok(Date.now() - t0 < 4000);
+      return 'answer printed to the agent';
+    });
+
+    await check('Round lands · beams sweep down, frames are drawn, badges carry a measured result', async () => {
+      fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('<p id="p">', '<p id="p">In short: '));
+      const run = path.join(tmp, '.pins', fs.readdirSync(path.join(tmp, '.pins')).find(f => /^report\.html-/.test(f)));
+      fs.writeFileSync(path.join(run, 'replies.json'), JSON.stringify({ 1: 'Shortened the intro.', 2: 'Calmed the bar.', 3: 'It has no data for Q1.' }));
+      notify('Done', '--phase=done');
+      execFileSync(process.execPath, [pinJs, '--reload', file], { cwd: tmp, env });
+      await pg.waitForSelector('#paper.landing', { timeout: 10000 });
+      const f = await sample(pg, 'land', 2300, () => ({ ly: parseFloat(document.querySelector('.vel')?.style.getPropertyValue('--ly')) || 0, hit: document.querySelectorAll('.wash.old.hit, .pin.old.hit').length }));
+      const ly = f.map(x => x.ly);
+      assert.ok(Math.max(...ly) > 300, `the sweep line reached only ${Math.max(...ly)}px`);
+      assert.ok(ly.every((v, i) => !i || v >= ly[i - 1] || v === 0), 'the sweep line went backwards');
+      assert.ok(f.filter(x => x.lit > 500).length >= 5, 'the sweep beams were not drawn');
+      assert.ok(Math.max(...f.map(x => x.hit)) >= 2, 'frames were not drawn as the sweep passed');
+      await pg.waitForFunction(() => !document.querySelector('#paper').classList.contains('landing'), null, { timeout: 8000 }); await sleep(200); await shot(pg, 'landed');
+      const g = await pg.evaluate(() => ({ round: document.querySelector('#round').textContent, badges: [...document.querySelectorAll('.pin.old')].map(n => n.textContent), status: document.querySelector('#status').textContent,
+        over: [...document.querySelectorAll('.pin.old')].some(b => { const r = b.getBoundingClientRect(); return [...document.querySelectorAll('.wash.old')].some(w => { const q = w.getBoundingClientRect(); return r.left < q.right - 1 && r.right > q.left + 1 && r.top < q.bottom - 1 && r.bottom > q.top + 1; }); }) }));
+      assert.equal(g.round, 'R2'); assert.equal(g.badges.length, 3);
+      assert.ok(g.badges.every(b => /^R1·\d(FIXED|UNCHANGED|ANSWERED|NO REPLY)$/.test(b)), 'badges: ' + g.badges.join(', '));
+      assert.ok(g.badges.includes('R1·1FIXED'), 'the edited paragraph must read FIXED: ' + g.badges.join(', '));
+      assert.ok(!g.over, 'a result badge covers a pinned element');
+      assert.match(g.status, /Round 2/);
+      return g.badges.join(' ');
+    });
+    await check('Accept pass · one click accepts what measured as fixed, the rest stays open', async () => {
+      await pg.waitForSelector('#acc.on'); await sleep(500);
+      const b = await pg.evaluate(() => ({ go: document.querySelector('#acc-go').textContent, kv: document.querySelector('#acc-kv').textContent, bar: document.querySelector('#acc').getBoundingClientRect().bottom, page: document.querySelector('#paper').getBoundingClientRect().top }));
+      assert.equal(b.go, 'Accept 1 fixed'); assert.match(b.kv, /Fixed: 1Unchanged: 2/); assert.ok(b.page >= b.bar, `the bar (bottom ${b.bar}) covers the page (top ${b.page})`);
+      await pg.click('#acc-go'); await sleep(600); await shot(pg, 'accepted');
+      const a = await pg.evaluate(() => ({ ok: [...document.querySelectorAll('.pin.old.ok')].map(n => Math.round(n.getBoundingClientRect().width)), open: document.querySelectorAll('.pin.old:not(.ok)').length, kv: document.querySelector('#acc-kv').textContent, go: document.querySelector('#acc-go').hidden, status: document.querySelector('#status').textContent,
+        far: (() => { const q = document.querySelector('.pin.old.ok').getBoundingClientRect(), w = document.querySelector('.wash.ok').getBoundingClientRect(); return Math.hypot(q.left + q.width / 2 - w.left, q.top + q.height / 2 - w.top); })() }));
+      assert.deepEqual(a.ok, [9]); assert.ok(a.far < 3, `the accepted square is ${Math.round(a.far)}px from its element's corner`); assert.equal(a.open, 2); assert.match(a.kv, /Unchanged: 2Accepted: 1/); assert.ok(a.go); assert.match(a.status, /Accepted 1\. 2 still open\./);
+      return a.kv;
+    });
+
+    await check('Review file · one static HTML file with rounds, pins, replies and results', async () => {
+      await pg.keyboard.press('e'); await pg.waitForSelector('#share.on'); await sleep(750);
+      const g = await pg.evaluate(() => ({ panel: document.querySelector('#share').getBoundingClientRect().left, page: document.querySelector('#paper').getBoundingClientRect().right }));
+      assert.ok(g.page <= g.panel, `the Share panel (left ${g.panel}) covers the page (right ${g.page})`);
+      await pg.click('#sh-make'); await pg.waitForSelector('#sh-out b'); await shot(pg, 'share');
+      const f = path.join(tmp, '.pins', 'report.html.review.html'), html = fs.readFileSync(f, 'utf8');
+      assert.match(await pg.textContent('#sh-out'), /report\.html\.review\.html · \d+ KB · 1 round, 3 pins/);
+      assert.ok(!/(src|href)="https?:/.test(html) && /Content-Security-Policy/.test(html), 'the file must load nothing from the network');
+      for (const t of ['Shorter intro', 'Shortened the intro.', 'R1·1', 'NOW']) assert.ok(html.includes(t), 'missing in the file: ' + t);
+      const v = await (await browser.newContext({ viewport: { width: 1440, height: 860 } })).newPage();
+      v.on('pageerror', e => errs.push(e.message)); v.on('console', m => { if (m.type() === 'error') errs.push(m.text()); }); await v.goto('file://' + f);
+      await sleep(300); await shot(v, 'review-file');
+      const r = await v.evaluate(() => ({ views: document.querySelectorAll('section').length, on: document.querySelector('section.on .lab span').textContent, words: [...document.querySelectorAll('section.on .row em')].map(e => e.textContent), img: [...document.querySelectorAll('section.on img')].every(i => i.naturalWidth > 0) }));
+      assert.equal(r.views, 2); assert.equal(r.on, 'Round 2, not sent yet'); assert.deepEqual(r.words, ['ACCEPTED', 'UNCHANGED', 'UNCHANGED']); assert.ok(r.img, 'a page picture did not load');
+      await v.keyboard.press('ArrowLeft'); assert.equal(await v.textContent('section.on .lab span'), 'Round 1');
+      await v.context().close(); await pg.keyboard.press('Escape');
+      return `${Math.round(html.length / 1024)} KB`;
+    });
+    await pg.context().close();
+
+    await check('Long page · a pin below the fold lands when it is first scrolled into view', async () => {
+      const p2 = await open(browser, 'file://' + path.join(root, 'ui.html'), { viewport: { width: 1440, height: 420 } });
+      await p2.waitForFunction(() => document.querySelector('#round').textContent === 'R2' && !document.querySelector('#paper').classList.contains('landing'), null, { timeout: 9000 });
+      const wait = await p2.evaluate(() => document.querySelectorAll('.pin.old.wait').length);
+      assert.ok(wait >= 1, 'no pin was left waiting below the fold');
+      await p2.evaluate(() => document.querySelector('#canvas').scrollTo(0, 420)); await sleep(2300); await shot(p2, 'late');
+      const g = await p2.evaluate(() => ({ wait: document.querySelectorAll('.pin.old.wait').length, words: [...document.querySelectorAll('.pin.old em')].map(e => e.textContent) }));
+      assert.equal(g.wait, 0, 'a pin is still waiting after it was scrolled into view');
+      assert.ok(g.words.every(Boolean), 'a badge has no result word: ' + JSON.stringify(g.words));
+      await p2.context().close();
+      return `${wait} landed on scroll`;
+    });
+
+    await check('Agent panel · harness, settings and rules are saved; Send starts the agent; the round loads when it exits', async () => {
+      srv.p.kill('SIGTERM'); await sleep(300); fs.rmSync(path.join(tmp, '.pins'), { recursive: true, force: true }); fs.copyFileSync(path.join(root, 'examples', 'report.html'), file);
+      srv = await start(); pg = await open(browser, srv.url);
+      await pg.click('#orb'); await pg.waitForSelector('#agent.on'); await sleep(500);
+      assert.deepEqual(await pg.$$eval('.ag-opt', n => n.map(x => x.disabled)), [false, await pg.$eval('.ag-opt[data-h="codex"]', n => n.disabled), await pg.$eval('.ag-opt[data-h="gemini"]', n => n.disabled), false]);
+      await pg.click('.ag-opt[data-h="claude"]'); await pg.fill('#ag-model', 'x; rm -rf /'); await pg.keyboard.press('Enter');
+      assert.equal(await pg.inputValue('#ag-model'), '', 'an unsafe model name was accepted');
+      await pg.fill('#ag-model', 'claude-haiku-5-5'); await pg.keyboard.press('Enter'); await pg.click('#ag-eff button[data-e="low"]'); await pg.click('#ag-auto');
+      await pg.fill('#ag-rin', 'Never change the numbers'); await pg.keyboard.press('Enter'); await sleep(200);
+      await pg.fill('#ag-rin', 'Temp rule'); await pg.keyboard.press('Enter'); await sleep(200); await pg.click('.ag-rule[data-i="1"] .rm'); await sleep(300); await shot(pg, 'agent-panel');
+      assert.deepEqual(JSON.parse(fs.readFileSync(path.join(tmp, 'home', '.pin-quiver', 'prefs.json'), 'utf8')).agent, { harness: 'claude', auto: true, model: { claude: 'claude-haiku-5-5' }, effort: { claude: 'low' } });
+      assert.match(fs.readFileSync(path.join(tmp, 'DESIGN.md'), 'utf8'), /- Never change the numbers\n$/);
+      assert.match(await pg.textContent('#ag-cmd'), /^claude -p .* --permission-mode acceptEdits .* --model claude-haiku-5-5 --effort low$/);
+      await pg.keyboard.press('Escape'); await sleep(300);
+      await pinAt(pg, .2, .045, 'Shorter headline');
+      assert.match(await pg.textContent('#send'), /Send 1\s*CLAUDE CODE/);
+      await pg.click('#send'); await pg.waitForSelector('#receipt.on');
+      await pg.waitForSelector('#paper.landing', { timeout: 15000 });
+      await pg.waitForFunction(() => !document.querySelector('#paper').classList.contains('landing'), null, { timeout: 8000 });
+      const run = fs.readdirSync(path.join(tmp, '.pins')).find(f => /^report\.html-/.test(f)), log = fs.readFileSync(path.join(tmp, '.pins', 'report.html.agent.log'), 'utf8');
+      assert.match(fs.readFileSync(path.join(tmp, '.pins', run, 'notes.md'), 'utf8'), /## Standing rules from the reviewer[\s\S]*DESIGN\.md before you change anything\. It has 1 rule\./);
+      assert.match(log, /^ARGV: -p Read .*notes\.md and act on each pin\..* --permission-mode acceptEdits --allowedTools Bash\(node .*pin\.js:\*\) --model claude-haiku-5-5 --effort low/);
+      assert.deepEqual(await pg.$$eval('.pin.old', n => n.map(x => x.textContent)), ['R1·1FIXED']);
+      await pg.context().close();
+      return 'stand-in agent ran, round 2 loaded';
+    });
+
+    await check('Reduced motion · no flight, no beams, the card still opens', async () => {
+      srv.p.kill('SIGTERM'); await sleep(300); fs.rmSync(path.join(tmp, '.pins'), { recursive: true, force: true }); fs.rmSync(path.join(tmp, 'home', '.pin-quiver'), { recursive: true, force: true });
+      srv = await start(); pg = await open(browser, srv.url, { reducedMotion: 'reduce' });
+      await pinAt(pg, .3, .09, 'Shorter intro'); await pg.click('#send');
+      const f = await sample(pg, 'still', 600, () => ({ flown: document.querySelectorAll('.pin.flown').length }));
+      assert.ok(f.every(x => !x.lit && !x.flown), 'beams were drawn with reduced motion on');
+      await pg.waitForSelector('#receipt.on');
+      await pg.context().close();
+    });
+
+    await check('Console · zero errors across every moment', async () => { assert.deepEqual(errs, []); });
+  } finally {
+    if (browser) await browser.close().catch(() => {});
+    srv.p.kill('SIGTERM');
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+  const failed = results.filter(r => !r).length;
+  console.log(`\nMotion summary: ${results.length - failed}/${results.length} passed, ${failed} failed.${framesDir ? ` Frames: ${framesDir}` : ''}`);
+  process.exit(failed ? 1 : 0);
+})();

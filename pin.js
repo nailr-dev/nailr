@@ -4,7 +4,7 @@
 const fs = require('fs'), path = require('path'), http = require('http'), os = require('os');
 const crypto = require('crypto'), { execFileSync } = require('child_process');
 const { openUrl, readClipboardText, readClipboardPng } = require('./lib/platform');
-const D = require('./lib/diff'), F = require('./lib/format'), C = require('./lib/capture'), S = require('./lib/suggest'), CFG = require('./lib/config'), { decodePng } = require('./lib/png');
+const D = require('./lib/diff'), F = require('./lib/format'), C = require('./lib/capture'), S = require('./lib/suggest'), CFG = require('./lib/config'), A = require('./lib/agent'), SH = require('./lib/share'), { decodePng } = require('./lib/png');
 
 const USAGE = `usage: pin <what | doctor | init | tui> [--wait] [--stay] [--watch] [--json] [--no-open] [--mobile | --width=390] [--lint] [--live [--fresh-profile]]
   what: a file (html, md, txt, code, csv, json, pdf, docx, rtf, png, jpg, webp, gif, svg),
@@ -18,6 +18,7 @@ const USAGE = `usage: pin <what | doctor | init | tui> [--wait] [--stay] [--watc
   --watch: imply --stay and auto-recapture whenever the reviewed file changes on disk
   --json: print machine-readable JSON output (works with doctor, --wait, --notify, --reload)
   --notify <what> "<status>": push live agent progress [--phase=reading|editing|checking|done] [--pin=N] [--file=name:+N:-M] [--suggest="..."]
+  --ask <what> "<question>": ask the reviewer in the open --stay tab and print the answer [--pin=N] [--choice="..." up to 4] [--timeout=600]
   --reload <what>: re-capture <what> and hot-reload the next round in the open --stay tab
   --lint: flag contrast, broken images, fallback fonts, pill overload, overflow, tap targets, missing alt, heading skips, text clipping, and type bloat
   --live: open a real Chrome window (logins stick); browse to the state you mean, then press Snap
@@ -25,7 +26,7 @@ const USAGE = `usage: pin <what | doctor | init | tui> [--wait] [--stay] [--watc
 const args = process.argv.slice(2), has = f => args.includes(f);
 let target = args.find(a => a === '-' || !a.startsWith('--'));
 const jsonOut = has('--json'), paste = has('--paste'), live = has('--live'), freshProfile = has('--fresh-profile');
-const notifyMode = has('--notify'), reloadMode = has('--reload');
+const notifyMode = has('--notify'), reloadMode = has('--reload'), askMode = has('--ask');
 const skinFlag = (args.find(a => a.startsWith('--skin=')) || '').slice(7);
 if (has('--help') || (!target && !paste)) { console.log(USAGE); process.exit(has('--help') ? 0 : 1); }
 const fail = m => { console.error(m); process.exit(1); };
@@ -96,8 +97,8 @@ const lint = has('--lint') || (has('--no-lint') ? false : !!cfg.lint);
 const asked = has('--mobile') ? 390 : +(args.find(a => a.startsWith('--width=')) || '').slice(8) || (+cfg.width || 0);
 const defaultSkin = skinFlag || cfg.skin || '';
 
-// Lightweight bridge CLI: --notify or --reload talks to an open --stay session over localhost.
-if (notifyMode || reloadMode) {
+// Lightweight bridge CLI: --notify, --ask or --reload talks to an open --stay session over localhost.
+if (notifyMode || reloadMode || askMode) {
   const isU = /^https?:\/\//.test(target), f = isU ? null : path.resolve(target);
   const bDir = f ? path.dirname(f) : process.cwd();
   const bName = (f ? path.basename(f) : target.replace(/^https?:\/\//, '')).replace(/[^\w.-]/g, '_');
@@ -113,6 +114,14 @@ if (notifyMode || reloadMode) {
   (async () => {
     if (reloadMode) { console.log(await postBridge('/reload', {})); return; }
     const pos = args.filter(a => !a.startsWith('--'));
+    const pin = parseInt((args.find(a => a.startsWith('--pin=')) || '').slice(6), 10) || undefined;   // the pin this step works on: the tab lights it
+    if (askMode) {   // the request stays open until the reviewer answers in the tab, or the time runs out
+      if (!pos[1]) fail('--ask needs a question: pin --ask <file> "question" [--pin=N] [--choice="..."]');
+      const secs = +(args.find(a => a.startsWith('--timeout=')) || '').slice(10) || 600;
+      const out = JSON.parse(await postBridge('/ask', { text: pos[1], pin, timeout: secs, choices: args.filter(a => a.startsWith('--choice=')).map(a => a.slice(9)) }));
+      console.log(jsonOut ? JSON.stringify(out) : out.answer || 'No answer from the reviewer. Use your best judgement and say what you chose in replies.json.');
+      return;
+    }
     const step = pos[1] || 'Working on your notes';
     const phase = (args.find(a => a.startsWith('--phase=')) || '').slice(8) || 'editing';
     const suggest = args.filter(a => a.startsWith('--suggest=')).map(a => a.slice(10)).filter(Boolean);
@@ -120,7 +129,6 @@ if (notifyMode || reloadMode) {
       const [name, add = '', del = ''] = a.slice(7).split(':');
       return { name, add: add ? +add.replace(/^\+/, '') : 0, del: del ? +del.replace(/^-/, '') : 0 };
     }).filter(f => f.name);
-    const pin = parseInt((args.find(a => a.startsWith('--pin=')) || '').slice(6), 10) || undefined;   // the pin this step works on: the tab lights it
     const out = await postBridge('/agent', { step, phase, pin, suggest: suggest.length ? suggest : undefined, files: files.length ? files : undefined });
     console.log(jsonOut ? out : 'Notified live tab: ' + step);
   })().catch(e => fail('Bridge failed: ' + e.message));
@@ -237,7 +245,7 @@ const base = file ? path.dirname(file) : process.cwd();
 const name = (file ? path.basename(file) : target.replace(/^https?:\/\//, '')).replace(/[^\w.-]/g, '_');
 let sentKey = '';
 const draftKey = d => JSON.stringify([(d.pins || []).map(p => [p.page, p.kind, p.note, p.x, p.y]), d.overall || '']);
-const store = path.join(base, '.pins'), draftFile = path.join(store, name + '.draft.json'), refsDir = path.join(store, name + '.refs');
+const store = path.join(base, '.pins'), draftFile = path.join(store, name + '.draft.json'), reviewFile = path.join(store, name + '.review.html'), refsDir = path.join(store, name + '.refs');
 const bridgeFile = path.join(store, name + '.bridge.json'), contextFile = path.join(store, name + '.context.md');
 const readJson = f => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; } };
 const rounds = () => (fs.existsSync(store) ? fs.readdirSync(store) : []).filter(d => d.startsWith(name + '-') && /^\d{4}-\d\d-\d\dT/.test(d.slice(name.length + 1))).sort();
@@ -251,7 +259,7 @@ const SAFE = /^[\w.-]+\.png$/;
 
 // Skins and `/` macros: the user's ~/.pin-quiver copies win over the built-in ones.
 const home = path.join(os.homedir(), '.pin-quiver');
-const prefsFile = path.join(home, 'prefs.json');
+const prefsFile = path.join(home, 'prefs.json'), rulesFile = path.join(process.cwd(), 'DESIGN.md');
 const readPrefs = () => readJson(prefsFile) || {};
 const writePrefs = patch => {
   const next = { ...readPrefs(), ...patch };
@@ -326,8 +334,11 @@ const macros = () => {
   const info = () => {
     const d = readJson(draftFile), draft = d && { ...d, pins: d.hash === hash ? d.pins : D.carry(d.pins, pages), moved: d.hash !== hash };
     const suggestions = S.buildSuggestions({ name: file ? path.basename(file) : target, width, lint, lintList, pages, ledger, unrequested, stay, watch });
-    const prefs = readPrefs();
+    const prefs = readPrefs(), agent = A.clean(prefs.agent);
     return {
+      // The agent panel: what is installed, the saved choice, the exact command, and the reviewer's rules file.
+      agent: { ...agent, found: A.found(), can: stay, preview: A.preview(agent), efforts: Object.fromEntries(Object.entries(A.HARNESS).map(([k, h]) => [k, h.efforts])) },
+      rules: { path: path.relative(process.cwd(), rulesFile), list: F.readRules(rulesFile) },
       name: file ? path.basename(file) : target, wait, stay, watch, lint, width, live, route, round: rounds().length + 1,
       pages: pages.map(p => ({ w: p.w || 0, joined: !!p.joined, boxes: p.boxes.map(b => [...[b.x, b.y, b.w, b.h].map(r4), b.tag || '']) })),
       draft, last: last && { ...last, pins: last.pins.map(({ pix, anchor, ...p }) => p) }, history,
@@ -371,6 +382,8 @@ const macros = () => {
     const ok = new Set(checked.ok || []), re = new Set(pins.map(p => p.from).filter(Boolean)), pick = f => ledger.filter(f).map(labelOf);
     const ctxItems = readContextItems();
     const md = F.formatNotesMd({
+      ask: stay ? `node ${sh(path.join(__dirname, 'pin.js'))} --ask ${sh(file || target)} "<question>" --pin=<n> --choice="<option>"` : '',
+      rulesPath: rulesFile, rulesCount: F.readRules(rulesFile).length,
       title: file || target, round, overall, pins: blocks, again, repliesPath: path.join(dir, 'replies.json'),
       contextPath: stay ? contextFile : (ctxItems.length ? contextFile : ''),
       contextNote: ctxItems.length ? ctxItems.map((x, i) => `${i + 1}. ${x}`).join('\n') : '',
@@ -393,6 +406,56 @@ const macros = () => {
     return { out: path.join(dir, 'notes.md'), md };
   }
 
+  // Load the next round into the open tab. Used by --reload and when a started agent exits.
+  async function reloadRound() { endAsk('', 'timeout'); await loadState(); saved = false; broadcast({ type: 'reload', round: rounds().length + 1 }); }
+  // "Start the agent on Send": run the chosen harness on this round's notes. Only with --stay, only from the allowlist in lib/agent.js.
+  let agentChild = null;
+  function startAgent(notes) {
+    const a = A.clean(readPrefs().agent);
+    if (!stay || !a.auto || !A.found()[a.harness] || agentChild) return false;
+    const label = A.HARNESS[a.harness].label, logFile = path.join(store, name + '.agent.log');
+    const say = (step, phase) => { agentState = { ...agentState, step, phase, steps: [...(agentState.steps || []).map(s => ({ ...s, done: true })), { text: step, phase, done: phase === 'done', pin: 0 }].slice(-8) }; broadcast({ type: 'agent', agentState }); };
+    agentChild = A.start(a, { notes, pinJs: __filename, target: file || target, cwd: process.cwd(), logFile, onExit: async (code, err) => {
+      agentChild = null;
+      if (code === 0) { try { await reloadRound(); } catch (e) { say(`Reload failed: ${e.message}`, 'done'); } }
+      else say(err ? `${label} did not start: ${err.code || err.message}` : `${label} stopped with exit ${code}. Log: ${path.relative(process.cwd(), logFile)}`, 'done');
+    } });
+    if (agentChild) say(`${label} started`, 'reading');
+    return !!agentChild;
+  }
+
+  // One open question from the agent (`--ask`). Its HTTP reply is held until the reviewer answers in the tab.
+  let asking = null;
+  const pushStep = (text, phase, pin, more) => { agentState = { ...agentState, ...more, step: text, phase, pin, steps: [...(agentState.steps || []).map(s => ({ ...s, done: true })), { text, phase, done: false, pin }].slice(-8) }; broadcast({ type: 'agent', agentState }); };
+  function endAsk(answer, how) {
+    if (!asking) return;
+    const a = asking; asking = null; clearTimeout(a.timer);
+    if (how !== 'gone') a.reply({ answer, timedOut: how === 'timeout' });
+    pushStep(answer ? `Answer: ${answer}`.slice(0, 140) : how === 'gone' ? 'The agent stopped asking' : 'No answer. The agent goes on', 'editing', a.pin, { ask: null });
+  }
+
+  // The review file: every saved round, then the page as it is now with last round's pins and their results.
+  // The tab sends the result words it shows. lib/share.js keeps only the known words.
+  function writeReview(d) {
+    if (!all.length) throw new Error('Nothing to share yet. Send a round first.');
+    const pics = d.pictures !== false, url = buf => 'data:image/png;base64,' + buf.toString('base64'), two = n => String(n).padStart(2, '0');
+    const views = all.map(r => {
+      const dir = path.join(store, r.src), rep = readJson(dir + '/replies.json') || {}, n = fs.readdirSync(dir).filter(f => /^page-\d+\.png$/.test(f)).length;
+      return { label: 'R' + r.round, title: 'Round ' + r.round, at: r.src.slice(name.length + 1, name.length + 17).replace('T', ' ').replace(/-(\d\d)$/, ':$1'), overall: r.overall || '', overallReply: String(rep.overall ?? ''),
+        pages: Array.from({ length: n }, (_, i) => (pics ? url(fs.readFileSync(`${dir}/page-${i + 1}.png`)) : '')),
+        pins: r.pins.map(p => ({ label: two(p.n), kind: p.kind, note: p.note, reply: String(rep[p.n] ?? ''), page: p.page, x: p.x, y: p.y, w: p.w, h: p.h })) };
+    });
+    if (ledger.length) views.push({ label: 'NOW', title: `Round ${all.length + 1}, not sent yet`, at: '', overall: '', overallReply: '',
+      pages: pages.map(pg => (pics && pg.type === 'image/png' ? url(pg.data) : '')),
+      pins: ledger.map(o => ({ label: `R${o.originRound}·${o.origN}`, kind: o.kind, note: o.note, reply: o.reply, result: d.results !== false && d.results ? d.results[o.n] : '', page: o.page, ...D.pinRect(pages[o.page]?.boxes, o, D.pageAspect(pages[o.page])) })) });
+    const font = f => { try { return fs.readFileSync(path.join(__dirname, 'fonts', f)).toString('base64'); } catch { return ''; } };
+    const html = SH.reviewHtml({ name: file ? path.basename(file) : target, made: new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC', views, rules: d.rules ? F.readRules(rulesFile) : [],
+      fonts: { sans: font('hubot-sans-latin-var.woff2'), mono: font('geist-mono-latin-var.woff2') } });
+    fs.mkdirSync(store, { recursive: true }); fs.writeFileSync(reviewFile, html);
+    const rel = path.relative(process.cwd(), reviewFile);
+    return { path: rel.startsWith('..') ? reviewFile : rel, bytes: Buffer.byteLength(html), rounds: all.length, pins: all.reduce((a, r) => a + r.pins.length, 0) };
+  }
+
   // Taste Compiler: a last-round pin (by ledger n) or a pin on this page becomes one rule line.
   function rule(d) {
     const o = d.n && ledger.find(p => p.n === +d.n);
@@ -401,7 +464,7 @@ const macros = () => {
     const el = o ? o.element : elementOf(p);
     const r = { kind: d.kind || (o || p).kind, note: d.note ?? (o || p).note, component: el?.component, element: el, css: el?.css,
       source: o ? path.relative(process.cwd(), path.join(store, o.src, `pin-${o.origN}.png`)) : '' };
-    const where = d.target === 'design' ? path.join(process.cwd(), 'DESIGN.md') : path.join(store, 'suggested-rules.md');
+    const where = d.target === 'design' ? rulesFile : path.join(store, 'suggested-rules.md');
     const res = F.appendDesignRule(where, r);
     return { ...res, path: path.relative(process.cwd(), res.path) };
   }
@@ -442,6 +505,7 @@ const macros = () => {
       const f = SAFE.test(ref[1]) && [refsDir, lastDir].filter(Boolean).map(d => path.join(d, ref[1])).find(f => fs.existsSync(f));
       return f ? send('image/png', fs.readFileSync(f)) : file404();
     }
+    if (u.pathname === '/review' && req.method === 'GET') return fs.existsSync(reviewFile) ? send('text/html; charset=utf-8', fs.readFileSync(reviewFile)) : file404();
     if (req.method !== 'POST') return file404();
     // The tab closed. If it doesn't come back (a reload does), stop, so a waiting agent isn't left hanging.
     if (u.pathname === '/bye') { closing = setTimeout(() => { if (!saved) console.log('The reviewer closed the page without sending pins. Nothing new to act on.'); process.exit(0); }, 4000); return send('text/plain', ''); }
@@ -477,7 +541,7 @@ const macros = () => {
         : (agentState.files || []);
       agentState = {
         step: stepText,
-        phase: String(d.phase || 'editing'), pin,
+        phase: asking ? 'asking' : String(d.phase || 'editing'), pin: asking ? asking.pin : pin, ask: agentState.ask || null,   // an open question stays open
         suggest: Array.isArray(d.suggest) ? d.suggest.map(String).filter(Boolean).slice(0, 6) : agentState.suggest,
         steps: steps.slice(-8),
         files,
@@ -485,6 +549,22 @@ const macros = () => {
       broadcast({ type: 'agent', agentState });
       send('application/json', JSON.stringify({ ok: true, agentState }));
     });
+    if (u.pathname === '/ask') return body(d => {
+      const text = String(d.text || '').trim().slice(0, 240);
+      if (!text) { res.writeHead(400); return res.end('--ask needs a question'); }
+      if (asking) { res.writeHead(409); return res.end('The reviewer is still answering an earlier question.'); }
+      const id = crypto.randomBytes(6).toString('hex'), pin = Math.max(0, Math.min(99, parseInt(d.pin, 10) || 0)), secs = Math.max(1, Math.min(3600, +d.timeout || 600));
+      const choices = (Array.isArray(d.choices) ? d.choices : []).map(c => String(c).trim().slice(0, 40)).filter(Boolean).slice(0, 4);
+      asking = { id, pin, reply: o => send('application/json', JSON.stringify(o)), timer: setTimeout(() => endAsk('', 'timeout'), secs * 1000) };
+      res.on('close', () => { if (asking?.id === id) endAsk('', 'gone'); });   // the agent was stopped while it waited
+      pushStep(`Asks: ${text}`.slice(0, 140), 'asking', pin, { ask: { id, text, pin, choices, at: Date.now() } });
+    });
+    if (u.pathname === '/answer') return body(d => {
+      const text = String(d.text || '').trim().slice(0, 400);
+      if (!asking || d.id !== asking.id || !text) { res.writeHead(409); return res.end('There is no open question.'); }
+      endAsk(text); send('application/json', '{"ok":true}');
+    });
+    if (u.pathname === '/share') return body(d => send('application/json', JSON.stringify(writeReview(d || {}))));
     if (u.pathname === '/prefs') return body(d => {
       const patch = {};
       if (typeof d.skin === 'string' && /^[a-z0-9-]+$/.test(d.skin)) patch.skin = d.skin;
@@ -494,8 +574,14 @@ const macros = () => {
         text: String(m?.text || '').slice(0, 240),
         kind: ['fix', 'ask', 'keep'].includes(m?.kind) ? m.kind : 'fix',
       })).filter(m => m.text);
+      if (d.agent && typeof d.agent === 'object') patch.agent = A.clean({ ...readPrefs().agent, ...d.agent });
       const next = writePrefs(patch);
-      send('application/json', JSON.stringify({ ok: true, prefs: next }));
+      const ag = A.clean(next.agent);
+      send('application/json', JSON.stringify({ ok: true, prefs: next, agent: { ...ag, preview: A.preview(ag) } }));
+    });
+    if (u.pathname === '/rules') return body(d => {
+      const op = d.add !== undefined ? { add: String(d.add) } : Number.isInteger(d.remove) ? { remove: d.remove, was: String(d.was ?? '') } : Number.isInteger(d.edit) ? { edit: d.edit, was: String(d.was ?? ''), text: String(d.text ?? '') } : null;
+      send('application/json', JSON.stringify({ path: path.relative(process.cwd(), rulesFile), list: op ? F.editRules(rulesFile, op) : F.readRules(rulesFile) }));
     });
     if (u.pathname === '/context') return body(d => {
       const items = Array.isArray(d.items) ? d.items.map(s => String(s).trim()).filter(Boolean) : [];
@@ -506,8 +592,7 @@ const macros = () => {
     });
     if (u.pathname === '/reload') return body(async () => {
       try {
-        await loadState(); saved = false;
-        broadcast({ type: 'reload', round: rounds().length + 1 });
+        await reloadRound();
         send('application/json', JSON.stringify({ ok: true, round: rounds().length + 1, hash, timing }));
       } catch (e) { res.writeHead(500); res.end(e.message); }
     });
@@ -523,7 +608,7 @@ const macros = () => {
       } else {
         console.log(wait ? `Saved ${out}\n\n${md}` : 'Saved ' + out);
       }
-      send('application/json', JSON.stringify({ path: out }));
+      send('application/json', JSON.stringify({ path: out, started: startAgent(out) }));
       if (wait && !stay) res.on('finish', () => process.exit(0));
     });
     file404();
@@ -563,6 +648,7 @@ const macros = () => {
     if (stay) try { fs.rmSync(bridgeFile, { force: true }); } catch {}
   };
   const shutdown = async () => { cleanBridge(); if (browserPool) await browserPool.close(); process.exit(0); };
+  process.on('exit', () => { try { agentChild?.kill(); } catch {} });
   process.on('exit', cleanBridge); process.on('SIGINT', shutdown); process.on('SIGTERM', shutdown);
   server.listen(0, '127.0.0.1', () => {
     const port = server.address().port, url = `http://127.0.0.1:${port}/?t=${token}`;

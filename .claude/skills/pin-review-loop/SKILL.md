@@ -40,6 +40,14 @@ pin --notify <file> "Running checks" --phase=checking --suggest="Run --mobile ne
 
 `--pin=N` names the pin this step works on. The tab lights that pin and sends its pulses there. Pass it on every edit step.
 
+When a pin is unclear and a wrong guess would waste the round, ask once. The command waits for the human and prints their answer:
+
+```bash
+pin --ask <file> "Keep this blue, or use the brand cobalt?" --pin=2 --choice="Keep this blue" --choice="Brand cobalt"
+```
+
+Give up to 4 short choices. With no answer in 10 minutes (`--timeout=<seconds>`) it prints a line that says so. Then use your judgement and say what you chose in `replies.json`.
+
 `--suggest` puts a one-line tool or check suggestion in the human's waiting tray. Use it only when it fits this page.
 
 ## 4. Reply, then hand back
