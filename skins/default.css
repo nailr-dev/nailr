@@ -1,0 +1,36 @@
+/* Obsidian: HEX Composio obsidian stage + Plasticity colour-square hues + subtle frosted optical glass.
+   Copy to ~/.pin-quiver/skins/<name>.css to customize; every token below has one job. */
+:root {
+  --desk:#000000;                      /* outer obsidian frame */
+  --paper:#050507;                     /* stage ground under the reviewed sheet */
+  --bar-bg:#09090C;                    /* consolidated top rail */
+  --cell:#000000;                      /* Plasticity rail cell at rest */
+  --recess:#060609;                    /* deep pitch-obsidian textarea & inset blocks */
+  --raised:#08080C;                    /* solid obsidian panels (history sidebar, receipt) */
+  --glass:rgba(4,4,7,.94);             /* deep ink-obsidian floating glass popover */
+  --grid:rgba(255,255,255,.02);        /* 36px stage registration grid, kept faint */
+  --ink:#F4F4F6;                       /* primary ink */
+  --ink-2:rgba(244,244,246,.68);       /* secondary ink */
+  --ink-3:rgba(244,244,246,.42);       /* muted labels & metadata */
+  --hair:rgba(255,255,255,.11);        /* 1px structural hairline */
+  --line:rgba(255,255,255,.17);        /* S-curve timeline & spine stroke */
+  --rim:rgba(255,255,255,.18);         /* specular top rim on frosted glass */
+  --orb-bg:#040508;                    /* 3D Bayer dither orb backing */
+  --work-bar:linear-gradient(90deg, #00F5A0, #3FD2FB 50%, #1D6BFF, #00F5A0);
+  --mark-a:#00F5A0; --mark-b:#3FD2FB; --mark-c:#1D6BFF;   /* the mark's beam, tail to head */
+  --on-ink:#050507; --hot:#FFFFFF;                    /* text on solid light ink */
+  --fix:#FF7121;                       /* Fix: Plasticity electric orange */
+  --ask:#FFB801;                       /* Explain: luminous amber */
+  --keep:#68FF21;                      /* Keep: electric mint-green */
+  --cyan:#3FD2FB;                      /* Wipe, active selection & Send CTA */
+  --drift:#F365FF;                     /* Drift (unrequested changes): magenta */
+  --checks:#FFB801;                    /* Checks (lint): amber */
+  --alarm:#FF3B5C;                     /* Broken Keep: urgent crimson */
+  --cta-bg:#3FD2FB;                    /* Send button fill */
+  --cta-ink:#000000;                   /* Send button ink */
+  --pin-ink:#000000;                   /* text inside bright pin stamps */
+  --window-edge:rgba(255,255,255,.12);
+  --window-drop:rgba(0,0,0,.65);
+  --shadow-pop:0 24px 56px -12px rgba(0,0,0,.72), 0 4px 14px rgba(0,0,0,.45);
+  --sheet-shadow:0 0 0 1px rgba(255,255,255,.12), 0 24px 64px -16px rgba(0,0,0,.85);
+}

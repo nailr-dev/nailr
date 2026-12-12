@@ -1,0 +1,166 @@
+<h1><picture><source media="(prefers-color-scheme: dark)" srcset="brand/lockup-obsidian.svg"><img src="brand/lockup-paper.svg" alt="Pin Quiver" height="48"></picture></h1>
+
+Point at what is wrong on a rendered page, write one short note, and hand your coding agent a grounded, verifiable spec without touching your app's source code.
+
+Pin Quiver captures local files, dev servers, PDFs, Markdown, CSVs, and images using your already-installed browser (Chrome, Edge, or Brave). It opens a fast local review workbench where you drop **Fix**, **Explain**, and **Keep** pins, compare rounds optically, catch unrequested changes, and stream live progress back while your agent works.
+
+![Three targets on one Fix note, each cable on its own port](docs/img/cables.png)
+
+| The agent at work | The next round lands |
+| --- | --- |
+| ![The working card docked under the companion](docs/img/working.png) | ![Each pin gets a measured result](docs/img/round-lands.png) |
+
+## Quick start
+
+```bash
+npm install
+node pin.js examples/report.html --lint
+```
+
+Check your local environment anytime:
+
+```bash
+node pin.js doctor
+```
+
+Want to preview the UI without starting a server? Open `ui.html` directly in any browser for Demo Mode on Round 2.
+
+## Core workflows
+
+| Command | What it does |
+| --- | --- |
+| `pin page.html --lint` | Capture and open with the 10-rule visual & accessibility audit. |
+| `pin http://localhost:3000 --live` | Open a real Chromium window (logins stick), navigate to any modal or state, press `Ctrl+Shift+S` to snap. |
+| `U` / `P` in the tab | USE runs the live app (an address or an `.html` file) in Pin Quiver's own browser, inside the tab: click, type, scroll, paste. PIN reads that exact state as the page, and your unsent notes move with their elements. |
+| `pin page.html --wait` | Exit on Send and print structured `notes.md` straight back to the calling agent. |
+| `pin page.html --stay --lint` | Keep one live tab and warm browser pool across rounds (about 0.5s reloads). |
+| `pin page.html --watch --lint` | Auto-recapture and hot-reload Round N+1 whenever the file changes on disk. |
+| `pin --notify page.html "Editing header" --phase=editing --file=page.html:+18:-7` | Stream live agent progress, file diffs, and suggestions into the open `--stay` tab. |
+| `pin --reload page.html` | Trigger an instant warm re-capture in the open `--stay` tab. |
+| `pin --ask page.html "Navy or teal?" --pin=2 --choice=Navy --choice=Teal` | The agent asks you in the open tab and waits. Your answer prints to the agent. |
+| `pin tui [page.html]` | Open the 60fps `@json-render/tui` terminal mission control (pass `--spec` for machine-readable JSON). |
+| `pin init` | Scaffold a `pin.config.json` in your repo root. |
+
+## Use it from your coding agent
+
+Pin Quiver ships two agent skills in `.claude/skills/`. Claude Code picks them up when you work inside this repo. To use them in other projects, copy them to `~/.claude/skills/`.
+
+- **`pin-review-loop`** teaches the agent the whole loop: open the page with `--stay`, read `notes.md`, obey Fix / Explain / Keep, stream progress with `--notify`, write `replies.json`, and `--reload` the next round in the same tab.
+- **`pin-launch-check`** is a release gate. It runs `npm ci --dry-run`, `npm test`, `pin doctor`, `npm run qa` and `npm run perf`, then gives a Ship or Hold verdict with the raw failing lines.
+
+Other agents can follow the same steps. `notes.md` ends with the exact command to run when the agent is done.
+
+## Let Pin Quiver start the agent
+
+With `--stay`, Pin Quiver can start Claude Code, Codex or Gemini CLI for you when you press Send. The switch is off by default.
+
+1. Run `node pin.js page.html --stay` in the folder of the project you want changed.
+2. Click the companion in the top bar, or press `G`, to open the agent panel.
+3. Pick the agent. Only agents found on your `PATH` can be picked.
+4. Optional: set the model and the effort.
+5. Turn on `Start the agent on Send`.
+6. Pin the page and press Send. The button shows which agent it starts.
+
+The agent then works in the folder where you ran `pin`. Its steps show in the tab. If it is not sure about a pin, it asks you in the tab, and the pin turns amber. When it exits, the next round loads by itself. Its log is in `.pins/<name>.agent.log`.
+
+What the agent can do:
+
+- Pin Quiver starts only a fixed command for each agent (see `lib/agent.js`). Text from the page never becomes part of a command.
+- Claude Code runs with `--permission-mode acceptEdits`. It can edit files in the folder. It can run shell commands only through `pin.js`.
+- Codex and Gemini CLI commands come from their docs. They are not tested yet.
+
+Rules: the agent panel also edits `DESIGN.md` in that folder. Each `- ` line is a rule, and `notes.md` tells the agent to read the file before it changes anything.
+
+## After a round lands
+
+- Each earlier pin gets a measured result: `FIXED`, `ANSWERED`, `HELD`, `BROKEN` or `UNCHANGED`.
+- After a round lands, the review queue shows each result with the element before and after, and what changed in its style and text. `A` accepts, `R` re-pins, `J` skips. `Shift+A` accepts only the pins that measured `FIXED`, `ANSWERED` or `HELD`. It never accepts `UNCHANGED` or `BROKEN`, or a pin where the agent's claimed change does not match the page.
+- The agent can give a style change as before and after in `replies.json`: `{"3": {"reply": "Darkened the label", "changes": {"color": ["#8a8a8a", "#222222"]}}}`. The queue checks each value against the page and shows `MATCHES`, `MEASURED <value>` or `NOT MEASURED`.
+- Share (`E`) writes `.pins/<name>.review.html`: one static file with every round, pin, reply and result. Pictures go in as WebP, about 5x smaller than PNG for pages with photos. Turn pictures off in the Share panel for a file of a few hundred KB. It loads nothing from the network, and Pin Quiver never uploads it. You send it yourself. Last round's pins carry their evidence in the file: before and after crops, what changed, and the agent's claims with their checks.
+
+## What makes the engine different
+
+- **Zero app edits, zero native packages:** Runs on your existing Chrome/Edge/Brave binary and pure-Node PNG pixel decoding (`lib/png.js`).
+- **Warm browser pool + smart settle:** Cold capture with lint in about `970ms`, warm `--stay`/`--watch` reload in about `260ms` (`3.7x` faster), measured on an M-series Mac with `npm run perf`.
+- **Visual `KEEP` invariants:** Every `Keep` pin stores a `16x16` unmarked RGB digest (`pix`) measured in Node. If the next round breaks a locked region visually or in text, Pin Quiver raises a loud broken-Keep alarm.
+- **Semantic pin anchoring:** Carried pins follow `exact text -> data-testid -> #id -> aria-label -> fuzzy Jaccard -> tag+class -> neighbors`, so pins stay attached even after copy rewrites.
+- **Shift+Click multi-target pins:** Hold `Shift` and click multiple items to apply one note across all of them with CAD leader lines and a single `notes.md` block.
+- **10-rule audit + one-click Fix pins:** Flags `contrast`, `broken-img`, `font-fallback`, `pill-overload`, `overflow`, `tap-target`, `missing-alt`, `heading-skip`, `text-clip`, and `type-bloat`. Click any check or drift tag to drop a pre-filled Fix pin immediately.
+- **Optical comparison:** Drag the full-page `Wipe` handle (`W`), hold `Space` to blink Round N-1, or toggle `Diff` (`X`) for instant pixel-difference scanning.
+
+## Customizing Pin Quiver
+
+Run `node pin.js init` to create `pin.config.json` (repo-level overrides `~/.pin-quiver/config.json`):
+
+```json
+{
+  "skin": "default",
+  "width": 1100,
+  "lint": true,
+  "lintRules": { "disable": [] },
+  "watch": false,
+  "macros": [
+    { "key": "tighten", "label": "Tighten spacing", "text": "Tighten vertical spacing here.", "kind": "fix" }
+  ],
+  "plugins": ["./scripts/my-pin-rule.js"]
+}
+```
+
+### Custom skins (2 built-in + drop-in CSS)
+
+Pin Quiver ships with two token-symmetric skins (press `T` to switch):
+
+- `default` (Obsidian)
+- `alabaster` (Studio Paper)
+
+Drop any `<name>.css` file into `~/.pin-quiver/skins/` matching the CSS custom property contract in `skins/default.css`. The skin you pick is saved in `~/.pin-quiver/prefs.json` and used on the next run.
+
+### Custom JS lint plugins
+
+Export `{ name, run({ pages, route, target, width }) }` and return findings:
+
+```js
+module.exports = {
+  name: 'no-lorem',
+  run({ pages }) {
+    const out = [];
+    pages.forEach((pg, page) => {
+      for (const b of pg.boxes) {
+        if (/lorem ipsum/i.test(b.text)) {
+          out.push({ page, x: b.x, y: b.y, w: b.w, h: b.h, rule: 'no-lorem', detail: 'Placeholder copy left on page', fix: 'Replace Lorem Ipsum with real copy.' });
+        }
+      }
+    });
+    return out;
+  },
+};
+```
+
+## Keyboard shortcuts
+
+| Key | Action |
+| --- | --- |
+| `1` / `2` / `3` | Switch pin kind (`Fix` / `Explain` / `Keep`) |
+| `Shift + Click` | Link extra elements to the active pin |
+| `P` | Drop pin at center of viewport |
+| `Enter` / `Cmd+Enter` | Save pin / Send review to agent |
+| `/` | Open critique macros inside note editor |
+| `Space` (hold) | Blink previous round cleanly |
+| `W` / `X` | Toggle optical Wipe / Difference scan |
+| `D` / `C` | Toggle Drift / Checks overlays |
+| `J` / `K` / `A` / `F` | Next / prev note, Accept + next, Follow up |
+| `T` / `N` / `H` / `?` | Cycle theme, Notes list, Round history, Shortcuts |
+| `G` / `E` / `Shift + A` | Agent panel, Share, Accept all that passed |
+
+## Testing & benchmarks
+
+```bash
+npm test      # Deterministic unit, engine, config, plugin, TUI, and server tests
+npm run perf  # Cold vs warm capture, PNG decode, and diff throughput benchmarks
+npm run qa    # 5-persona headless browser Launch-QA, A11y, motion, and security preflight
+npm run motion  # Plays every moment (Send, working, a question, round lands, accept, share) and checks the frames
+```
+
+## License
+
+MIT. See [LICENSE](LICENSE).

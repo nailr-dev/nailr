@@ -1,0 +1,9 @@
+[
+  { "key": "generic", "label": "Generic", "kind": "fix", "text": "This looks generic. Give it a specific point of view that fits this product." },
+  { "key": "spacing", "label": "Spacing", "kind": "fix", "text": "The spacing is uneven here. Put it on the same rhythm as the rest of the page." },
+  { "key": "hierarchy", "label": "Hierarchy", "kind": "fix", "text": "Nothing leads here. Make the most important thing clearly the first thing I read." },
+  { "key": "contrast", "label": "Contrast", "kind": "fix", "text": "This is hard to read. Raise the contrast to at least 4.5:1." },
+  { "key": "copy", "label": "Copy", "kind": "fix", "text": "This wording is vague. Say exactly what happens, in fewer words." },
+  { "key": "why", "label": "Why", "kind": "ask", "text": "Why is it like this? Explain the choice before changing anything." },
+  { "key": "keep", "label": "Keep", "kind": "keep", "text": "This is right. Keep the size, colour and spacing exactly as they are." }
+]

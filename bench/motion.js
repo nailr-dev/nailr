@@ -1,0 +1,384 @@
+#!/usr/bin/env node
+// Motion test (`npm run motion`): plays the three moments on the real server in a headless browser and measures them.
+// Send flight, working card, round landing, pins that land on scroll, the agent panel with auto-start, reduced motion.
+// It samples frames, so a moment that stops drawing fails here. `--frames=<dir>` also saves the frames as PNGs to look at.
+const assert = require('assert/strict'), fs = require('fs'), path = require('path'), os = require('os');
+const { spawn, execFileSync } = require('child_process');
+const C = require('../lib/capture');
+
+const root = path.join(__dirname, '..'), pinJs = path.join(root, 'pin.js');
+const framesDir = (process.argv.find(a => a.startsWith('--frames=')) || '').slice(9);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+// The status line decodes in over about a second. Wait until it reads as plain text.
+const settled = pg => pg.waitForFunction(() => !document.querySelector('#status [data-dec]'), null, { timeout: 5000 });
+
+(async () => {
+  const results = [], errs = [];
+  const check = async (name, fn) => {
+    const t0 = Date.now();
+    try { const note = await fn(); results.push(true); console.log(`PASS  ${name} (${Date.now() - t0}ms)${note ? ' · ' + note : ''}`); }
+    catch (e) { results.push(false); console.log(`FAIL  ${name} (${Date.now() - t0}ms)\n      ${e.message}`); }
+  };
+
+  // An isolated folder, HOME and PATH: the user's prefs are not touched, and `claude` is a stand-in script.
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pin-motion-')), file = path.join(tmp, 'report.html'), bin = path.join(tmp, 'bin');
+  fs.copyFileSync(path.join(root, 'examples', 'report.html'), file);
+  fs.mkdirSync(bin); fs.mkdirSync(path.join(tmp, 'home'));
+  fs.writeFileSync(path.join(bin, 'claude'), `#!/bin/sh\necho "ARGV: $@"\nsleep 0.6\n"${process.execPath}" "${pinJs}" --notify "${file}" "Shortened the headline" --phase=editing --pin=1\nsleep 0.8\n"${process.execPath}" -e "const fs=require('fs'),f=process.argv[1];fs.writeFileSync(f,fs.readFileSync(f,'utf8').replace(/<h1>[^<]*<\\/h1>/,'<h1>Q3 in short</h1>'))" "${file}"\nsleep 0.3\n`, { mode: 0o755 });
+  const env = { ...process.env, HOME: path.join(tmp, 'home'), USERPROFILE: path.join(tmp, 'home'), PATH: bin + path.delimiter + process.env.PATH };
+  const notify = (...a) => execFileSync(process.execPath, [pinJs, '--notify', file, ...a], { cwd: tmp, env });
+  const start = (f = file) => new Promise((resolve, reject) => {
+    const p = spawn(process.execPath, [pinJs, f, '--stay', '--no-open'], { cwd: tmp, env, stdio: ['ignore', 'pipe', 'pipe'] });
+    let out = ''; const t = setTimeout(() => { p.kill(); reject(new Error('server did not start: ' + out)); }, 15000);
+    p.stdout.on('data', c => { out += c; const m = out.match(/http:\/\/127\.0\.0\.1:\d+\/\?t=[a-f0-9]+/); if (m) { clearTimeout(t); resolve({ p, url: m[0] }); } });
+  });
+  const lit = pg => pg.evaluate(() => { const c = document.querySelector('#fx'); if (!c.width) return 0; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n; });
+  let shotN = 0;
+  // VISUAL RULE 9: every gap between two items in a flex row is on the scale, and no visible text uses ' · ' as a gap.
+  const offScale = (pg, roots) => pg.evaluate(roots => {
+    const SCALE = [3, 4, 6, 8, 12, 16, 24], out = [], vis = n => { const r = n.getBoundingClientRect(), cs = getComputedStyle(n); return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.opacity !== '0'; };
+    const box = k => { if (k.nodeType === 1) return k.getBoundingClientRect(); const r = document.createRange(); r.selectNodeContents(k); return r.getBoundingClientRect(); };
+    const name = n => n.id ? '#' + n.id : n.tagName.toLowerCase() + '.' + String(n.className).trim().split(/\s+/)[0];
+    for (const root of document.querySelectorAll(roots)) for (const c of [root, ...root.querySelectorAll('*')]) {
+      if (!vis(c)) continue;
+      for (const t of c.childNodes) if (t.nodeType === 3 && / · /.test(t.textContent)) out.push(`${name(c)}: text dot "${t.textContent.trim().slice(0, 30)}"`);
+      const cs = getComputedStyle(c); if (!/flex/.test(cs.display) || /space-|end/.test(cs.justifyContent) || /column/.test(cs.flexDirection)) continue;
+      const kids = [...c.childNodes].filter(k => k.nodeType === 1 ? vis(k) && getComputedStyle(k).position !== 'absolute' && !getComputedStyle(k).marginLeft.startsWith('auto') : k.nodeType === 3 && k.textContent.trim());
+      for (let i = 1; i < kids.length; i++) {
+        const a = box(kids[i - 1]), z = box(kids[i]);
+        if (Math.abs((a.top + a.bottom) / 2 - (z.top + z.bottom) / 2) > 6) continue;
+        // Two elements: layout boxes, so an item that is still scaling in (a new cell) does not read as a wider gap.
+        const x = kids[i - 1], y = kids[i], laid = x.nodeType === 1 && y.nodeType === 1 && x.offsetParent && x.offsetParent === y.offsetParent;
+        const g = Math.round(laid ? y.offsetLeft - x.offsetLeft - x.offsetWidth : z.left - a.right);
+        if (g >= 0 && g <= 24 && !SCALE.some(v => Math.abs(v - g) <= 1)) out.push(`${name(c)}: ${g}px before "${(kids[i].textContent || '').trim().slice(0, 20)}"`);
+      }
+    }
+    return out;
+  }, roots);
+  const shot = async (pg, name) => { if (framesDir) { fs.mkdirSync(framesDir, { recursive: true }); await pg.screenshot({ path: path.join(framesDir, `${String(++shotN).padStart(2, '0')}-${name}.png`) }); } };
+  // Sample a moment: every `gap` ms for `ms`, read the effect layer and whatever `probe` returns.
+  const sample = async (pg, name, ms, probe, gap = 70) => { const out = [], t0 = Date.now(); while (Date.now() - t0 < ms) { out.push({ lit: await lit(pg), ...(probe ? await pg.evaluate(probe) : {}) }); if (out.length % 4 === 1) await shot(pg, name); await sleep(gap); } return out; };
+  const open = async (browser, url, opts = {}) => {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 860 }, ...opts }), pg = await ctx.newPage();
+    pg.on('pageerror', e => errs.push(e.message)); pg.on('console', m => { if (m.type() === 'error') errs.push(m.text() + ' ' + (m.location()?.url || '').replace(/\?t=\w+/, '')); });
+    await pg.goto(url, { waitUntil: 'networkidle' }); await pg.waitForSelector('#paper.in');
+    return pg;
+  };
+  const pinAt = async (pg, fx, fy, note, gaps = false) => { const b = await pg.locator('#paper').boundingBox(); await pg.mouse.click(b.x + b.width * fx, b.y + b.width * fy); await pg.waitForSelector('#pop.on'); await pg.fill('#pop textarea', note); if (gaps) gapsSeen.push(...(await offScale(pg, '#pop')).map(g => 'composer ' + g)); await pg.keyboard.press('Escape'); await sleep(150); };
+  const gapsSeen = [];
+
+  let srv = await start(), browser;
+  try {
+    browser = await C.launchBrowser({ headless: true, args: ['--no-sandbox'] });
+    let pg = await open(browser, srv.url);
+
+    await check('Cables and hover · each target plugs into its own port on the card, a light runs inside, a hovered note lights its spots', async () => {
+      const cp = await open(browser, srv.url), b = await cp.locator('#paper').boundingBox();
+      await settled(cp);
+      const stH = await cp.evaluate(() => document.querySelector('#status').outerHTML); assert.match(stH, /st-pass/, 'the status line did not get its light pass: ' + stH);
+      await cp.mouse.click(b.x + b.width * .15, b.y + b.width * .05); await cp.waitForSelector('#pop.on'); await cp.fill('#pop textarea', 'Same fix on all three');
+      await cp.keyboard.down('Shift'); await cp.mouse.click(b.x + b.width * .35, b.y + b.width * .32); await cp.mouse.click(b.x + b.width * .12, b.y + b.width * .53); await cp.keyboard.up('Shift');
+      await sleep(500); await shot(cp, 'cables');
+      const w = await cp.evaluate(() => {
+        const pop = document.querySelector('#pop').getBoundingClientRect(), ports = [...document.querySelectorAll('.wires rect.w-port')].map(r => r.getBoundingClientRect());
+        const onEdge = ports.every(p => { const x = p.left + p.width / 2, y = p.top + p.height / 2; return Math.min(Math.abs(x - pop.left), Math.abs(x - pop.right), Math.abs(y - pop.top), Math.abs(y - pop.bottom)) < 1.5; });
+        const key = ports.map(p => Math.round(p.top) + ':' + Math.round(p.left));
+        return { strips: document.querySelectorAll('.wires path.w-line').length, ports: ports.length, onEdge, distinct: new Set(key).size, ends: document.querySelectorAll('.wires rect.w-end').length,
+          pulses: [...document.querySelectorAll('.wires path.w-pulse')].filter(p => p.getAnimations().length).length, width: getComputedStyle(document.querySelector('.wires path.w-line')).strokeWidth,
+          dither: document.querySelectorAll('.wires .w-side').length };
+      });
+      assert.equal(w.strips, 3, `expected one cable per target (3), saw ${w.strips}`); assert.equal(w.ports, 3); assert.ok(w.onEdge, 'a port is not on the card edge'); assert.equal(w.distinct, 3, 'two ports stack');
+      assert.equal(w.ends, 3); assert.equal(w.pulses, 6, 'the light inside the cables does not run'); assert.equal(w.width, '6px'); assert.equal(w.dither, 0, 'the dotted trail is back');
+      await cp.keyboard.press('Escape'); await sleep(200); await cp.click('#t-notes'); await cp.waitForSelector('#pop.on.list');
+      await cp.hover('#p-body .row'); await sleep(500); await shot(cp, 'hover-lit');
+      const lit = await cp.evaluate(() => ({ n: document.querySelectorAll('.wash.lit').length, inset: getComputedStyle(document.querySelector('.wash.lit'), '::before').boxShadow }));
+      assert.equal(lit.n, 3, `a hovered note with 3 targets lit ${lit.n} spots`); assert.match(lit.inset, /255, 255, 255/, 'the lit spot has no white inset line');
+      await cp.mouse.move(5, 500); await sleep(200);
+      assert.equal(await cp.evaluate(() => document.querySelectorAll('.wash.lit').length), 0, 'spots stay lit after the pointer leaves');
+      // Two notes on one element: their badges sit side by side and read in order, left to right.
+      await cp.keyboard.press('Escape'); await sleep(150);
+      for (const [x, y] of [[.66, .3], [.665, .305]]) { await cp.mouse.click(b.x + b.width * x, b.y + b.width * y); await cp.waitForSelector('#pop.on'); await cp.fill('#pop textarea', 'Twin ' + x); await cp.keyboard.press('Escape'); await sleep(200); }
+      const twins = await cp.evaluate(() => [...document.querySelectorAll('.pin:not(.old)')].filter(n => /^0[23]$/.test(n.textContent)).sort((a, z) => a.getBoundingClientRect().left - z.getBoundingClientRect().left).map(n => n.textContent));
+      assert.deepEqual(twins, ['02', '03'], `badges on one element read ${twins.join(' ')}`);
+      // Packed targets (the $2.8M label sits about 5px over its bar): one frame round both, one cable, the badge outside.
+      await cp.keyboard.press('Escape'); await sleep(150);
+      const [lab, bar] = await cp.evaluate(() => [boxes[0].find(q => q[4] === 'text' && q[0] > .6 && q[1] < .3), boxes[0].find(q => q[4] === 'rect' && q[0] > .6)]);
+      await cp.mouse.click(b.x + b.width * (lab[0] + lab[2] / 2), b.y + b.height * (lab[1] + lab[3] / 2)); await cp.waitForSelector('#pop.on'); await cp.fill('#pop textarea', 'Packed');
+      await cp.keyboard.down('Shift'); await cp.mouse.click(b.x + b.width * (bar[0] + bar[2] * .2), b.y + b.height * (bar[1] + bar[3] * .9)); await cp.keyboard.up('Shift'); await sleep(500); await shot(cp, 'packed');
+      const pk = await cp.evaluate(() => ({ group: document.querySelectorAll('.wash.group').length, strips: document.querySelectorAll('.wires path.w-line').length }));
+      assert.equal(pk.group, 1, 'two packed targets got no group frame'); assert.equal(pk.strips, 1, `two packed targets drew ${pk.strips} cables, expected 1`);
+      await cp.keyboard.press('Escape'); await sleep(300);
+      const cover = await cp.evaluate(() => { const g = document.querySelector('.wash.group').getBoundingClientRect(), m = [...document.querySelectorAll('.pin')].find(n => /×2/.test(n.textContent) && n.textContent.startsWith('04')).getBoundingClientRect();
+        return m.right > g.left && m.left < g.right && m.bottom > g.top && m.top < g.bottom; });
+      assert.ok(!cover, 'the badge of a packed group sits on the group');
+      // Closing this second tab says goodbye to the server. The first tab is still open, so the server must keep running.
+      await cp.context().close(); await sleep(4600);
+      assert.equal((await fetch(srv.url.replace('/?', '/info?'))).status, 200, 'closing one of two tabs stopped the server');
+      return `${w.strips} cables, ${w.ports} ports, ${lit.n} spots lit, packed pair: 1 frame, 1 cable`;
+    });
+
+    await check('Send · badges fly to the companion, then the card docks and the page makes room', async () => {
+      await pinAt(pg, .3, .09, 'Shorter intro', true); await pinAt(pg, .4, .3, 'Calm this bar'); await pinAt(pg, .6, .52, 'Why is this empty?');
+      await pg.click('#send');
+      const f = await sample(pg, 'send', 1300, () => ({ flown: document.querySelectorAll('.pin.flown').length }));
+      assert.ok(f.filter(x => x.lit > 20).length >= 4, `the flight drew on only ${f.filter(x => x.lit > 20).length} of ${f.length} sampled frames`);
+      assert.ok(Math.max(...f.map(x => x.flown)) >= 2, 'badges did not leave the page during the flight');
+      await pg.waitForSelector('#receipt.live-work.on'); await sleep(700); await shot(pg, 'send-card');
+      const g = await pg.evaluate(() => ({ sent: document.querySelector('#paper').classList.contains('sent'), flown: document.querySelectorAll('.pin.flown').length, tf: document.querySelector('#stage').style.transform,
+        card: document.querySelector('#receipt').getBoundingClientRect().right, page: document.querySelector('#paper').getBoundingClientRect().left, scrim: document.querySelector('#scrim').hidden }));
+      assert.ok(g.sent && !g.flown, 'badges did not come back as sent receipts');
+      assert.match(g.tf, /translateX/, 'the page did not move aside');
+      assert.ok(g.page >= g.card, `the card (right edge ${g.card}) covers the page (left edge ${g.page})`);
+      assert.ok(g.scrim, 'the docked card must not dim the page');
+      return `${f.filter(x => x.lit > 20).length}/${f.length} frames drew beams`;
+    });
+
+    await check('Working · steps arrive as slabs, the named pin is lit, pulses run, cells fill', async () => {
+      notify('Reading 3 pins', '--phase=reading');
+      const r = await sample(pg, 'read', 1000);
+      assert.ok(r.some(x => x.lit > 5), 'no pulse visited the pins while the agent was reading');
+      const before = await pg.evaluate(() => document.querySelectorAll('.rc-loop .mat s.on').length);
+      notify('Calmed the bar', '--phase=editing', '--pin=2', '--file=report.html:+3:-1');
+      await sleep(150);
+      const st = await pg.evaluate(() => ({ slabs: document.querySelectorAll('.fl-row:not(.old) .fl-slab').length, live: [...document.querySelectorAll('.pin.live')].map(n => n.textContent), washLive: document.querySelectorAll('.wash.live').length,
+        phase: document.querySelector('#rc-phase').textContent, beam: getComputedStyle(document.documentElement).getPropertyValue('--beam').trim(), pins: document.querySelector('#kv-pins').textContent, lines: document.querySelector('#kv-lines').textContent }));
+      assert.ok(st.slabs >= 1, 'the new step did not arrive as a slab');
+      assert.deepEqual(st.live, ['02'], 'the pin the agent named is not the lit one');
+      assert.equal(st.washLive, 1); assert.equal(st.phase, 'Editing'); assert.equal(st.beam, '62%'); assert.equal(st.pins, '1/3'); assert.equal(st.lines, '+3 −1');
+      const e = await sample(pg, 'edit', 900);
+      assert.ok(e.filter(x => x.lit > 5).length >= 3, 'no pulses ran to the pin under edit');
+      const after = await pg.evaluate(() => document.querySelectorAll('.rc-loop .mat s.on').length);
+      assert.ok(after > before, `progress cells did not fill (${before} -> ${after})`);
+      notify('Checking the page', '--phase=checking'); await sleep(300);
+      assert.equal(await pg.evaluate(() => document.querySelectorAll('.pin.live').length), 0, 'a pin stayed lit after the agent moved on');
+      assert.deepEqual([...gapsSeen, ...await offScale(pg, '#receipt')], [], 'gaps off the spacing scale in the composer or the waiting card');
+      return `cells ${before} -> ${after}`;
+    });
+
+    await check('Agent asks · the question opens in the card, the pin waits in amber, the answer goes back to the agent', async () => {
+      const ask = spawn(process.execPath, [pinJs, '--ask', file, 'Keep this blue, or use the brand cobalt?', '--pin=2', '--choice=Keep this blue', '--choice=Brand cobalt'], { cwd: tmp, env });
+      let out = ''; ask.stdout.on('data', c => out += c); const done = new Promise(r => ask.on('exit', r));
+      await pg.waitForSelector('#rc-ask.on'); await sleep(500); await settled(pg); await shot(pg, 'ask');
+      const st = await pg.evaluate(() => ({ asks: [...document.querySelectorAll('.pin.asks')].map(n => n.textContent), wash: document.querySelectorAll('.wash.asks').length, phase: document.querySelector('#rc-phase').textContent,
+        q: document.querySelector('.ask-q').textContent, ch: [...document.querySelectorAll('.ask-ch button')].map(b => b.textContent), cell: document.querySelectorAll('.rc-loop .mat s.q').length, status: document.querySelector('#status').textContent }));
+      assert.deepEqual(st.asks, ['02']); assert.equal(st.wash, 1); assert.equal(st.phase, 'Asking'); assert.equal(st.cell, 1);
+      assert.equal(st.q, 'Keep this blue, or use the brand cobalt?'); assert.deepEqual(st.ch, ['Keep this blue', 'Brand cobalt']); assert.match(st.status, /Asks: Keep this blue/);
+      const w = await sample(pg, 'ask-wait', 500);
+      assert.ok(w.every(x => x.lit < 5), 'pulses ran while the agent was waiting for an answer');
+      await pg.fill('#ask-in', 'Use the cobalt'); notify('Still here'); await sleep(250);
+      assert.equal(await pg.inputValue('#ask-in'), 'Use the cobalt', 'a new agent step wiped the typed answer');
+      await pg.keyboard.press('Enter');
+      assert.equal(await done, 0); assert.equal(out.trim(), 'Use the cobalt');
+      const ask2 = spawn(process.execPath, [pinJs, '--ask', file, 'Blue or cobalt?', '--pin=2', '--choice=Blue', '--choice=Brand cobalt', '--json'], { cwd: tmp, env });
+      let out2 = ''; ask2.stdout.on('data', c => out2 += c); const done2 = new Promise(r => ask2.on('exit', r));
+      await pg.waitForSelector('#rc-ask.on .ask-ch button:nth-child(2)'); await pg.click('#rc-ask .ask-ch button:nth-child(2)');
+      assert.equal(await done2, 0); assert.deepEqual(JSON.parse(out2), { answer: 'Brand cobalt', timedOut: false });
+      await sleep(450); await shot(pg, 'answered');
+      const en = await pg.evaluate(() => ({ asks: document.querySelectorAll('.asks').length, on: document.querySelector('#rc-ask').classList.contains('on'), rows: [...document.querySelectorAll('.fl-row .fl-txt')].map(n => n.textContent), phase: document.querySelector('#rc-phase').textContent }));
+      assert.equal(en.asks, 0); assert.equal(en.on, false); assert.ok(en.rows.includes('Answer: Brand cobalt'), en.rows.join(' | ')); assert.equal(en.phase, 'Editing');
+      // The tab is reloaded while the agent waits: the question comes back on its own, and the answer still reaches the agent.
+      const ask3 = spawn(process.execPath, [pinJs, '--ask', file, 'Still there?', '--pin=2', '--choice=Yes'], { cwd: tmp, env });
+      let out3 = ''; ask3.stdout.on('data', c => out3 += c); const done3 = new Promise(r => ask3.on('exit', r));
+      await pg.waitForSelector('#rc-ask.on'); await pg.reload({ waitUntil: 'networkidle' }); await pg.waitForSelector('#ask-host:not([hidden]) #rc-ask.on'); await sleep(600); await shot(pg, 'ask-after-reload');
+      const clear = await pg.evaluate(() => document.querySelector('#paper').getBoundingClientRect().left - document.querySelector('#ask-host').getBoundingClientRect().right);
+      assert.ok(clear >= 16, `the page sits under the question (${Math.round(clear)}px)`);
+      assert.equal(await pg.textContent('#ask-host .ask-q'), 'Still there?'); assert.match(await pg.textContent('#ask-host .h-kv'), /Pin: 02/);
+      await pg.click('#ask-host .ask-ch button'); assert.equal(await done3, 0); assert.equal(out3.trim(), 'Yes');
+      await sleep(450); assert.ok(await pg.$eval('#ask-host', n => n.hidden), 'the question frame stayed open after the answer');
+      const t0 = Date.now(), late = execFileSync(process.execPath, [pinJs, '--ask', file, 'Anyone?', '--timeout=1'], { cwd: tmp, env }).toString();
+      assert.match(late, /No answer from the reviewer/); assert.ok(Date.now() - t0 < 4000);
+      return 'answer printed to the agent';
+    });
+
+    await check('Round lands · beams sweep down, frames are drawn, badges carry a measured result', async () => {
+      fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('<p id="p">', '<p id="p">In short: '));
+      const run = path.join(tmp, '.pins', fs.readdirSync(path.join(tmp, '.pins')).find(f => /^report\.html-/.test(f)));
+      fs.writeFileSync(path.join(run, 'replies.json'), JSON.stringify({ 1: { reply: 'Shortened the intro.', changes: { text: 'In short' } }, 2: { reply: 'Calmed the bar.', changes: { color: ['#ff0000', '#123456'] } }, 3: 'It has no data for Q1.' }));
+      notify('Done', '--phase=done');
+      execFileSync(process.execPath, [pinJs, '--reload', file], { cwd: tmp, env });
+      await pg.waitForSelector('#paper.landing', { timeout: 10000 });
+      const f = await sample(pg, 'land', 2300, () => ({ ly: parseFloat(document.querySelector('.vel')?.style.getPropertyValue('--ly')) || 0, hit: document.querySelectorAll('.wash.old.hit, .pin.old.hit').length }));
+      const ly = f.map(x => x.ly);
+      assert.ok(Math.max(...ly) > 300, `the sweep line reached only ${Math.max(...ly)}px`);
+      assert.ok(ly.every((v, i) => !i || v >= ly[i - 1] || v === 0), 'the sweep line went backwards');
+      assert.ok(f.filter(x => x.lit > 500).length >= 5, 'the sweep beams were not drawn');
+      assert.ok(Math.max(...f.map(x => x.hit)) >= 2, 'frames were not drawn as the sweep passed');
+      await pg.waitForFunction(() => !document.querySelector('#paper').classList.contains('landing'), null, { timeout: 8000 }); await sleep(200); await shot(pg, 'landed');
+      const g = await pg.evaluate(() => ({ round: document.querySelector('#round').textContent, badges: [...document.querySelectorAll('.pin.old')].map(n => n.textContent), status: document.querySelector('#status').textContent,
+        over: [...document.querySelectorAll('.pin.old')].some(b => { const r = b.getBoundingClientRect(); return [...document.querySelectorAll('.wash.old')].some(w => { const q = w.getBoundingClientRect(); return r.left < q.right - 1 && r.right > q.left + 1 && r.top < q.bottom - 1 && r.bottom > q.top + 1; }); }) }));
+      assert.equal(g.round, 'R2'); assert.equal(g.badges.length, 3);
+      assert.ok(g.badges.every(b => /^R1·\d(FIXED|UNCHANGED|ANSWERED|NO REPLY)$/.test(b)), 'badges: ' + g.badges.join(', '));
+      assert.ok(g.badges.includes('R1·1FIXED'), 'the edited paragraph must read FIXED: ' + g.badges.join(', '));
+      assert.ok(!g.over, 'a result badge covers a pinned element');
+      assert.match(g.status, /Round 2/);
+      return g.badges.join(' ');
+    });
+    await check('Review queue · results wait on the right with evidence; Shift+A accepts what measured as fixed, the rest stays open', async () => {
+      await pg.waitForSelector('#rq.on'); await sleep(500); await shot(pg, 'queue');
+      const q = await pg.evaluate(() => ({ h: document.querySelector('#rq-h').textContent, all: document.querySelector('#rq-all').textContent, card: !!document.querySelector('.rq-card'),
+        crops: [...document.querySelectorAll('.rq-crop img')].filter(i => i.complete && i.naturalWidth).length, facts: document.querySelector('.rq-facts').textContent, claim: [...document.querySelectorAll('.rq-card .rq-facts .tag')].map(t => t.textContent),
+        panel: document.querySelector('#rq').getBoundingClientRect().left, page: document.querySelector('#paper').getBoundingClientRect().right }));
+      assert.equal(q.h, '3 results to review'); assert.equal(q.all, 'Accept 1 fixed'); assert.ok(q.card, 'no open card');
+      assert.ok(q.crops >= 1, 'the card shows no picture of the element'); assert.ok(q.page <= q.panel + 1, `the queue (left ${q.panel}) covers the page (right ${q.page})`);
+      assert.deepEqual(await offScale(pg, '#rq'), [], 'gaps off the spacing scale in the review queue');
+      assert.deepEqual(q.claim, ['MATCHES'], 'the agent\'s text claim on R1·1 was not checked against the page');
+      await pg.keyboard.press('j'); await sleep(200);
+      const c2 = await pg.evaluate(() => [...document.querySelectorAll('.rq-card .rq-facts .tag')].map(t => t.textContent));
+      assert.ok(c2.length === 1 && /^MEASURED #[0-9a-f]{6}$/.test(c2[0]), 'a colour the page does not have was not flagged: ' + c2);
+      assert.notEqual(await pg.evaluate(() => document.querySelector('.rq-card .rq-n').textContent), 'R1·1', 'J did not skip to the next result');
+      await pg.keyboard.press('Shift+A'); await sleep(600); await settled(pg); await shot(pg, 'accepted');
+      const a = await pg.evaluate(() => ({ ok: [...document.querySelectorAll('.pin.old.ok')].map(n => Math.round(n.getBoundingClientRect().width)), open: document.querySelectorAll('.pin.old:not(.ok)').length,
+        h: document.querySelector('#rq-h').textContent, done: document.querySelectorAll('.rq-row.done').length, cells: document.querySelectorAll('.rq-cells s.on').length,
+        far: (() => { const q = document.querySelector('.pin.old.ok').getBoundingClientRect(), w = document.querySelector('.wash.ok').getBoundingClientRect(); return Math.hypot(q.left + q.width / 2 - w.left, q.top + q.height / 2 - w.top); })() }));
+      assert.ok(a.ok.length === 1 && a.ok[0] >= 7 && a.ok[0] <= 9, `accepted squares: ${a.ok}`); assert.ok(a.far < 3, `the accepted square is ${Math.round(a.far)}px from its element's corner`); assert.equal(a.open, 2);
+      assert.equal(a.h, '2 results to review'); assert.equal(a.done, 1, 'the accepted result is not struck through'); assert.equal(a.cells, 1);
+      await pg.keyboard.press('Escape'); await sleep(350);
+      assert.ok(!(await pg.isVisible('#rq')), 'Esc does not close the queue');
+      assert.ok(await pg.evaluate(() => document.querySelector('#file').classList.contains('lit')), 'the mark is not lit while 2 results wait');
+      await pg.click('#mark'); await pg.waitForSelector('#rq.on');
+      assert.ok(!(await pg.isVisible('#hist.on')), 'a lit mark opened round history instead of the queue');
+      await pg.keyboard.press('Escape'); await sleep(350);
+      await pg.keyboard.press('h'); await pg.waitForSelector('#hist.on'); await sleep(500);
+      assert.deepEqual(await offScale(pg, '#hist'), [], 'gaps off the spacing scale in round history');
+      await pg.keyboard.press('h'); await sleep(400);
+      return `${q.h}, ${q.facts.slice(0, 60)}`;
+    });
+
+    await check('Review file · one static HTML file with rounds, pins, replies and results', async () => {
+      await pg.keyboard.press('e'); await pg.waitForSelector('#share.on'); await sleep(750);
+      const g = await pg.evaluate(() => ({ panel: document.querySelector('#share').getBoundingClientRect().left, page: document.querySelector('#paper').getBoundingClientRect().right }));
+      assert.ok(g.page <= g.panel, `the Share panel (left ${g.panel}) covers the page (right ${g.page})`);
+      await pg.route('**/share*', async r => { await sleep(900); r.continue(); });
+      await pg.click('#sh-make'); await sleep(350); await shot(pg, 'share-busy');
+      const busy = await pg.evaluate(() => ({ on: document.querySelector('#sh-make').classList.contains('busy'), lab: document.querySelector('#sh-lab').textContent, run: getComputedStyle(document.querySelector('#sh-make .fl-slab')).animationIterationCount }));
+      assert.ok(busy.on && /^Making the file/.test(busy.lab) && busy.run === 'infinite', 'Share shows no work while it makes the file: ' + JSON.stringify(busy));
+      await pg.waitForSelector('#sh-out b'); await pg.unroute('**/share*'); await shot(pg, 'share');
+      assert.equal(await pg.textContent('#sh-lab'), 'Make again');
+      assert.deepEqual(await offScale(pg, '#top, #share'), [], 'gaps off the spacing scale');
+      const f = path.join(tmp, '.pins', 'report.html.review.html'), html = fs.readFileSync(f, 'utf8');
+      assert.match(await pg.textContent('#sh-out'), /report\.html\.review\.html\d+ KB1 round, 3 pins/);
+      assert.ok(await pg.$$eval('#sh-out .sep', n => n.length) >= 2, 'the review file line has no square separators');
+      assert.ok(!/(src|href)="https?:/.test(html) && /Content-Security-Policy/.test(html), 'the file must load nothing from the network');
+      assert.ok(html.includes('data:image/webp') && !html.includes('data:image/png'), 'the pictures must go in as WebP');
+      for (const t of ['Shorter intro', 'Shortened the intro.', 'R1·1', 'NOW', 'Agent says', 'MATCHES']) assert.ok(html.includes(t), 'missing in the file: ' + t);
+      const v = await (await browser.newContext({ viewport: { width: 1440, height: 860 } })).newPage();
+      v.on('pageerror', e => errs.push(e.message)); v.on('console', m => { if (m.type() === 'error') errs.push(m.text()); }); await v.goto('file://' + f);
+      await sleep(300); await shot(v, 'review-file');
+      assert.deepEqual(await offScale(v, 'body'), [], 'gaps off the spacing scale in the review file');
+      const r = await v.evaluate(() => ({ views: document.querySelectorAll('section').length, on: document.querySelector('section.on .lab span').textContent, words: [...document.querySelectorAll('section.on .row em')].map(e => e.textContent), img: [...document.querySelectorAll('section.on img')].every(i => i.naturalWidth > 0), crops: [...document.querySelectorAll('section.on canvas')].filter(c => c.width > 4 && c.height > 4).length }));
+      assert.equal(r.views, 2); assert.equal(r.on, 'Round 2, not sent yet'); assert.deepEqual(r.words, ['ACCEPTED', 'UNCHANGED', 'UNCHANGED']); assert.ok(r.img, 'a page picture did not load'); assert.ok(r.crops >= 2, `the file drew ${r.crops} before/after crops`);
+      await v.keyboard.press('ArrowLeft'); assert.equal(await v.textContent('section.on .lab span'), 'Round 1');
+      await v.context().close(); await pg.keyboard.press('Escape');
+      return `${Math.round(html.length / 1024)} KB`;
+    });
+    await pg.context().close();
+
+    await check('Long page · a pin below the fold lands when it is first scrolled into view', async () => {
+      const p2 = await open(browser, 'file://' + path.join(root, 'ui.html'), { viewport: { width: 1440, height: 420 } });
+      await p2.waitForFunction(() => document.querySelector('#round').textContent === 'R2' && !document.querySelector('#paper').classList.contains('landing'), null, { timeout: 9000 });
+      const wait = await p2.evaluate(() => document.querySelectorAll('.pin.old.wait').length);
+      assert.ok(wait >= 1, 'no pin was left waiting below the fold');
+      await p2.evaluate(() => document.querySelector('#canvas').scrollTo(0, 420)); await sleep(2300); await shot(p2, 'late');
+      const g = await p2.evaluate(() => ({ wait: document.querySelectorAll('.pin.old.wait').length, words: [...document.querySelectorAll('.pin.old em')].map(e => e.textContent) }));
+      assert.equal(g.wait, 0, 'a pin is still waiting after it was scrolled into view');
+      assert.ok(g.words.every(Boolean), 'a badge has no result word: ' + JSON.stringify(g.words));
+      await p2.context().close();
+      return `${wait} landed on scroll`;
+    });
+
+    await check('Agent panel · harness, settings and rules are saved; Send starts the agent; the round loads when it exits', async () => {
+      srv.p.kill('SIGTERM'); await sleep(300); fs.rmSync(path.join(tmp, '.pins'), { recursive: true, force: true }); fs.copyFileSync(path.join(root, 'examples', 'report.html'), file);
+      srv = await start(); pg = await open(browser, srv.url);
+      await pg.click('#orb'); await pg.waitForSelector('#agent.on'); await sleep(500);
+      assert.deepEqual(await pg.$$eval('.ag-opt', n => n.map(x => x.disabled)), [false, await pg.$eval('.ag-opt[data-h="codex"]', n => n.disabled), await pg.$eval('.ag-opt[data-h="gemini"]', n => n.disabled), false]);
+      // Slow saves, as on a busy machine: a late reply must not undo a newer change or clear a field being typed in.
+      await pg.route('**/prefs*', async r => { await sleep(400); r.continue(); });
+      await pg.click('.ag-opt[data-h="claude"]'); await pg.fill('#ag-model', 'x; rm -rf /'); await pg.keyboard.press('Enter');
+      assert.equal(await pg.inputValue('#ag-model'), '', 'an unsafe model name was accepted');
+      await pg.fill('#ag-model', 'claude-haiku-5-5'); await pg.keyboard.press('Enter'); await pg.click('#ag-eff button[data-e="low"]'); await pg.click('#ag-auto');
+      await sleep(1200); await pg.unroute('**/prefs*');
+      await pg.fill('#ag-rin', 'Never change the numbers'); await pg.keyboard.press('Enter'); await sleep(200);
+      await pg.fill('#ag-rin', 'Temp rule'); await pg.keyboard.press('Enter'); await sleep(200); await pg.click('.ag-rule[data-i="1"] .rm'); await sleep(300); await shot(pg, 'agent-panel');
+      assert.deepEqual(JSON.parse(fs.readFileSync(path.join(tmp, 'home', '.pin-quiver', 'prefs.json'), 'utf8')).agent, { harness: 'claude', auto: true, model: { claude: 'claude-haiku-5-5' }, effort: { claude: 'low' } });
+      assert.match(fs.readFileSync(path.join(tmp, 'DESIGN.md'), 'utf8'), /- Never change the numbers\n$/);
+      assert.match(await pg.textContent('#ag-cmd'), /^claude -p .* --permission-mode acceptEdits .* --model claude-haiku-5-5 --effort low$/);
+      // VISUAL RULE 9: a label and its value are 6px apart, and pairs are at least 16px apart.
+      const gaps = await pg.$$eval('.ag-kv span', n => n.map(sp => { const r = document.createRange(), t = sp.firstChild; r.setStart(t, 0); r.setEnd(t, t.textContent.trimEnd().length); return Math.round(sp.querySelector('b').getBoundingClientRect().left - r.getBoundingClientRect().right); }));
+      assert.deepEqual(gaps, [6, 6, 6], 'label to value gaps in the readout: ' + gaps);
+      const pairs = await pg.$$eval('.ag-kv span', n => n.slice(1).map((sp, i) => Math.round(sp.getBoundingClientRect().left - n[i].getBoundingClientRect().right)));
+      assert.ok(pairs.every(g => g >= 16), 'readout pairs are too close: ' + pairs);
+      assert.deepEqual(await offScale(pg, '#top, #agent'), [], 'gaps off the spacing scale');
+      await pg.keyboard.press('Escape'); await sleep(300); await pg.keyboard.press('n'); await pg.waitForSelector('#pop.on'); await sleep(400);
+      assert.deepEqual(await offScale(pg, '#pop'), [], 'gaps off the spacing scale in the notes card');
+      assert.equal(new Set(await pg.$$eval('.fchip', n => n.map(c => Math.round(c.getBoundingClientRect().top)))).size <= 1, true, 'the filter chips wrap');
+      await pg.keyboard.press('Escape'); await sleep(300);
+      await pinAt(pg, .2, .045, 'Shorter headline');
+      assert.match(await pg.textContent('#send'), /Send 1\s*CLAUDE CODE/);
+      await pg.click('#send'); await pg.waitForSelector('#receipt.on');
+      await pg.waitForSelector('#paper.landing', { timeout: 15000 });
+      await pg.waitForFunction(() => !document.querySelector('#paper').classList.contains('landing'), null, { timeout: 8000 });
+      const run = fs.readdirSync(path.join(tmp, '.pins')).find(f => /^report\.html-/.test(f)), log = fs.readFileSync(path.join(tmp, '.pins', 'report.html.agent.log'), 'utf8');
+      assert.match(fs.readFileSync(path.join(tmp, '.pins', run, 'notes.md'), 'utf8'), /## Standing rules from the reviewer[\s\S]*DESIGN\.md before you change anything\. It has 1 rule\./);
+      assert.match(log, /^ARGV: -p Read .*notes\.md and act on each pin\..* --permission-mode acceptEdits --allowedTools Bash\(node .*pin\.js:\*\) --model claude-haiku-5-5 --effort low/);
+      assert.deepEqual(await pg.$$eval('.pin.old', n => n.map(x => x.textContent)), ['R1·1FIXED']);
+      await pg.context().close();
+      // The saved skin applies in a new browser profile. Each run has a new port, so the tab starts with no saved skin of its own.
+      const pf = path.join(tmp, 'home', '.pin-quiver', 'prefs.json'); fs.writeFileSync(pf, JSON.stringify({ ...JSON.parse(fs.readFileSync(pf, 'utf8')), skin: 'alabaster' }));
+      pg = await open(browser, srv.url); assert.ok(await pg.$eval('html', n => n.classList.contains('light')), 'the saved Paper skin did not apply'); await pg.context().close();
+      return 'stand-in agent ran, round 2 loaded, saved skin applied';
+    });
+
+    await check('USE · the live app streams into the tab, clicks and keys reach it, PIN reads that state and notes move with it', async () => {
+      // A small app with a hidden panel and a text field, so the read page shows that the clicks and keys arrived.
+      const app = path.join(tmp, 'app.html');
+      fs.writeFileSync(app, `<!doctype html><meta charset="utf-8"><style>body{font:16px system-ui;margin:40px}button,input{font:inherit;padding:8px}#panel{margin-top:16px;padding:16px;background:#eef}</style>
+<h1>Settings</h1><button id="b" onclick="document.getElementById('panel').hidden=false">Open panel</button>
+<section id="panel" hidden><input id="i" aria-label="Name" oninput="document.getElementById('o').textContent=this.value"><output id="o"></output></section>`);
+      await pg.context().close().catch(() => {}); srv.p.kill('SIGTERM'); await sleep(300); srv = await start(app);
+      pg = await open(browser, srv.url);
+      assert.ok(await pg.isVisible('#sw'), 'the PIN / USE switch is hidden for an .html file');
+      const bp = await pg.locator('#paper').boundingBox();
+      await pg.mouse.click(bp.x + bp.width * .1, bp.y + 50); await pg.waitForSelector('#pop.on'); await pg.fill('#pop textarea', 'Bigger title'); await pg.keyboard.press('Escape'); await sleep(600);
+      await pg.keyboard.press('u');
+      await pg.waitForFunction(() => document.body.classList.contains('using') && document.querySelector('#use-img').naturalWidth > 0, null, { timeout: 10000 });
+      assert.ok(!(await pg.isVisible('#paper')), 'notes and the picture stay on screen in USE');
+      await settled(pg); assert.match((await pg.textContent('#status')).trim(), /Using the app/);
+      assert.equal(await pg.getAttribute('#sw-use', 'aria-pressed'), 'true');
+      await shot(pg, 'use');
+      // The app is 1100px wide; the tab shows it smaller, so clicks are scaled back.
+      const ib = await pg.locator('#use-img').boundingBox(), k = ib.width / 1100;
+      await pg.mouse.click(ib.x + 80 * k, ib.y + 118 * k); await sleep(400);
+      await pg.mouse.click(ib.x + 120 * k, ib.y + 186 * k); await pg.keyboard.type('Ada'); await sleep(600); await shot(pg, 'use-typed');
+      const reloaded = pg.waitForEvent('load', { timeout: 30000 });
+      await pg.click('#sw-pin');
+      await reloaded; await pg.waitForSelector('#paper.in'); await settled(pg);
+      const st = (await pg.textContent('#status')).trim();
+      assert.match(st, /Snapped\. 1 note moved with its element\./);
+      const tags = await pg.evaluate(() => boxes[0].map(b => b[4]));
+      assert.ok(tags.includes('input'), 'the click did not open the panel in the app: ' + tags.join(','));
+      assert.ok(tags.includes('output'), 'the typed text did not reach the app: ' + tags.join(','));
+      assert.ok(!(await pg.evaluate(() => document.body.classList.contains('using'))), 'the tab came back in USE');
+      await pg.context().close();
+      return st;
+    });
+
+    await check('Reduced motion · no flight, no beams, the card still opens', async () => {
+      srv.p.kill('SIGTERM'); await sleep(300); fs.rmSync(path.join(tmp, '.pins'), { recursive: true, force: true }); fs.rmSync(path.join(tmp, 'home', '.pin-quiver'), { recursive: true, force: true });
+      srv = await start(); pg = await open(browser, srv.url, { reducedMotion: 'reduce' });
+      await pinAt(pg, .3, .09, 'Shorter intro'); await pg.click('#send');
+      const f = await sample(pg, 'still', 600, () => ({ flown: document.querySelectorAll('.pin.flown').length }));
+      assert.ok(f.every(x => !x.lit && !x.flown), 'beams were drawn with reduced motion on');
+      await pg.waitForSelector('#receipt.on');
+      await pg.context().close();
+    });
+
+    await check('Console · zero errors across every moment', async () => { assert.deepEqual(errs, []); });
+  } finally {
+    if (browser) await browser.close().catch(() => {});
+    srv.p.kill('SIGTERM');
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+  const failed = results.filter(r => !r).length;
+  console.log(`\nMotion summary: ${results.length - failed}/${results.length} passed, ${failed} failed.${framesDir ? ` Frames: ${framesDir}` : ''}`);
+  process.exit(failed ? 1 : 0);
+})();

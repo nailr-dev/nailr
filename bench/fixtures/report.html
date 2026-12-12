@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Q3 report</title>
+<style>
+  body { margin: 0; padding: 2rem; font: 1.25rem/1.5 "Avenir Next", system-ui, sans-serif; color: #16181d; background: #fff; }
+  main { max-width: 60rem; margin: 0 auto; }
+  h1 { font-size: 2.5rem; line-height: 1.2; margin: 0 0 .5rem; }
+  p { margin: 0 0 1.5rem; }
+  svg { display: block; width: 100%; height: auto; margin-bottom: 1.5rem; }
+  svg text { font: 600 22px "Avenir Next", system-ui, sans-serif; fill: #16181d; }
+  button { font: 600 1.125rem "Avenir Next", system-ui, sans-serif; color: #fff; background: #1d4ed8; border: 0; border-radius: .5rem; padding: .75rem 1.5rem; cursor: pointer; box-shadow: 0 2px 4px #0004; }
+  button:hover { background: #1e40af; }
+  button:focus-visible { outline: 3px solid #16181d; outline-offset: 3px; }
+  small { display: block; margin-top: 1.5rem; font-size: 1rem; }
+</style>
+<main>
+  <h1>Q3 report</h1>
+  <p id="p">Revenue rose 40%, from $2.0M in Q2 to $2.8M in Q3. New accounts brought in $0.6M of the $0.8M increase. The West sales region contributed $1.2M of Q3 revenue.</p>
+  <svg id="chart" viewBox="0 0 960 360" role="img" aria-label="Revenue was $2.0M in Q2 and $2.8M in Q3">
+    <path d="M90 20V310H940" fill="none" stroke="#16181d" stroke-width="3"/>
+    <path d="M90 230H940M90 150H940M90 70H940" fill="none" stroke="#c5cad3" stroke-width="1"/>
+    <g text-anchor="end"><text x="75" y="318">$0</text><text x="75" y="238">$1M</text><text x="75" y="158">$2M</text><text x="75" y="78">$3M</text></g>
+    <g fill="#1d4ed8" stroke="#16181d" stroke-width="3"><rect x="220" y="150" width="200" height="160"/><rect x="600" y="86" width="200" height="224"/></g>
+    <g text-anchor="middle"><text x="320" y="138">$2.0M</text><text x="700" y="74">$2.8M</text><text x="320" y="345">Q2</text><text x="700" y="345">Q3</text></g>
+  </svg>
+  <button id="b" type="button">Export as CSV</button>
+  <small>Sample report. All figures are invented.</small>
+</main>
+<script>
+  document.getElementById('b').onclick = () => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob(['quarter,revenue_usd\nQ2,2000000\nQ3,2800000\n'], { type: 'text/csv' }));
+    a.download = 'q3-report.csv';
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+</script>
+</html>

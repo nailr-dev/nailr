@@ -1,0 +1,36 @@
+/* Studio Paper: warm archival off-white (#F3F2EE) twin to Obsidian, ideal when reviewing dark-mode apps.
+   Same token names as default.css, tuned for 4.5:1+ contrast on light ground. */
+:root {
+  --desk:#E6E4DE;                      /* warm stone outer edge */
+  --paper:#F3F2EE;                     /* archival off-white stage */
+  --bar-bg:#FAF9F6;                    /* crisp light top rail */
+  --cell:#FFFFFF;                      /* bordered rail cell at rest */
+  --recess:#ECEAE4;                    /* recessed textarea & inset blocks */
+  --raised:#FCFBF8;                    /* solid panels (history sidebar, receipt) */
+  --glass:rgba(252,251,248,.93);       /* frosted warm milk-glass popover */
+  --grid:rgba(15,17,21,.024);          /* whisper 36px stage registration grid */
+  --ink:#0F1115;                       /* deep studio ink */
+  --ink-2:rgba(15,17,21,.64);
+  --ink-3:rgba(15,17,21,.44);
+  --hair:rgba(15,17,21,.11);
+  --line:rgba(15,17,21,.20);
+  --rim:rgba(255,255,255,.85);
+  --orb-bg:#EFEDE7;
+  --work-bar:linear-gradient(90deg, #0F1115, #0085C7 50%, #0F1115);
+  --mark-a:#0D8A46; --mark-b:#0085C7; --mark-c:#1D3FBF;   /* the mark's beam, tail to head */
+  --on-ink:#FAF9F6; --hot:#0F1115;
+  --fix:#D94B14;                       /* Fix: rich vermilion (high contrast on light) */
+  --ask:#B56F00;                       /* Explain: deep amber */
+  --keep:#0D8A46;                      /* Keep: crisp emerald */
+  --cyan:#0085C7;                      /* Wipe & active focus */
+  --drift:#B624C9;                     /* Drift: vivid magenta */
+  --checks:#B56F00;                    /* Checks: deep amber */
+  --alarm:#D12645;                     /* Broken Keep: deep crimson */
+  --cta-bg:#0F1115;                    /* Send button fill on light mode */
+  --cta-ink:#FAF9F6;
+  --pin-ink:#FFFFFF;
+  --window-edge:rgba(15,17,21,.14);
+  --window-drop:rgba(15,17,21,.14);
+  --shadow-pop:0 20px 48px -12px rgba(15,17,21,.22), 0 2px 8px rgba(15,17,21,.08);
+  --sheet-shadow:0 0 0 1px rgba(15,17,21,.08), 0 16px 40px -12px rgba(15,17,21,.14);
+}

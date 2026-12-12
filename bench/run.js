@@ -1,0 +1,710 @@
+#!/usr/bin/env node
+// Deterministic, zero-LLM engine tests. `node bench/run.js` -> exit 0 when every test passes.
+// Browser tests need Chrome, Edge or PIN_CHROME_PATH; without one they are reported as SKIPPED (loudly), not passed.
+const assert = require('assert/strict'), fs = require('fs'), path = require('path'), os = require('os'), http = require('http');
+const { spawn, spawnSync } = require('child_process');
+const root = path.join(__dirname, '..'), fx = f => path.join(__dirname, 'fixtures', f);
+const D = require('../lib/diff'), F = require('../lib/format'), C = require('../lib/capture'), S = require('../lib/suggest'), CFG = require('../lib/config'), { decodePng, encodePng } = require('../lib/png');
+
+const tests = [];
+const test = (name, fn, needs, concurrent = false) => tests.push({ name, fn, needs, concurrent });
+const box = (text, x, y, w = 0.2, h = 0.04, more = {}) => ({ text, x, y, w, h, sum: D.textSum(text), ...more });
+const page = (boxes, more = {}) => ({ type: 'image/png', data: Buffer.from('x'), boxes, w: 1000, h: 1000, top: 0, ...more });
+const tmpdir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'pin-bench-'));
+const solid = (w, h, f) => { const rgb = Buffer.alloc(w * h * 3); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) rgb.set(f(x, y), (y * w + x) * 3); return encodePng(w, h, rgb); };
+
+// ---------- roundHash ----------
+test('roundHash: same pages hash the same; a CSS-only change changes it', () => {
+  const a = [page([box('Save', 0.1, 0.1, 0.2, 0.04, { cssHash: 'aa' })])], b = [page([box('Save', 0.1, 0.1, 0.2, 0.04, { cssHash: 'aa' })])];
+  const c = [page([box('Save', 0.1, 0.1, 0.2, 0.04, { cssHash: 'bb' })])];
+  assert.equal(D.roundHash(a), D.roundHash(b));
+  assert.notEqual(D.roundHash(a), D.roundHash(c));
+});
+test('roundHash: a moved box changes it; a picture page hashes its bytes', () => {
+  assert.notEqual(D.roundHash([page([box('Save', 0.1, 0.1)])]), D.roundHash([page([box('Save', 0.1, 0.2)])]));
+  assert.notEqual(D.roundHash([{ data: Buffer.from('a'), boxes: [] }]), D.roundHash([{ data: Buffer.from('b'), boxes: [] }]));
+});
+
+// ---------- carry ----------
+const pinOn = (pages, p) => ({ ...p, anchor: D.anchorOf(pages, p) });
+test('carry: exact text follows the box and says unchanged', () => {
+  const before = [page([box('Intro', 0.1, 0.1), box('Revenue rose 40% from $2.0M', 0.1, 0.3, 0.6)])];
+  const pin = pinOn(before, { page: 0, x: 0.2, y: 0.31, w: 0, h: 0 });
+  const [c] = D.carry([pin], [page([box('Intro', 0.1, 0.1), box('Revenue rose 40% from $2.0M', 0.1, 0.5, 0.6)])]);
+  assert.equal(c.via, 'text'); assert.equal(c.unchanged, true); assert.ok(Math.abs(c.y - 0.51) < 1e-9);
+});
+test('carry: an edited sentence is found by token similarity and marked changed', () => {
+  const before = [page([box('Revenue rose 40% from $2.0M in Q2 to $2.8M', 0.1, 0.3, 0.6)])];
+  const pin = pinOn(before, { page: 0, x: 0.2, y: 0.31, w: 0, h: 0 });
+  const [c] = D.carry([pin], [page([box('Other', 0.1, 0.1), box('Revenue rose 40% from $2.0M in Q2 to $2.9M', 0.1, 0.6, 0.6)])]);
+  assert.equal(c.via, 'fuzzy'); assert.equal(c.unchanged, false); assert.ok(c.y > 0.59);
+});
+test('carry: text and previous neighbour gone, next neighbour still anchors it', () => {
+  const before = [page([box('Heading', 0.1, 0.1), box('Old paragraph text here', 0.1, 0.3), box('Footer note', 0.1, 0.5)])];
+  const pin = pinOn(before, { page: 0, x: 0.15, y: 0.31, w: 0, h: 0 });
+  const [c] = D.carry([pin], [page([box('Something else entirely', 0.1, 0.05), box('Footer note', 0.1, 0.7)])]);
+  assert.equal(c.via, 'next'); assert.ok(c.y < 0.7 && c.y > 0.6);
+});
+test('carry: a duplicate label picks the copy nearest the old spot', () => {
+  const boxes = () => [box('Edit', 0.1, 0.2, 0.1), box('Edit', 0.1, 0.6, 0.1)];
+  const pin = pinOn([page(boxes())], { page: 0, x: 0.12, y: 0.61, w: 0, h: 0 });
+  const [c] = D.carry([pin], [page([box('New banner', 0.1, 0.05), ...boxes().map(b => ({ ...b, y: b.y + 0.05 }))])]);
+  assert.equal(c.via, 'text'); assert.ok(Math.abs(c.y - 0.66) < 0.02);
+});
+test('carry: an alt-less picture is found by tag + class; no text means unchanged is null', () => {
+  const img = (y) => box('', 0.3, y, 0.4, 0.2, { tag: 'img', cls: 'hero' });
+  const pin = pinOn([page([box('Title', 0.1, 0.05), img(0.2)])], { page: 0, x: 0.5, y: 0.3, w: 0, h: 0 });
+  const [c] = D.carry([pin], [page([box('Retitled', 0.1, 0.05), box('Inserted', 0.1, 0.2), img(0.45)])]);
+  assert.equal(c.via, 'style'); assert.equal(c.unchanged, null); assert.ok(Math.abs(c.y - 0.55) < 1e-9);
+});
+test('carry: nothing found falls back to the old spot on a page that exists', () => {
+  const pin = { page: 3, x: 0.4, y: 0.4, w: 0, h: 0, anchor: { text: 'gone', sum: D.textSum('gone'), prev: '', next: '', fx: 0, fy: 0 } };
+  const [c] = D.carry([pin], [page([box('x', 0, 0)])]);
+  assert.equal(c.via, 'none'); assert.equal(c.page, 0); assert.equal(c.unchanged, false);
+});
+
+// ---------- pix ----------
+test('png: encode -> decode round-trips and pixOf averages a region', () => {
+  const img = decodePng(solid(64, 32, x => (x < 32 ? [255, 0, 0] : [0, 0, 255])));
+  assert.equal(img.width, 64); assert.equal(img.height, 32);
+  const left = D.pixOf(img, { x: 0, y: 0, w: 0.5, h: 1 });
+  assert.equal(left.length, 768); assert.deepEqual(left.slice(0, 3), [255, 0, 0]); assert.ok(left.every((v, i) => v === [255, 0, 0][i % 3]));
+});
+test('pixChanged: same -> false, light noise -> false, recolour -> true, spacing shift -> true, missing -> null', () => {
+  const draw = f => D.pixOf(decodePng(solid(160, 80, f)), { x: 0, y: 0, w: 1, h: 1 });
+  const button = (bg, pad = 40) => (x, y) => (x >= pad && x < 160 - pad && y >= 20 && y < 60 ? bg : [255, 255, 255]);
+  const base = draw(button([29, 78, 216]));
+  assert.equal(D.pixChanged(base, draw(button([29, 78, 216]))), false);
+  assert.equal(D.pixChanged(base, draw(button([33, 82, 220]))), false);
+  assert.equal(D.pixChanged(base, draw(button([220, 38, 38]))), true);
+  assert.equal(D.pixChanged(base, draw(button([29, 78, 216], 20))), true);
+  assert.equal(D.pixChanged(base, null), null); assert.equal(D.pixChanged(base, [1, 2]), null);
+});
+
+// ---------- ledger ----------
+const roundOf = (round, pins, carried, src) => ({ schema: 2, round, src: src || `r${round}`, pins, ...(carried ? { carried } : {}) });
+const P = (n, kind, text, y, round, more = {}) => ({ n, id: `r${round}-p${n}`, originRound: round, kind, note: `${kind} ${n}`, page: 0, x: 0.15, y: y + 0.01, w: 0, h: 0, anchor: { text, sum: D.textSum(text), prev: '', next: '', fx: 0.25, fy: 0.25 }, ...more });
+test('buildLedger: Round 1 keep and unchecked fix survive into Round 3; accepted and followed-up ones end', () => {
+  const pages = [page([box('Header', 0.1, 0.1), box('Body copy', 0.1, 0.3), box('Price', 0.1, 0.5), box('Footer', 0.1, 0.7), box('Logo', 0.1, 0.9)])];
+  const r1 = roundOf(1, [P(1, 'fix', 'Header', 0.1, 1), P(2, 'keep', 'Footer', 0.7, 1), P(3, 'fix', 'Body copy', 0.3, 1), P(4, 'keep', 'Logo', 0.9, 1)]);
+  // Round 2: pin 1 accepted, keep 2 kept (locked), fix 3 never checked, keep 4 followed up as r2's pin 1.
+  const r2 = roundOf(2, [P(1, 'fix', 'Logo', 0.9, 2, { from: 4 })], [
+    { ...P(1, 'fix', 'Header', 0.1, 1), origN: 1, status: 'accepted' }, { ...P(2, 'keep', 'Footer', 0.7, 1), origN: 2, status: 'locked' },
+    { ...P(3, 'fix', 'Body copy', 0.3, 1), origN: 3, status: 'open' }, { ...P(4, 'keep', 'Logo', 0.9, 1), origN: 4, status: 'followed_up' }]);
+  const ledger = D.buildLedger([r1, r2], pages);
+  assert.deepEqual(ledger.map(o => o.id), ['r2-p1', 'r1-p2', 'r1-p3']);
+  assert.deepEqual(ledger.map(o => o.n), [1, 2, 3]);
+  assert.deepEqual(ledger.map(o => o.status), ['open', 'locked', 'open']);
+  assert.equal(ledger[1].origN, 2); assert.equal(ledger[1].originRound, 1);
+});
+test('buildLedger: a keep from a v1 round with no carried list still survives', () => {
+  const pages = [page([box('Footer', 0.1, 0.7), box('New', 0.1, 0.2)])];
+  const r1 = { round: 1, src: 'a', pins: [{ n: 1, kind: 'keep', note: 'keep it', page: 0, x: 0.15, y: 0.71, w: 0, h: 0, anchor: { text: 'Footer', sum: D.textSum('Footer'), fx: 0, fy: 0 } }] };
+  const r2 = { round: 2, src: 'b', pins: [{ n: 1, kind: 'fix', note: 'x', page: 0, x: 0.15, y: 0.21, w: 0, h: 0, anchor: { text: 'New', sum: D.textSum('New'), fx: 0, fy: 0 } }] };
+  const ledger = D.buildLedger([r1, r2], pages);
+  assert.deepEqual(ledger.map(o => [o.id, o.src, o.status]), [['r2-p1', 'b', 'open'], ['r1-p1', 'a', 'locked']]);
+});
+test('buildLedger: a KEEP whose text is the same but whose picture changed is flagged keepBroken', () => {
+  const pages = [page([box('Save', 0.1, 0.5)])], pix = new Array(768).fill(0);
+  const r1 = roundOf(1, [P(1, 'keep', 'Save', 0.5, 1, { pix })]);
+  const same = D.buildLedger([r1], pages, () => pix.slice())[0], red = D.buildLedger([r1], pages, () => pix.map((v, i) => (i % 3 ? v : 200)))[0];
+  assert.equal(same.unchanged, true); assert.equal(same.keepBroken, false); assert.equal(same.visualChanged, false);
+  assert.equal(red.unchanged, true); assert.equal(red.keepBroken, true); assert.equal(red.visualChanged, true);
+  const unknown = D.buildLedger([r1], pages, () => null)[0];
+  assert.equal(unknown.visualChanged, null); assert.equal(unknown.keepBroken, false);
+});
+test('settleLedger: statuses from the reviewer and re-anchored where the pin sits now', () => {
+  const pages = [page([box('A', 0.1, 0.1), box('B', 0.1, 0.4)])];
+  const ledger = [{ n: 1, id: 'r1-p1', kind: 'fix', page: 0, x: 0.12, y: 0.41, w: 0, h: 0 }, { n: 2, id: 'r1-p2', kind: 'fix', page: 0, x: 0.12, y: 0.11, w: 0, h: 0 },
+    { n: 3, id: 'r1-p3', kind: 'keep', page: 0, x: 0.12, y: 0.11, w: 0, h: 0 }, { n: 4, id: 'r1-p4', kind: 'fix', page: 0, x: 0.12, y: 0.11, w: 0, h: 0 }, { n: 5, id: 'r1-p5', kind: 'keep', page: 0, x: 0.1, y: 0.1, w: 0, h: 0 }];
+  const out = D.settleLedger(ledger, { ok: [1, 3], deleted: [5] }, [{ from: 2 }], pages);
+  assert.deepEqual(out.map(o => o.status), ['accepted', 'followed_up', 'locked', 'open', 'deleted']);
+  assert.equal(out[0].anchor.text, 'B');
+});
+
+// ---------- unrequested-change radar ----------
+test('unrequestedChanges: flags restyle and text edits, ignores a cascade below an insert, skips FIX-covered boxes', () => {
+  const prevPages = [page([box('Title', 0.1, 0.05, 0.3, 0.04, { tag: 'h1', cssHash: 'h' }), box('Para one', 0.1, 0.2, 0.6, 0.04, { tag: 'p', cssHash: 'p' }),
+    box('Para two', 0.1, 0.3, 0.6, 0.04, { tag: 'p', cssHash: 'p' }), box('Save', 0.1, 0.5, 0.1, 0.04, { tag: 'button', cssHash: 'b' }), box('Fixed me', 0.1, 0.7, 0.3, 0.04, { tag: 'p', cssHash: 'p' })])];
+  const prev = D.boxesForRound(prevPages);
+  const cur = [page([box('Title', 0.1, 0.05, 0.3, 0.04, { tag: 'h1', cssHash: 'h' }), box('Para one', 0.1, 0.2, 0.6, 0.04, { tag: 'p', cssHash: 'p' }),
+    box('Inserted paragraph', 0.1, 0.25, 0.6, 0.04, { tag: 'p', cssHash: 'p' }), box('Para two', 0.1, 0.35, 0.6, 0.04, { tag: 'p', cssHash: 'p' }),
+    box('Save', 0.1, 0.55, 0.1, 0.04, { tag: 'button', cssHash: 'RED' }), box('Fixed me better', 0.1, 0.75, 0.3, 0.04, { tag: 'p', cssHash: 'p' })])];
+  const fix = [{ page: 0, kind: 'fix', x: 0.1, y: 0.75, w: 0.3, h: 0.04 }];
+  const out = D.unrequestedChanges(prev, cur, fix);
+  assert.deepEqual(out.map(o => [o.kind, o.y]), [['text', 0.25], ['style', 0.55]]);
+  assert.deepEqual(D.unrequestedChanges([], cur, []), []);
+  assert.equal(D.unrequestedChanges(prev, prevPages, []).length, 0);
+});
+test('unrequestedChanges: a resized box is "moved"', () => {
+  const prev = D.boxesForRound([page([box('Card', 0.1, 0.1, 0.3, 0.1, { tag: 'div', cssHash: 'c' })])]);
+  const out = D.unrequestedChanges(prev, [page([box('Card', 0.1, 0.1, 0.5, 0.1, { tag: 'div', cssHash: 'c' })])], []);
+  assert.deepEqual(out.map(o => o.kind), ['moved']);
+});
+
+// ---------- format ----------
+test('validateReplies: missing file, bad JSON, wrong shape, missing keys, and all good', () => {
+  const d = tmpdir(), f = path.join(d, 'replies.json'), pins = [{ n: 1 }, { n: 2 }];
+  assert.match(F.validateReplies(pins, f, ''), /did not write replies\.json/);
+  fs.writeFileSync(f, '{"1": "done",'); assert.match(F.validateReplies(pins, f, ''), /not valid JSON/);
+  fs.writeFileSync(f, '["done"]'); assert.match(F.validateReplies(pins, f, ''), /must be an object/);
+  fs.writeFileSync(f, '{"1": "done", "2": "  "}'); assert.equal(F.validateReplies(pins, f, 'tighten it'), 'replies.json has no reply for pin 2 or the overall note.');
+  fs.writeFileSync(f, '{"1": "done", "2": "answered", "overall": "ok"}'); assert.equal(F.validateReplies(pins, f, 'tighten it'), '');
+  fs.writeFileSync(f, '{"1": {"reply": "done", "changes": {"color": ["#888", "#222"]}}, "2": {"changes": {}}}'); assert.equal(F.validateReplies(pins, f, ''), 'replies.json has no reply for pin 2.');
+  assert.equal(F.validateReplies([], path.join(d, 'none.json'), ''), '');
+});
+test('facts: measured changes, and the agent\'s before -> after claims checked against them', () => {
+  const X = require('../lib/facts');
+  assert.equal(X.replyText({ reply: 'Darker', changes: {} }), 'Darker'); assert.equal(X.replyText('plain'), 'plain'); assert.equal(X.replyText(undefined), '');
+  assert.deepEqual(X.replyChanges({ reply: 'x', changes: { color: '#222' } }), { color: '#222' }); assert.equal(X.replyChanges('x'), null); assert.equal(X.replyChanges({ changes: ['x'] }), null);
+  const ev = { cssWas: { color: '#888888', bg: '#ffffff', font: '12px/400 Inter', pad: '8px', size: '96x36' }, cssNow: { color: '#222222', bg: '#ffffff', font: '14px/700 Inter', pad: '8px 16px', size: '120x36' },
+    textWas: 'Save the file now', textNow: 'Save the draft now' };
+  assert.deepEqual(X.facts(ev).map(f => f[0]), ['text', 'color', 'font', 'pad', 'size', 'contrast']);
+  assert.deepEqual(X.facts(ev)[0], ['text', 'Save the file now', 'Save the draft now']);
+  const ok = c => X.check(c, ev).map(r => r.ok);
+  assert.deepEqual(ok({ color: ['#888', '#222'], 'font-size': ['12px', '14px'], 'font-weight': 'bold', padding: '8px 16px 8px 16px', width: '121px', text: 'the draft' }), [true, true, true, true, true, true]);
+  assert.deepEqual(ok({ color: '#333333', 'font-weight': ['700', '700'], padding: '8px', height: '40px', text: 'the copy' }), [false, false, false, false, false]);
+  assert.deepEqual(ok({ 'box-shadow': 'none', color: '' }), [null, null]);
+  assert.equal(X.check({ color: '#123' }, { cssNow: { color: '#000000' } })[0].seenNow, '#000000');
+  assert.equal(X.check(Object.fromEntries(Array.from({ length: 12 }, (_, i) => ['p' + i, 'x'])), ev).length, 8);
+  assert.deepEqual(X.check(null, ev), []);
+});
+test('formatNotesMd: Element, Component, Style and Reference lines; every pin block <= 1.5 KB', () => {
+  const element = { tag: 'button', cls: 'btn btn-primary px-4 py-2 rounded-full ' + 'x'.repeat(300), attrs: { 'data-testid': 'save-btn', id: 'b' }, component: 'SettingsPage > BillingCard > SaveButton', css: { font: '14px/600 Inter', color: '#ffffff', bg: '#2563eb', pad: '8px 16px', radius: '9999px', display: 'inline-flex', size: '96x36' } };
+  const pin = n => ({ n, kind: 'fix', note: 'Too small and looks generic.', element, route: '/settings', ref: `pin-${n}-ref.png`, under: [{ text: 'Save changes', where: '#b' }], position: 'point at 12% across, 8% down', picture: `pin-${n}.png (whole page: marked-page-1.png)` });
+  const huge = { ...pin(2), note: 'é'.repeat(3000), under: Array.from({ length: 6 }, (_, i) => ({ text: 'word '.repeat(80) + i, where: 'main > p:nth-of-type(' + i + ')' })), followUp: { label: '3', note: 'n'.repeat(500), reply: 'r'.repeat(500) } };
+  const md = F.formatNotesMd({ title: 'app', round: 2, overall: '', pins: [pin(1), huge], again: 'pin app --wait', repliesPath: '/x/replies.json', ledger: { count: 2, accepted: ['1'], followed: [], unchecked: ['round 1 pin 2'] }, keeps: [{ label: '2', note: 'keep the logo', element, broken: true }] });
+  const blocks = md.split(/\n(?=## )/).filter(b => b.startsWith('## Pin '));
+  assert.equal(blocks.length, 2);
+  for (const b of blocks) assert.ok(Buffer.byteLength('\n' + b) <= 1500, `pin block is ${Buffer.byteLength(b)} bytes`);
+  assert.match(blocks[0], /- Element: `<button\.btn\.btn-primary\.px-4\.py-2\.rounded-full\.x+…?>` data-testid="save-btn" id="b"/);
+  assert.match(blocks[0], /- Component: `SettingsPage > BillingCard > SaveButton` \(route `\/settings`\)/);
+  assert.match(blocks[0], /- Style: 14px\/600 Inter · #ffffff on #2563eb · pad 8px 16px · radius 9999px · inline-flex · 96×36/);
+  assert.match(blocks[0], /- Reference: pin-1-ref\.png/);
+  assert.match(blocks[1], /\(full note in pins\.json\)/);
+  assert.match(md, /Standing KEEP pins[\s\S]*WARNING: this area looks different/);
+  assert.match(md, /Not checked: round 1 pin 2/);
+});
+test('appendDesignRule: creates DESIGN.md with a header, writes one clean line, skips duplicates', () => {
+  const d = tmpdir(), f = path.join(d, 'DESIGN.md');
+  const r = { kind: 'keep', date: '2026-12-09', component: 'SettingsPage > SaveButton', note: 'Exactly this blue\nand radius', css: { font: '14px/600 Inter', color: '#ffffff', bg: '#2563eb', pad: '8px 16px' }, source: '.pins/app-1/pin-1.png' };
+  const a = F.appendDesignRule(f, r);
+  assert.equal(a.added, true);
+  assert.equal(a.line, '- **[KEEP · 2026-12-09]** `SettingsPage > SaveButton`: Exactly this blue and radius. Style: 14px/600 Inter · #ffffff on #2563eb · pad 8px 16px. *(Source: `.pins/app-1/pin-1.png`)*');
+  assert.equal(F.appendDesignRule(f, { ...r, date: '2026-12-10' }).added, false);
+  F.appendDesignRule(f, { kind: 'fix', date: '2026-12-09', note: 'Never centre body text', element: { tag: 'p', cls: 'lead' } });
+  const text = fs.readFileSync(f, 'utf8');
+  assert.match(text, /^# Design rules\n/); assert.equal(text.split('\n').filter(l => l.startsWith('- ')).length, 2);
+  assert.match(text, /- \*\*\[FIX · 2026-12-09\]\*\* `<p\.lead>`: Never centre body text\./);
+});
+
+// ---------- browser: capture smoke tests ----------
+let browser, reportCapture;   // reportCapture: fixtures/report.html at 1100px, reused by the server test
+const findBox = (pages, f) => pages.flatMap(p => p.boxes).find(f);
+test('capture: examples/report.html yields cls, attrs, computed css, cssHash and route-less file boxes', async () => {
+  const { pages, route, lint } = await C.capture({ url: 'file://' + path.join(root, 'examples/report.html'), width: 1100, browser });
+  assert.equal(route, ''); assert.deepEqual(lint, []);
+  const btn = findBox(pages, b => b.tag === 'button');
+  assert.equal(btn.text, 'Export as CSV'); assert.equal(btn.attrs.id, 'b');
+  assert.equal(btn.css.bg, '#1d4ed8'); assert.equal(btn.css.color, '#ffffff'); assert.equal(btn.css.radius, '8px'); assert.equal(btn.css.pad, '12px 24px');
+  assert.match(btn.css.font, /^18px\/600 /); assert.match(btn.cssHash, /^[0-9a-f]+$/); assert.equal(btn.component, '');
+  const svg = findBox(pages, b => b.tag === 'svg');
+  assert.equal(svg.attrs.role, 'img'); assert.equal(svg.attrs.id, 'chart'); assert.match(svg.attrs['aria-label'], /Revenue was/);
+  assert.equal(findBox(pages, b => b.tag === 'path'), undefined);
+  assert.equal(pages[0].boxes.filter(b => b.tag === 'rect').length, 2);
+  const p = findBox(pages, b => b.attrs?.id === 'p'); assert.equal(p.tag, 'p');
+  assert.ok(pages[0].w === 1100 && pages[0].h > 0 && pages[0].top === 0);
+}, 'browser');
+test('capture --lint: all five rules fire on the lint fixture', async () => {
+  const { pages, lint } = await C.capture({ url: 'file://' + fx('lint.html'), width: 1100, lint: true, browser });
+  const rules = new Set(lint.map(l => l.rule));
+  for (const r of ['contrast', 'broken-img', 'pill-overload', 'font-fallback', 'overflow']) assert.ok(rules.has(r), `missing lint rule ${r}: ${JSON.stringify(lint.map(l => l.rule))}`);
+  assert.ok(lint.every(l => l.page === 0 && l.x >= 0 && l.w > 0 && l.detail));
+  assert.match(lint.find(l => l.rule === 'font-fallback').detail, /Definitely Not Installed Font 9/);
+  assert.equal(findBox(pages, b => b.attrs?.['data-testid'] === 'faint').cls, 'faint');
+}, 'browser');
+test('capture: a CSS-only restyle changes the hash, breaks a KEEP visually and shows on the radar', async () => {
+  const one = reportCapture = await C.capture({ url: 'file://' + fx('report.html'), width: 1100, browser });
+  const two = await C.capture({ url: 'file://' + fx('report-restyled.html'), width: 1100, browser });
+  assert.notEqual(D.roundHash(one.pages), D.roundHash(two.pages));
+  const btn = one.pages[0].boxes.find(b => b.tag === 'button'), keep = { n: 1, kind: 'keep', page: 0, x: btn.x + btn.w / 2, y: btn.y + btn.h / 2, w: 0, h: 0 };
+  const img1 = decodePng(one.pages[0].data), img2 = decodePng(two.pages[0].data), rect = D.pinRect(one.pages[0].boxes, keep);
+  const r1 = { round: 1, src: 'r1', pins: [{ ...keep, pix: D.pixOf(img1, rect), anchor: D.anchorOf(one.pages, keep) }], boxes: D.boxesForRound(one.pages) };
+  const [o] = D.buildLedger([r1], two.pages, (i, r) => D.pixOf(img2, r));
+  assert.equal(o.unchanged, true); assert.equal(o.visualChanged, true); assert.equal(o.keepBroken, true);
+  const [same] = D.buildLedger([r1], one.pages, (i, r) => D.pixOf(img1, r));
+  assert.equal(same.keepBroken, false);
+  const radar = D.unrequestedChanges(r1.boxes, two.pages, []);
+  assert.deepEqual(radar.map(r => r.kind), ['style']);
+}, 'browser');
+test('captureLive: persistent profile, Snap via Ctrl+Shift+S, viewport-relative boxes, pill left out', async () => {
+  const profileDir = tmpdir();
+  try {
+    const res = await C.captureLive({ url: 'file://' + fx('report.html'), width: 900, headless: true, profileDir, lint: true,
+      onPage: async page => { await page.evaluate(() => scrollTo(0, 200)); await page.keyboard.press('Control+Shift+S'); } });
+    assert.equal(res.pages.length, 1); assert.equal(res.pages[0].w, 900);
+    const boxes = res.pages[0].boxes;
+    assert.ok(boxes.length > 3 && boxes.every(b => b.y + b.h > 0 && b.y < 1));
+    assert.ok(!boxes.some(b => /Snap for Pin Quiver/.test(b.text)));
+    const h1 = boxes.find(b => b.tag === 'h1'); assert.ok(!h1 || h1.y < 0.1, 'scrolled page must give viewport-relative boxes');
+    assert.ok(Array.isArray(res.lint));
+    // A second window on the same profile must fail with the friendly message, not a stack trace.
+    const again = await C.captureLive({ url: 'file://' + fx('report.html'), headless: true, profileDir, onPage: async page => {
+      await assert.rejects(C.captureLive({ url: 'about:blank', headless: true, profileDir }), /--fresh-profile/);
+      await page.keyboard.press('Control+Shift+S');
+    } });
+    assert.equal(again.pages.length, 1);
+  } finally { fs.rmSync(profileDir, { recursive: true, force: true }); }
+}, 'browser', true);
+
+test('capture: a browser that never answers fails with the stage, not a hang', async () => {
+  const was = process.env.PIN_CAPTURE_MS; process.env.PIN_CAPTURE_MS = '300';
+  try {
+    const t0 = Date.now(), never = Object.assign(() => new Promise(() => {}), { warm: () => false });
+    await assert.rejects(C.capture({ url: 'about:blank', browser: never }), e => e.code === 'CAPTURE_STUCK' && /while it was starting the browser/.test(e.message));
+    assert.ok(Date.now() - t0 < 4000);
+    // A pool whose start hangs hands out a new start after the time-out, not the stuck one.
+    let starts = 0;
+    const pool = { get: () => (++starts, new Promise(() => {})) }, getter = Object.assign(() => pool.get(), { warm: () => false, reset: () => { starts += 100; } });
+    await assert.rejects(C.capture({ url: 'about:blank', browser: getter }), e => e.code === 'CAPTURE_STUCK');
+    assert.equal(starts, 101, 'reset() was not called after a stuck start');
+  } finally { if (was === undefined) delete process.env.PIN_CAPTURE_MS; else process.env.PIN_CAPTURE_MS = was; }
+});
+
+test('capture: a browser that never opens a tab is dropped, and the capture runs again on a fresh one', async () => {
+  const was = process.env.PIN_TAB_MS; process.env.PIN_TAB_MS = '300';
+  try {
+    let calls = 0, resets = 0, closed = 0;
+    const wedged = { isConnected: () => true, newContext: () => new Promise(() => {}), close: async () => { closed++; } };
+    const getter = Object.assign(() => (++calls === 1 ? Promise.resolve(wedged) : Promise.resolve(browser)), { warm: () => true, reset: () => { resets++; } });
+    const t0 = Date.now(), out = await C.capture({ url: 'file://' + fx('report.html'), width: 1100, browser: getter });
+    assert.equal(calls, 2); assert.equal(resets, 1); assert.equal(closed, 1);
+    assert.ok(out.pages[0].boxes.length > 0 && Date.now() - t0 < 10000);
+  } finally { if (was === undefined) delete process.env.PIN_TAB_MS; else process.env.PIN_TAB_MS = was; }
+}, 'browser');
+
+test('capture: a page that draws its content after load (a dev-server SPA) is read once it has drawn', async () => {
+  const d = tmpdir(), f = path.join(d, 'late.html');
+  fs.writeFileSync(f, `<!doctype html><div id="root"></div><script>addEventListener('load', () => setTimeout(() => { root.innerHTML = '<h1>Pricing</h1><button class="buy">Buy now</button>'; }, 300));</script>`);
+  try {
+    const { pages } = await C.capture({ url: 'file://' + f, width: 1100, browser });
+    const texts = pages.flatMap(p => p.boxes).map(b => b.text);
+    assert.ok(texts.includes('Buy now') && texts.includes('Pricing'), `read before the app drew: ${JSON.stringify(texts)}`);
+  } finally { fs.rmSync(d, { recursive: true, force: true }); }
+}, 'browser');
+
+// ---------- browser: the real server, two rounds ----------
+function startPin(file, extra = []) {
+  return new Promise((resolve, reject) => {
+    const p = spawn(process.execPath, [path.join(root, 'pin.js'), file, '--no-open', '--wait', ...extra], { env: process.env });
+    let out = '', err = '';
+    p.stdout.on('data', d => { out += d; const m = /Pin here: (http:\/\/127\.0\.0\.1:(\d+)\/\?t=(\w+))/.exec(out); if (m && !p.ready) { p.ready = true; resolve({ p, url: m[1], port: +m[2], token: m[3], out: () => out }); } });
+    p.stderr.on('data', d => { err += d; });
+    p.on('exit', c => { if (!p.ready) reject(new Error(`pin exited ${c}: ${err}`)); });
+    // A capture that never answers must fail the test, not hang the run.
+    setTimeout(() => { if (!p.ready) { p.kill('SIGKILL'); reject(new Error(`pin did not start in 90s: ${err}`)); } }, 90000).unref();
+  });
+}
+function call(s, method, pathName, body, { token = s.token, host = `127.0.0.1:${s.port}` } = {}) {
+  return new Promise((resolve, reject) => {
+    const req = http.request({ host: '127.0.0.1', port: s.port, method, path: `${pathName}${token ? `?t=${token}` : ''}`, headers: { host } }, res => {
+      const chunks = []; res.on('data', c => chunks.push(c)); res.on('end', () => resolve({ status: res.statusCode, type: res.headers['content-type'], body: Buffer.concat(chunks) }));
+    });
+    req.on('error', reject); if (body !== undefined) req.write(JSON.stringify(body)); req.end();
+  });
+}
+const json = r => JSON.parse(r.body.toString());
+const tinyPng = 'data:image/png;base64,' + solid(2, 2, () => [255, 255, 255]).toString('base64');
+test('pin.js server: security, /info, /ref, /rule, /save, then Round 2 with ledger, KEEP proof, radar, /old and /old-page', async () => {
+  const d = tmpdir(), f = path.join(d, 'report.html');
+  fs.copyFileSync(fx('report.html'), f);
+  const s = await startPin(f, ['--lint']);
+  try {
+    assert.equal((await call(s, 'GET', '/info', undefined, { token: '' })).status, 403);
+    assert.equal((await call(s, 'GET', '/info', undefined, { host: `localhost:${s.port}` })).status, 403);
+    assert.equal((await call(s, 'GET', '/skins/default.css', undefined, { token: '' })).status, 200);
+    assert.equal((await call(s, 'GET', '/skins/..%2Fpin.css', undefined, { token: '' })).status, 403);
+    const info = json(await call(s, 'GET', '/info'));
+    for (const k of ['pages', 'unrequested', 'lint', 'replyWarning', 'skins', 'macros', 'round']) assert.ok(k in info, `/info lacks ${k}`);
+    assert.equal(info.round, 1); assert.equal(info.hasOldPages, false); assert.ok(info.skins.includes('default')); assert.ok(info.macros.length >= 5);
+    const ref = json(await call(s, 'POST', '/ref', { data: tinyPng }));
+    assert.match(ref.file, /^ref-[0-9a-f]{12}\.png$/);
+    assert.equal((await call(s, 'GET', '/ref/' + ref.file)).type, 'image/png');
+    assert.equal((await call(s, 'GET', '/ref/..%2F..%2Fpin.js')).status, 404);
+    assert.equal((await call(s, 'POST', '/ref', { data: 'data:image/png;base64,AAAA' })).status, 400);
+    const pb = info.pages[0].boxes, bi = reportCapture.pages[0].boxes.findIndex(b => b.tag === 'button');
+    const [bx, by, bw, bh] = pb[bi];
+    const keep = { page: 0, kind: 'keep', note: 'Keep this exact blue button', x: bx + bw / 2, y: by + bh / 2, w: 0, h: 0 };
+    const fix = { page: 0, kind: 'fix', note: 'Make the heading bigger', x: pb[0][0] + 0.01, y: pb[0][1] + 0.01, w: 0, h: 0, ref: ref.file };
+    const rule = json(await call(s, 'POST', '/rule', { pin: keep }));
+    assert.equal(rule.added, true); assert.match(rule.line, /^- \*\*\[KEEP · \d{4}-\d\d-\d\d\]\*\* `<button>` id="b": Keep this exact blue button\. Style: 18px\/600 /);
+    const saved = json(await call(s, 'POST', '/save', { marked: [tinyPng], overall: '', checked: {}, pins: [fix, keep].map(p => ({ ...p, crop: tinyPng })) }));
+    const dir = path.dirname(saved.path), md = fs.readFileSync(saved.path, 'utf8'), pj = JSON.parse(fs.readFileSync(path.join(dir, 'pins.json'), 'utf8'));
+    assert.match(md, /- Element: `<h1>`/); assert.match(md, /- Style: 40px\/700 /); assert.match(md, /- Reference: pin-1-ref\.png/);
+    assert.ok(fs.existsSync(path.join(dir, 'pin-1-ref.png'))); assert.ok(fs.existsSync(path.join(dir, 'page-1.png')), 'the unmarked page is kept for the next wipe');
+    assert.equal(pj.schema, 2); assert.equal(pj.pins[1].pix.length, 768); assert.equal(pj.pins[1].element.tag, 'button'); assert.ok(pj.boxes.length > 5);
+    assert.match(md, /--lint --wait/);
+  } finally { s.p.kill(); }
+  // Round 2: the agent restyled the button it was told to keep, and wrote one of two replies.
+  fs.copyFileSync(fx('report-restyled.html'), f);
+  const dir1 = fs.readdirSync(path.join(d, '.pins')).find(n => /^report\.html-\d/.test(n));
+  fs.writeFileSync(path.join(d, '.pins', dir1, 'replies.json'), '{"1": "Made the heading 48px"}');
+  const s2 = await startPin(f);
+  try {
+    const info = json(await call(s2, 'GET', '/info'));
+    assert.equal(info.round, 2); assert.equal(info.last.pins.length, 2);
+    const [fix, keep] = info.last.pins;
+    assert.equal(fix.reply, 'Made the heading 48px'); assert.equal(keep.kind, 'keep');
+    assert.equal(keep.unchanged, true); assert.equal(keep.keepBroken, true, 'a restyled KEEP must be flagged even though its text is the same');
+    assert.match(info.replyWarning, /no reply for pin 2/);
+    assert.ok(info.unrequested.some(u => u.kind === 'style'), JSON.stringify(info.unrequested));
+    assert.ok(!('pix' in keep));
+    const old = await call(s2, 'GET', '/old/2'); assert.equal(old.status, 200); assert.equal(old.type, 'image/png');
+    assert.equal((await call(s2, 'GET', '/old/9')).status, 404);
+    assert.equal(info.hasOldPages, true);
+    const op = await call(s2, 'GET', '/old-page/0'); assert.equal(op.status, 200); assert.equal(op.type, 'image/png');
+    assert.equal((await call(s2, 'GET', '/old-page/9')).status, 404); assert.equal((await call(s2, 'GET', '/old-page/0', undefined, { token: '' })).status, 403);
+    const saved = json(await call(s2, 'POST', '/save', { marked: [], overall: '', checked: { ok: [1] }, pins: [] }));
+    const pj = JSON.parse(fs.readFileSync(path.join(path.dirname(saved.path), 'pins.json'), 'utf8'));
+    assert.deepEqual(pj.carried.map(c => [c.id, c.status]), [['r1-p1', 'accepted'], ['r1-p2', 'locked']]);
+    assert.match(fs.readFileSync(saved.path, 'utf8'), /Standing KEEP pins[\s\S]*WARNING/);
+  } finally { s2.p.kill(); fs.rmSync(d, { recursive: true, force: true }); }
+}, 'browser', true);
+
+test('pin -: rejects empty or blank piped input without touching the clipboard', () => {
+  for (const input of ['', '  \n\t ']) {
+    const r = spawnSync(process.execPath, [path.join(root, 'pin.js'), '-', '--no-open'], { input, encoding: 'utf8', timeout: 5000 });
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /piped/i);
+    assert.doesNotMatch(r.stderr, /clipboard|picture/i);
+  }
+});
+
+// ---------- Stage 2-4 upgrades: semantic anchors, multi-target format, suggestions, config/plugins, skins, warm pool, 10-rule lint, bridge, TUI ----------
+test('carry: semantic data-testid and #id anchors follow completely rewritten copy and flag textChanged', () => {
+  const b1 = box('Submit order', 0.1, 0.2, 0.2, 0.05, { tag: 'button', attrs: { 'data-testid': 'cta-submit' } });
+  const b2 = box('Cancel', 0.5, 0.2, 0.2, 0.05, { tag: 'button', attrs: { id: 'btn-cancel' } });
+  const r1 = [page([b1, b2])];
+  const p1 = { page: 0, x: 0.15, y: 0.22, w: 0, h: 0, anchor: D.anchorOf(r1, { page: 0, x: 0.15, y: 0.22, w: 0, h: 0 }) };
+  const p2 = { page: 0, x: 0.55, y: 0.22, w: 0, h: 0, anchor: D.anchorOf(r1, { page: 0, x: 0.55, y: 0.22, w: 0, h: 0 }) };
+  const r2 = [page([
+    box('Complete checkout now', 0.1, 0.65, 0.2, 0.05, { tag: 'button', attrs: { 'data-testid': 'cta-submit' } }),
+    box('Go back', 0.5, 0.72, 0.2, 0.05, { tag: 'button', attrs: { id: 'btn-cancel' } }),
+  ])];
+  const [c1, c2] = D.carry([p1, p2], r2);
+  assert.equal(c1.via, 'testid'); assert.equal(c1.unchanged, false); assert.ok(c1.y > 0.64 && c1.y < 0.71);
+  assert.equal(c2.via, 'id'); assert.equal(c2.unchanged, false); assert.ok(c2.y > 0.71 && c2.y < 0.78);
+});
+
+test('agent: only allowlisted harnesses, checked model and effort, fixed argv with no shell text from the tab', () => {
+  const A = require('../lib/agent');
+  assert.deepEqual(A.clean({ harness: 'rm -rf', auto: true }), { harness: 'manual', auto: false, model: {}, effort: {} });
+  const a = A.clean({ harness: 'claude', auto: 1, model: { claude: 'claude-haiku-5-5', codex: 'x; rm -rf /' }, effort: { claude: 'low', gemini: 'high' } });
+  assert.deepEqual(a, { harness: 'claude', auto: true, model: { claude: 'claude-haiku-5-5' }, effort: { claude: 'low' } });
+  const [bin, argv] = A.command(a, 'PROMPT', '/x/pin.js');
+  assert.equal(bin, 'claude');
+  assert.deepEqual(argv, ['-p', 'PROMPT', '--permission-mode', 'acceptEdits', '--allowedTools', 'Bash(node /x/pin.js:*)', '--model', 'claude-haiku-5-5', '--effort', 'low']);
+  assert.deepEqual(A.command(A.clean({ harness: 'codex' }), 'P', 'p')[1], ['exec', 'P', '--sandbox', 'workspace-write', '--skip-git-repo-check']);
+  assert.deepEqual(A.command(A.clean({ harness: 'gemini' }), 'P', 'p')[1], ['-p', 'P', '--approval-mode', 'auto_edit']);
+  assert.equal(A.command(A.clean({}), 'P', 'p'), null);
+  assert.match(A.prompt({ notes: '/n/notes.md', pinJs: '/x/pin.js', target: '/t/a.html' }), /^Read \/n\/notes\.md and act on each pin\./);
+  // The agent runs the prompt's commands in a shell: a hostile file name or URL must arrive as one quoted word.
+  const bad = A.prompt({ notes: '/n/my notes.md', pinJs: '/x/pin.js', target: "/t/a; rm -rf x's.html" });
+  assert.ok(bad.includes(`--notify '/t/a; rm -rf x'\\''s.html' "<short step>"`) && bad.includes(`--ask '/t/a; rm -rf x'\\''s.html' `) && bad.startsWith("Read '/n/my notes.md' "), bad);
+  assert.ok(A.prompt({ notes: '/n', pinJs: '/x/pin.js', target: 'https://a.b/c?x=1&y=$(id)' }).includes(`--notify 'https://a.b/c?x=1&y=$(id)' `));
+  assert.equal(A.safePath('/x/pin.js'), true); assert.equal(A.safePath('/x y/pin.js'), false); assert.equal(A.safePath('/x;id/pin.js'), false);
+  assert.equal(A.start(a, { notes: '/n', pinJs: '/x $(id)/pin.js', target: '/t', cwd: '.', logFile: '/dev/null' }), null, 'an unsafe pin.js path must not start an agent');
+  // An install folder with a space: a wrapper with a safe path runs the real file with the same arguments.
+  const rd = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'pin-run-'))), odd = path.join(rd, "my $(id) code", 'pin.js');
+  fs.mkdirSync(path.dirname(odd)); fs.writeFileSync(odd, 'console.log(JSON.stringify([__filename, process.argv.slice(2)]))');
+  const run = A.runner(odd, path.join(rd, 'home'));
+  assert.ok(A.safePath(run) && run !== odd, run); assert.equal(A.runner('/x/pin.js', rd), '/x/pin.js'); assert.equal(A.runner(odd, path.join(rd, 'no way'), path.join(rd, 'no tmp')), '');
+  if (process.getuid) {   // an unsafe home folder too: a private folder in the temp folder, never one that other users can write to
+    const mine = path.join(rd, `pin-quiver-${process.getuid()}`), run2 = A.runner(odd, path.join(rd, 'no way'), rd);
+    assert.equal(path.dirname(run2), mine); assert.equal(fs.statSync(mine).mode & 0o077, 0); assert.equal(fs.statSync(run2).mode & 0o077, 0);
+    assert.deepEqual(JSON.parse(require('child_process').execFileSync(process.execPath, [run2, 'x']).toString()), [odd, ['x']]);
+    fs.chmodSync(mine, 0o777); assert.equal(A.runner(odd, path.join(rd, 'no way'), rd), '', 'a temp folder that others can write to was used');
+    fs.rmSync(mine, { recursive: true }); fs.symlinkSync(rd, mine); assert.equal(A.runner(odd, path.join(rd, 'no way'), rd), '', 'a symlink in the temp folder was followed');
+  }
+  assert.deepEqual(JSON.parse(require('child_process').execFileSync(process.execPath, [run, '--ask', 'a b']).toString()), [odd, ['--ask', 'a b']]);
+  fs.rmSync(rd, { recursive: true, force: true });
+});
+
+test('review file: escaped, no network, only known result words', () => {
+  const SH = require('../lib/share');
+  const html = SH.reviewHtml({ name: 'a<b>.html', made: 'now', rules: ['Never <i>change</i> the copy'], fonts: {},
+    views: [{ label: 'R1', title: 'Round 1', at: '', overall: 'All <script>x</script>', overallReply: '', pages: ['data:image/png;base64,AAAA', ''],
+      pins: [{ label: '01', kind: 'fix', note: '<img src=x onerror=alert(1)>', reply: '"ok"', result: 'fixed', page: 0, x: .1, y: .2, w: .3, h: .1 },
+        { label: '02', kind: 'weird', note: 'point', reply: '', result: '<b>HACK</b>', page: 0, x: 5, y: -1, w: 0, h: 0 }] }] });
+  assert.ok(!/<img src=x|<script>x|<i>change|<b>HACK|a<b>\.html/.test(html), 'a note, reply, rule or name reached the file unescaped');
+  assert.match(html, /&lt;img src=x onerror=alert\(1\)&gt;/); assert.match(html, /<em class="good">FIXED<\/em>/);
+  assert.match(html, /Content-Security-Policy" content="default-src 'none'/); assert.ok(!/(src|href)="https?:/.test(html));
+  assert.match(html, /left:100%;top:0%/, 'positions must be clamped to the page');
+  assert.equal(SH.cleanResult('nope'), ''); assert.equal(SH.cleanResult('no reply'), 'NO REPLY');
+});
+
+test('rules file: add, edit and remove touch only "- " lines, a stale edit changes nothing, notes.md points the agent at it', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pq-rules-')), f = path.join(dir, 'DESIGN.md');
+  try {
+    assert.deepEqual(F.readRules(f), []);
+    assert.deepEqual(F.editRules(f, { add: 'Never change\nthe copy' }), ['Never change the copy']);
+    F.editRules(f, { add: 'Keep headlines short' });
+    fs.appendFileSync(f, '\nA note that is not a rule.\n');
+    assert.deepEqual(F.editRules(f, { edit: 1, was: 'WRONG', text: 'x' }), ['Never change the copy', 'Keep headlines short']);
+    assert.deepEqual(F.editRules(f, { edit: 1, was: 'Keep headlines short', text: 'Keep headlines under six words' }), ['Never change the copy', 'Keep headlines under six words']);
+    assert.deepEqual(F.editRules(f, { remove: 0, was: 'Never change the copy' }), ['Keep headlines under six words']);
+    assert.match(fs.readFileSync(f, 'utf8'), /^# Design rules[\s\S]*A note that is not a rule\./);
+    const md = F.formatNotesMd({ title: 'app', round: 1, overall: '', pins: [], repliesPath: '/x/replies.json', rulesPath: f, rulesCount: 1 });
+    assert.match(md, /## Standing rules from the reviewer[\s\S]*DESIGN\.md before you change anything\. It has 1 rule\./);
+    assert.doesNotMatch(F.formatNotesMd({ title: 'app', round: 1, overall: '', pins: [], repliesPath: '/x/replies.json' }), /Standing rules/);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('formatNotesMd: multi-target extraTargets emit cleanly and stay <= 1.5 KB', () => {
+  const md = F.formatNotesMd({
+    title: 'report.html', round: 1, overall: '', again: 'pin report.html', repliesPath: 'replies.json',
+    pins: [{
+      n: 1, kind: 'fix', note: 'Tighten padding across all three KPI cards',
+      element: { tag: 'div', cls: 'kpi', attrs: {}, css: { pad: '24px' } },
+      extraTargets: [
+        { element: { tag: 'div', cls: 'kpi-2', attrs: {} }, under: [{ text: 'On-time 96%' }], position: 'point at 40% across, 20% down' },
+        { element: { tag: 'div', cls: 'kpi-3', attrs: {} }, under: [{ text: 'Cost €1840' }], position: 'point at 65% across, 20% down' },
+      ],
+      under: [{ text: 'Tonnes 41,280' }], near: [], position: 'point at 15% across, 20% down', picture: 'pin-1.png',
+    }],
+  });
+  assert.match(md, /Also applies to \(2 more\)/);
+  assert.match(md, /kpi-2/); assert.match(md, /kpi-3/);
+  const block = md.split(/\n(?=## Pin )/)[1] || md;
+  assert.ok(Buffer.byteLength(block, 'utf8') <= 1500);
+  // Regression: attribute-heavy element + extraTargets must NEVER exceed 1500 bytes
+  const heavyMd = F.formatNotesMd({
+    title: 'report.html', round: 1, overall: '', again: 'pin --reload report.html', repliesPath: 'replies.json',
+    pins: [{
+      n: 1, kind: 'fix', note: 'Keep this entire multi-target pin cleanly within the 1500 byte ceiling even when attributes are huge.',
+      element: { tag: 'button', cls: 'btn btn-primary btn-large shadow-xl border-2 rounded-full', attrs: { id: 'x'.repeat(80), 'data-testid': 'y'.repeat(80), 'aria-label': 'z'.repeat(80), href: 'https://example.com/' + 'a'.repeat(80) }, css: { font: '14px/600 Inter', color: '#fff', bg: '#000', pad: '8px 16px' } },
+      extraTargets: Array.from({ length: 5 }, (_, i) => ({
+        element: { tag: 'button', cls: 'btn-extra-' + i + ' ' + 'cls'.repeat(20), attrs: { id: 'big-' + i + 'x'.repeat(60), 'aria-label': 'label'.repeat(20) } },
+        under: [{ text: 'Long label text '.repeat(10), where: 'div > section > button:nth-of-type(' + (i + 1) + ')' }],
+        position: `point at ${10 + i * 10}% across, 50% down`,
+      })),
+      under: [{ text: 'Primary button text '.repeat(12), where: 'main > div > button' }],
+      near: [], position: 'point at 15% across, 20% down', picture: 'pin-1.png',
+    }],
+  });
+  const heavyBlock = heavyMd.split(/\n(?=## )/).find(b => b.startsWith('## Pin ')) || heavyMd;   // the pin block only, not the sections after it
+  assert.ok(Buffer.byteLength(heavyBlock, 'utf8') <= 1500, `heavy pin block exceeded 1500B: ${Buffer.byteLength(heavyBlock, 'utf8')}`);
+});
+
+test('suggest: prioritizes broken Keeps, lint clusters, dark-page skin tip, and CLI workflows', () => {
+  const darkBoxes = Array.from({ length: 6 }, (_, i) => ({ css: { bg: '#0b0d12' }, text: 'x' + i }));
+  const sugs = S.buildSuggestions({
+    name: 'app.html', width: 1200, lint: true,
+    lintList: [{ rule: 'contrast' }, { rule: 'contrast' }, { rule: 'tap-target' }],
+    pages: [{ boxes: darkBoxes }],
+    ledger: [{ keepBroken: true, kind: 'keep' }],
+    unrequested: [{}, {}, {}],
+    stay: false, watch: false,
+  });
+  assert.equal(sugs[0].id, 'broken-keep');
+  assert.ok(sugs.some(s => s.id === 'lint-contrast'));
+  assert.ok(sugs.some(s => s.id === 'dark-page-skin'));
+  assert.ok(sugs.some(s => s.id === 'cli-mobile'));
+});
+
+test('config: layered pin.config.json, initConfig idempotency, and isolated custom JS lint plugins', () => {
+  const d = tmpdir();
+  try {
+    const r1 = CFG.initConfig(d);
+    assert.equal(r1.created, true);
+    const r2 = CFG.initConfig(d);
+    assert.equal(r2.created, false);
+    const goodPlug = path.join(d, 'no-lorem.js');
+    const badPlug = path.join(d, 'broken.js');
+    fs.writeFileSync(goodPlug, `module.exports = { name: 'no-lorem', run({ pages }) { return pages[0].boxes.filter(b => /lorem/i.test(b.text)).map(b => ({ page: 0, x: b.x, y: b.y, w: b.w, h: b.h, rule: 'no-lorem', detail: 'Lorem found', fix: 'Replace placeholder' })); } };`);
+    fs.writeFileSync(badPlug, `module.exports = { name: 'broken', run() { throw new Error('boom'); } };`);
+    const c = JSON.parse(fs.readFileSync(r1.path, 'utf8'));
+    c.skin = 'alabaster'; c.plugins = ['./no-lorem.js', './broken.js'];
+    fs.writeFileSync(r1.path, JSON.stringify(c));
+    const loaded = CFG.loadConfig(d);
+    assert.equal(loaded.skin, 'alabaster');
+    assert.equal(loaded.plugins.length, 0, 'untrusted target dir plugins must not auto-load');
+    const trusted = CFG.loadConfig(d, { trustDirPlugins: true });
+    assert.equal(trusted.plugins.length, 2);
+    const findings = CFG.runPlugins(trusted.plugins, { pages: [page([box('Lorem ipsum dolor', 0.1, 0.1)])], route: '', target: 'a.html', width: 1100 });
+    assert.equal(findings.length, 1);
+    assert.equal(findings[0].rule, 'no-lorem');
+    assert.equal(findings[0].fix, 'Replace placeholder');
+  } finally { fs.rmSync(d, { recursive: true, force: true }); }
+});
+
+test('mark: one 16x16 pixel map; the banner is off for pipes and --json; the review file carries the mark', () => {
+  const M = require('../lib/mark'), SH = require('../lib/share');
+  assert.equal(M.MAP.rows.length, 16); M.MAP.rows.forEach(r => assert.match(r, /^[.ih0-9]{16}$/));
+  assert.equal(M.banner(false), '');
+  assert.equal(M.wantBanner({ isTTY: false }, false), false);
+  assert.equal(M.wantBanner({ isTTY: true }, true), false);
+  assert.equal(M.banner(true).split('\n').length, 6);
+  assert.match(SH.reviewHtml({ name: 'x', rounds: [] }), /<span class="brand"><svg viewBox="0 2 16 12"/);
+});
+
+test('skins: all built-in skins define the exact same symmetric CSS custom property token set', () => {
+  const skinDir = path.join(root, 'skins');
+  const files = fs.readdirSync(skinDir).filter(f => f.endsWith('.css')).sort();
+  assert.ok(files.length >= 2, 'expected at least 2 built-in skins');
+  const tokensOf = f => [...fs.readFileSync(path.join(skinDir, f), 'utf8').matchAll(/--([a-z0-9-]+)\s*:/g)].map(m => m[1]).sort();
+  const base = tokensOf('default.css');
+  assert.ok(base.includes('orb-bg') && base.includes('line') && base.includes('work-bar'));
+  for (const f of files) assert.deepEqual(tokensOf(f), base, `token mismatch in skins/${f}`);
+});
+
+test('cli: pin doctor --json returns healthy diagnostics with both skins and TUI status', () => {
+  const r = spawnSync(process.execPath, [path.join(root, 'pin.js'), 'doctor', '--json'], { encoding: 'utf8', timeout: 5000 });
+  assert.equal(r.status, 0);
+  const j = JSON.parse(r.stdout);
+  assert.ok(j.node.startsWith('v'));
+  assert.ok(j.skins.includes('default') && j.skins.includes('alabaster'));
+  assert.equal(j.tui, true);
+});
+
+test('tui: @json-render/tui handles timestamps with -20, shows BROKEN KEEPS, and renders 80x24 screen', async () => {
+  const { renderHeadless, loadWorkspaceData } = await import('../lib/tui.mjs');
+  const d = tmpdir(), f = path.join(d, 'demo.html'), st = path.join(d, '.pins');
+  fs.writeFileSync(f, '<h1>Hi</h1>');
+  // Timestamps containing -20 in day, minute, second, and ms
+  for (const [idx, ts] of ['2026-12-20T04-20-20-205Z', '2026-12-20T05-20-21-209Z'].entries()) {
+    const rdir = path.join(st, `demo.html-${ts}`);
+    fs.mkdirSync(rdir, { recursive: true });
+    fs.writeFileSync(path.join(rdir, 'pins.json'), JSON.stringify({
+      round: idx + 1, pins: [{ n: 1, kind: 'fix', note: 'Round ' + (idx + 1) + ' note', element: { tag: 'h1' } }],
+      carried: idx === 1 ? [{ id: 'r1-p1', kind: 'keep', status: 'locked', keepBroken: true }] : [],
+    }));
+  }
+  try {
+    const data = loadWorkspaceData(f);
+    assert.equal(data.roundCount, 2);
+    assert.equal(data.counts.broken, 1);
+    const res = await renderHeadless(f, { width: 80, height: 24 });
+    assert.equal(res.spec.root, 'root');
+    assert.match(res.screen, /BROKEN KEEPS 1/);
+    assert.match(res.screen, /Active pins/);
+  } finally { fs.rmSync(d, { recursive: true, force: true }); }
+});
+
+test('capture: redacts <input type="password"> values from extracted boxes', async () => {
+  const d = tmpdir(), f = path.join(d, 'pw.html');
+  fs.writeFileSync(f, '<!doctype html><html><body><input type="password" value="super-secret-123"><input type="text" value="public-ok"></body></html>');
+  try {
+    const res = await C.capture({ url: 'file://' + f, width: 800, browser });
+    const allText = res.pages[0].boxes.map(b => b.text).join(' ');
+    assert.doesNotMatch(allText, /super-secret-123/);
+    assert.match(allText, /public-ok/);
+  } finally { fs.rmSync(d, { recursive: true, force: true }); }
+}, 'browser');
+
+test('capture: warm browser pool reuses one instance and 10-rule audit respects lintRules.disable', async () => {
+  const d = tmpdir();
+  const html = path.join(d, 'audit10.html');
+  fs.writeFileSync(html, `<!doctype html><html><body style="font-family:Inter,sans-serif;margin:0;padding:16px">
+    <h1>Title</h1><h4>Skipped</h4>
+    <p style="color:#ccc;background:#fff">Low</p>
+    <img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" width="30" height="30">
+    <button style="display:inline-block;width:20px;height:20px;padding:0"></button>
+    <div style="width:50px;overflow:hidden;white-space:nowrap">Clipping text past fifty pixels wide</div>
+  </body></html>`);
+  const pool = C.createBrowserPool();
+  try {
+    const r1 = await C.capture({ url: 'file://' + html, width: 390, lint: true, browser: await pool.get() });
+    const r2 = await C.capture({ url: 'file://' + html, width: 390, lint: true, lintRules: { disable: ['heading-skip', 'tap-target'] }, browser: await pool.get() });
+    assert.equal(pool.isWarm(), true);
+    assert.equal(r2.timing.warm, true);
+    const rules1 = new Set(r1.lint.map(l => l.rule));
+    const rules2 = new Set(r2.lint.map(l => l.rule));
+    assert.ok(rules1.has('contrast') && rules1.has('heading-skip') && rules1.has('tap-target') && rules1.has('missing-alt') && rules1.has('text-clip'));
+    assert.ok(r1.lint.every(l => typeof l.fix === 'string' && l.fix.length > 0));
+    assert.ok(!rules2.has('heading-skip') && !rules2.has('tap-target'));
+  } finally { await pool.close(); fs.rmSync(d, { recursive: true, force: true }); }
+}, 'browser');
+
+test('pin.js server: closing one of two tabs keeps it running, closing the last one stops it', async () => {
+  const d = tmpdir(), f = path.join(d, 'report.html');
+  fs.copyFileSync(path.join(root, 'examples', 'report.html'), f);
+  const s = await new Promise((resolve, reject) => {
+    const p = spawn(process.execPath, [path.join(root, 'pin.js'), f, '--no-open'], { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, PIN_BYE_MS: '300' } });
+    let out = '', err = ''; const t = setTimeout(() => { p.kill(); reject(new Error('timeout: ' + out + err)); }, 15000);
+    p.stderr.on('data', c => err += c);
+    p.stdout.on('data', c => { out += c; const m = out.match(/http:\/\/127\.0\.0\.1:(\d+)\/\?t=([a-f0-9]+)/); if (m) { clearTimeout(t); resolve({ p, port: +m[1], token: m[2] }); } });
+  });
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  // Each open tab holds an events stream. Open two, then close them one at a time.
+  const tab = () => new Promise(r => { const q = http.get({ host: '127.0.0.1', port: s.port, path: `/events?t=${s.token}` }, res => { res.once('data', () => r(q)); }); });
+  try {
+    const a = await tab(), b = await tab();
+    a.destroy(); await call(s, 'POST', '/bye'); await sleep(700);
+    assert.equal(s.p.exitCode, null, 'the server stopped while a tab was still open');
+    b.destroy(); await sleep(100); await call(s, 'POST', '/bye'); await sleep(700);
+    assert.equal(s.p.exitCode, 0, 'the server kept running after the last tab closed');
+  } finally { s.p.kill('SIGTERM'); fs.rmSync(d, { recursive: true, force: true }); }
+}, 'browser', true);
+
+test('pin.js --stay bridge: --notify streams steps/files/suggest and --reload hot-recaptures in place', async () => {
+  const d = tmpdir(), f = path.join(d, 'report.html');
+  fs.copyFileSync(path.join(root, 'examples', 'report.html'), f);
+  const s = await new Promise((resolve, reject) => {
+    const p = spawn(process.execPath, [path.join(root, 'pin.js'), f, '--stay', '--lint', '--no-open'], { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, PIN_SHARE_MS: '1' } });
+    let out = '', err = '';
+    const t = setTimeout(() => { p.kill(); reject(new Error('stay timeout: ' + out + err)); }, 15000);
+    p.stderr.on('data', c => err += c);
+    p.stdout.on('data', c => {
+      out += c;
+      const m = out.match(/http:\/\/127\.0\.0\.1:(\d+)\/\?t=([a-f0-9]+)/);
+      if (m) { clearTimeout(t); resolve({ p, port: +m[1], token: m[2] }); }
+    });
+  });
+  try {
+    const nRes = spawnSync(process.execPath, [path.join(root, 'pin.js'), '--notify', f, 'Adjusting header', '--phase=editing', '--file=report.html:+12:-4', '--suggest=Try mobile audit', '--json'], { encoding: 'utf8', timeout: 8000 });
+    assert.equal(nRes.status, 0);
+    assert.equal(JSON.parse(nRes.stdout).ok, true);
+    const bStat = fs.statSync(path.join(d, '.pins', 'report.html.bridge.json'));
+    assert.equal(bStat.mode & 0o777, 0o600, 'bridge file must be 0600 owner-only');
+    const info1 = json(await call(s, 'GET', '/info'));
+    assert.equal(info1.agentState.step, 'Adjusting header');
+    assert.equal(info1.agentState.files[0].name, 'report.html');
+    assert.equal(info1.agentState.files[0].add, 12);
+    assert.ok(info1.suggestions.length > 0);
+    // Verify /save in --stay points `again` at --reload and names context file
+    const odd = await call(s, 'POST', '/save', { marked: [tinyPng], overall: '', checked: {}, pins: [{ page: 0, kind: 'explain', note: 'Why?', x: 0.1, y: 0.05, w: 0, h: 0, crop: tinyPng }] });
+    assert.equal(odd.status, 400, 'an unknown pin kind must be refused, not sent as FIX');
+    const saved = json(await call(s, 'POST', '/save', { marked: [tinyPng], overall: '', checked: {}, pins: [{ page: 0, kind: 'fix', note: 'Make the heading bigger', x: 0.1, y: 0.05, w: 0, h: 0, crop: tinyPng }] }));
+    const savedMd = fs.readFileSync(saved.path, 'utf8');
+    assert.match(savedMd, /--reload/);
+    assert.match(savedMd, /\.context\.md/);
+    const rRes = spawnSync(process.execPath, [path.join(root, 'pin.js'), '--reload', f], { encoding: 'utf8', timeout: 10000 });
+    assert.equal(rRes.status, 0);
+    const rJson = JSON.parse(rRes.stdout);
+    assert.equal(rJson.ok, true);
+    assert.equal(rJson.timing.warm, true);
+    // Share past its time limit (PIN_SHARE_MS=1) still answers, with the pictures as PNG.
+    const t0 = Date.now(), sh = json(await call(s, 'POST', '/share', {}));
+    assert.ok(Date.now() - t0 < 5000 && sh.rounds === 1);
+    const review = fs.readFileSync(path.resolve(sh.path.startsWith('/') ? sh.path : path.join(process.cwd(), sh.path)), 'utf8');
+    assert.ok(review.includes('data:image/png;base64,') && !review.includes('data:image/webp'));
+  } finally { s.p.kill('SIGTERM'); fs.rmSync(d, { recursive: true, force: true }); }
+}, 'browser', true);
+
+(async () => {
+  const t0 = Date.now();
+  let canBrowse = true;
+  try { browser = await C.launchBrowser(); } catch (e) { canBrowse = false; console.log(`!! SKIPPING browser tests: ${e.message}`); }
+  let pass = 0, failN = 0, skip = 0;
+  const runOne = async t => { const s = Date.now(); try { await t.fn(); return [true, `ok   ${t.name} (${Date.now() - s}ms)`]; } catch (e) { return [false, `FAIL ${t.name}\n     ${String(e.stack || e).split('\n').slice(0, 4).join('\n     ')}`]; } };
+  const report = ([ok, line]) => { ok ? pass++ : failN++; console.log(line); };
+  // Tests that own their browser process (persistent profile, pin.js server) run side by side to stay under 10 s.
+  const runnable = tests.filter(t => { if (t.needs === 'browser' && !canBrowse) { skip++; console.log(`SKIP ${t.name}`); return false; } return true; });
+  for (const t of runnable.filter(t => !t.concurrent)) report(await runOne(t));
+  (await Promise.all(runnable.filter(t => t.concurrent).map(runOne))).forEach(report);
+  await browser?.close();
+  console.log(`\n${pass} passed, ${failN} failed, ${skip} skipped in ${((Date.now() - t0) / 1000).toFixed(1)}s`);
+  if (skip) console.log('!! Browser tests were skipped. Install Chrome or Edge, or set PIN_CHROME_PATH, for the full gate.');
+  process.exit(failN ? 1 : 0);
+})();
