@@ -246,6 +246,11 @@ test('capture: a browser that never answers fails with the stage, not a hang', a
     const t0 = Date.now(), never = Object.assign(() => new Promise(() => {}), { warm: () => false });
     await assert.rejects(C.capture({ url: 'about:blank', browser: never }), e => e.code === 'CAPTURE_STUCK' && /while it was starting the browser/.test(e.message));
     assert.ok(Date.now() - t0 < 4000);
+    // A pool whose start hangs hands out a new start after the time-out, not the stuck one.
+    let starts = 0;
+    const pool = { get: () => (++starts, new Promise(() => {})) }, getter = Object.assign(() => pool.get(), { warm: () => false, reset: () => { starts += 100; } });
+    await assert.rejects(C.capture({ url: 'about:blank', browser: getter }), e => e.code === 'CAPTURE_STUCK');
+    assert.equal(starts, 101, 'reset() was not called after a stuck start');
   } finally { if (was === undefined) delete process.env.PIN_CAPTURE_MS; else process.env.PIN_CAPTURE_MS = was; }
 });
 

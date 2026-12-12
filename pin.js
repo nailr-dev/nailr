@@ -221,7 +221,7 @@ async function render() {
     out = await C.captureLive({ url, width: asked || undefined, lint, lintRules: cfg.lintRules, freshProfile });
   } else {
     // The pool is asked inside capture, so a browser that never starts falls under the same time limit.
-    out = await C.capture({ url, width, lint, lintRules: cfg.lintRules, browser: browserPool ? Object.assign(() => browserPool.get(), { warm: browserPool.isWarm }) : undefined });
+    out = await C.capture({ url, width, lint, lintRules: cfg.lintRules, browser: browserPool ? Object.assign(() => browserPool.get(), { warm: browserPool.isWarm, reset: browserPool.reset }) : undefined });
   }
   if (cfg.plugins?.length) {
     const extra = CFG.runPlugins(cfg.plugins, { pages: out.pages, route: out.route, target: file || target, width });
