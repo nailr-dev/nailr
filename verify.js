@@ -14,6 +14,7 @@ try {
   for (const d of [app, bin, tmp]) fs.mkdirSync(d);
   fs.copyFileSync(path.join(__dirname, 'pin.js'), path.join(app, 'pin.js'));
   fs.cpSync(path.join(__dirname, 'lib'), path.join(app, 'lib'), { recursive: true });   // pin.js needs lib/ since the engine split
+  fs.cpSync(path.join(__dirname, 'brand'), path.join(app, 'brand'), { recursive: true });   // lib/mark.js reads brand/mark.json
   fs.writeFileSync(path.join(bin, 'osascript'), '#!/bin/sh\necho "$@" >> "$PIN_VERIFY_CALLS"\nexit 0\n', { mode: 0o755 });
   fs.writeFileSync(path.join(bin, 'pbpaste'), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
   const env = { ...process.env, PATH: bin + path.delimiter + process.env.PATH, PIN_VERIFY_CALLS: calls, TMPDIR: tmp };
