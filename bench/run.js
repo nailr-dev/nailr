@@ -254,6 +254,18 @@ test('capture: a browser that never answers fails with the stage, not a hang', a
   } finally { if (was === undefined) delete process.env.PIN_CAPTURE_MS; else process.env.PIN_CAPTURE_MS = was; }
 });
 
+test('capture: a browser that never opens a tab is dropped, and the capture runs again on a fresh one', async () => {
+  const was = process.env.PIN_TAB_MS; process.env.PIN_TAB_MS = '300';
+  try {
+    let calls = 0, resets = 0, closed = 0;
+    const wedged = { isConnected: () => true, newContext: () => new Promise(() => {}), close: async () => { closed++; } };
+    const getter = Object.assign(() => (++calls === 1 ? Promise.resolve(wedged) : Promise.resolve(browser)), { warm: () => true, reset: () => { resets++; } });
+    const t0 = Date.now(), out = await C.capture({ url: 'file://' + fx('report.html'), width: 1100, browser: getter });
+    assert.equal(calls, 2); assert.equal(resets, 1); assert.equal(closed, 1);
+    assert.ok(out.pages[0].boxes.length > 0 && Date.now() - t0 < 10000);
+  } finally { if (was === undefined) delete process.env.PIN_TAB_MS; else process.env.PIN_TAB_MS = was; }
+}, 'browser');
+
 // ---------- browser: the real server, two rounds ----------
 function startPin(file, extra = []) {
   return new Promise((resolve, reject) => {
