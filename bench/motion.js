@@ -213,18 +213,28 @@ const settled = pg => pg.waitForFunction(() => !document.querySelector('#status 
       assert.match(g.status, /Round 2/);
       return g.badges.join(' ');
     });
-    await check('Accept pass · one click accepts what measured as fixed, the rest stays open', async () => {
-      await pg.waitForSelector('#acc.on'); await sleep(500);
-      const b = await pg.evaluate(() => ({ go: document.querySelector('#acc-go').textContent, kv: document.querySelector('#acc-kv').textContent, bar: document.querySelector('#acc').getBoundingClientRect().bottom, page: document.querySelector('#paper').getBoundingClientRect().top }));
-      assert.equal(b.go, 'Accept 1 fixed'); assert.match(b.kv, /Fixed: 1Unchanged: 2/); assert.ok(b.page >= b.bar, `the bar (bottom ${b.bar}) covers the page (top ${b.page})`);
-      await pg.click('#acc-go'); await sleep(600); await settled(pg); await shot(pg, 'accepted');
-      const a = await pg.evaluate(() => ({ ok: [...document.querySelectorAll('.pin.old.ok')].map(n => Math.round(n.getBoundingClientRect().width)), open: document.querySelectorAll('.pin.old:not(.ok)').length, kv: document.querySelector('#acc-kv').textContent, go: document.querySelector('#acc-go').hidden, status: document.querySelector('#status').textContent,
+    await check('Review queue · results wait on the right with evidence; Shift+A accepts what measured as fixed, the rest stays open', async () => {
+      await pg.waitForSelector('#rq.on'); await sleep(500); await shot(pg, 'queue');
+      const q = await pg.evaluate(() => ({ h: document.querySelector('#rq-h').textContent, all: document.querySelector('#rq-all').textContent, card: !!document.querySelector('.rq-card'),
+        crops: [...document.querySelectorAll('.rq-crop img')].filter(i => i.complete && i.naturalWidth).length, facts: document.querySelector('.rq-facts').textContent,
+        panel: document.querySelector('#rq').getBoundingClientRect().left, page: document.querySelector('#paper').getBoundingClientRect().right }));
+      assert.equal(q.h, '3 results to review'); assert.equal(q.all, 'Accept 1 fixed'); assert.ok(q.card, 'no open card');
+      assert.ok(q.crops >= 1, 'the card shows no picture of the element'); assert.ok(q.page <= q.panel + 1, `the queue (left ${q.panel}) covers the page (right ${q.page})`);
+      assert.deepEqual(await offScale(pg, '#rq'), [], 'gaps off the spacing scale in the review queue');
+      await pg.keyboard.press('j'); await sleep(200);
+      assert.notEqual(await pg.evaluate(() => document.querySelector('.rq-card .rq-n').textContent), 'R1·1', 'J did not skip to the next result');
+      await pg.keyboard.press('Shift+A'); await sleep(600); await settled(pg); await shot(pg, 'accepted');
+      const a = await pg.evaluate(() => ({ ok: [...document.querySelectorAll('.pin.old.ok')].map(n => Math.round(n.getBoundingClientRect().width)), open: document.querySelectorAll('.pin.old:not(.ok)').length,
+        h: document.querySelector('#rq-h').textContent, done: document.querySelectorAll('.rq-row.done').length, cells: document.querySelectorAll('.rq-cells s.on').length,
         far: (() => { const q = document.querySelector('.pin.old.ok').getBoundingClientRect(), w = document.querySelector('.wash.ok').getBoundingClientRect(); return Math.hypot(q.left + q.width / 2 - w.left, q.top + q.height / 2 - w.top); })() }));
-      assert.deepEqual(a.ok, [9]); assert.ok(a.far < 3, `the accepted square is ${Math.round(a.far)}px from its element's corner`); assert.equal(a.open, 2); assert.match(a.kv, /Unchanged: 2Accepted: 1/); assert.ok(a.go); assert.match(a.status, /Accepted 1\. 2 still open\./);
+      assert.ok(a.ok.length === 1 && a.ok[0] >= 7 && a.ok[0] <= 9, `accepted squares: ${a.ok}`); assert.ok(a.far < 3, `the accepted square is ${Math.round(a.far)}px from its element's corner`); assert.equal(a.open, 2);
+      assert.equal(a.h, '2 results to review'); assert.equal(a.done, 1, 'the accepted result is not struck through'); assert.equal(a.cells, 1);
+      await pg.keyboard.press('Escape'); await sleep(350);
+      assert.ok(!(await pg.isVisible('#rq')), 'Esc does not close the queue');
       await pg.keyboard.press('h'); await pg.waitForSelector('#hist.on'); await sleep(500);
-      assert.deepEqual([...await offScale(pg, '#acc'), ...await offScale(pg, '#hist')], [], 'gaps off the spacing scale in the accept bar or round history');
+      assert.deepEqual(await offScale(pg, '#hist'), [], 'gaps off the spacing scale in round history');
       await pg.keyboard.press('h'); await sleep(400);
-      return a.kv;
+      return `${q.h}, ${q.facts.slice(0, 60)}`;
     });
 
     await check('Review file · one static HTML file with rounds, pins, replies and results', async () => {

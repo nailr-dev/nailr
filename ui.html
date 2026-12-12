@@ -724,23 +724,39 @@ body.using #paper, body.using .wires { display:none; }
 #paper.sent .wash.asks::after { display:none; } #paper.sent .wash.asks .c { opacity:1; transform:none; animation:ask-blink 1s steps(2) infinite; }
 .light #paper.sent .pin.asks { box-shadow:inset 0 0 0 1px var(--ask); }
 
-/* Accept pass: one bar after a round lands. Pins that measured as passed are accepted in one click and fold to a square. */
-#acc { position:absolute; z-index:6; left:50%; top:calc(var(--bar) + 14px); transform:translateX(-50%); display:flex; align-items:center; gap:16px; height:40px; padding:0 7px 0 12px; max-width:calc(100% - 24px); background:var(--raised); color:var(--ink); box-shadow:0 0 0 1px var(--line); white-space:nowrap;
-  clip-path:inset(-4px 50% -4px 50%); pointer-events:none; transition:clip-path 240ms var(--ease); }
-#acc.on { clip-path:inset(-4px); pointer-events:auto; transition-duration:420ms; }
-#acc > .rc-nd { display:block; } #acc .h-kv { margin:0; flex-wrap:nowrap; gap:16px; } #acc .btn { height:26px; padding:0 10px; border-radius:2px; font-size:12px; }
-#acc #acc-go { background:var(--keep); color:#000; } #acc #acc-go[hidden] { display:none; }
-#acc #acc-one { background:none; box-shadow:none; color:var(--ink-2); } #acc #acc-one:hover { color:var(--ink); }
-#stage { transition:transform 480ms var(--ease), padding-top 420ms var(--ease); } #win.has-acc #stage { padding-top:74px; }
+/* Accepted results fold to a square on the corner of their element. */
 .pin.old.ok { min-width:0; width:9px; height:9px; padding:0; margin:-4.5px 0 0 -4.5px; border-radius:0; font-size:0; background:var(--keep); box-shadow:none; opacity:1; }
 .pin.old.ok::before { content:""; position:absolute; inset:-8px; } .pin.old.ok em { display:none; }
 .pin.old.ok.acc-in { animation:acc-in 360ms var(--ease) both; animation-delay:var(--d, 0ms); }
 @keyframes acc-in { 0% { transform:scale(3.2); background:var(--hot); box-shadow:0 0 14px var(--keep); } 100% { transform:none; } }
 .wash.ok { opacity:0; }
-@media (max-width:760px) { #acc .h-kv { display:none; } }
 
 /* Share: the review file panel. Same frame as the agent panel, docked on the right under its button. */
 #share { left:auto; right:16px; } #share > .rc-nd { display:block; }
+/* Review queue: docked right like Share. One open card with its evidence, the rest as rows. */
+#rq { position:absolute; z-index:11; right:16px; top:calc(var(--bar) + 14px); width:392px; max-width:calc(100% - 32px); max-height:calc(100% - var(--bar) - 28px); overflow:auto; background:var(--raised); color:var(--ink); box-shadow:0 0 0 1px var(--line); border-radius:6px; opacity:0; transform:translateX(12px); transition:opacity 240ms var(--ease), transform 240ms var(--ease); }
+#rq.on { opacity:1; transform:none; } #rq > .rc-nd { display:block; }
+#rq .ag-head { display:flex; align-items:center; gap:12px; } #rq .ag-head h2 { flex:1; }
+.rq-cells { display:flex; gap:3px; } .rq-cells s { width:7px; height:7px; background:var(--cell); } .rq-cells s.on { background:var(--keep); box-shadow:0 0 6px color-mix(in srgb, var(--keep) 60%, transparent); }
+.rq-row { display:flex; align-items:center; gap:8px; width:100%; padding:12px 16px; border:0; border-top:1px solid var(--line); background:none; color:var(--ink-3); font:inherit; text-align:left; cursor:pointer; }
+.rq-row .t { flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.rq-row.done { opacity:.45; } .rq-row.done .t { text-decoration:line-through; }
+.rq-n { font:600 10.5px/1 var(--mono); color:#000; background:var(--c); padding:3px 4px; border-radius:2px; }
+.rq-card { display:grid; gap:12px; padding:16px; border-top:1px solid var(--line); }
+.rq-top { display:flex; align-items:center; gap:8px; } .rq-top .tag:last-child { margin-left:auto; }
+.rq-card p { margin:0; color:var(--ink-3); font-size:12.5px; } .rq-card p b { color:var(--ink); font-weight:500; margin-right:6px; }
+.rq-ev { display:grid; grid-template-columns:1fr 1fr; gap:8px; } .rq-ev.wide { grid-template-columns:1fr; } .rq-ev figure { margin:0; display:grid; gap:6px; align-content:start; }
+.rq-ev figcaption { font:500 10.5px/1 var(--mono); color:var(--ink-3); }
+.rq-crop { position:relative; overflow:hidden; max-height:140px; box-shadow:0 0 0 1px var(--line); background:var(--paper); } .rq-crop img { position:absolute; display:block; max-width:none; }
+.rq-facts { display:grid; gap:6px; font-size:12px; } .rq-facts div { display:flex; align-items:baseline; gap:6px; min-width:0; } .rq-facts span { color:var(--ink-3); }
+.rq-facts code { font:500 11.5px/1.3 var(--mono); overflow-wrap:anywhere; } .rq-facts .ar { color:var(--ink-3); }
+.rq-acts { display:flex; gap:16px; } .rq-acts button { display:flex; align-items:center; gap:8px; padding:0; border:0; background:none; color:var(--ink); font:500 13px var(--sans); cursor:pointer; }
+.rq-acts .go { color:var(--keep); }
+.rq-foot { display:flex; align-items:center; gap:12px; border-top:1px solid var(--line); } .rq-foot kbd { margin-left:auto; }
+#rq-all { background:var(--keep); color:#000; height:26px; padding:0 10px; border-radius:2px; font-size:12px; } #rq-all[hidden] { display:none; }
+#rq-carry { margin:0 16px 16px; padding:12px; border:1px dashed var(--line); border-radius:2px; color:var(--ink-3); font-size:12px; text-align:center; }
+#rq-carry.over { border-color:var(--cyan); color:var(--cyan); }
+@media (max-width:760px) { #rq { right:8px; width:calc(100% - 16px); } }
 .ag-opt .r { margin-left:auto; font:400 11px/1 var(--mono); color:var(--ink-3); } .ag-opt[aria-disabled="true"] { cursor:default; }
 #sh-make { width:100%; position:relative; overflow:hidden; border-radius:2px; background:var(--cta, var(--cyan)); color:#000; } #sh-make:disabled { background:var(--cell); color:var(--ink-3); } .light #sh-make:not(:disabled) { color:#fff; }
 #sh-make .fl-slab { left:0; top:0; bottom:0; --c:#fff; animation:none; } #sh-make.go .fl-slab { animation:fl-slab 620ms var(--ease) both; }
@@ -823,7 +839,6 @@ body.using #paper, body.using .wires { display:none; }
   </header>
 
   <main id="canvas"><div id="stage"><div id="sw" role="group" aria-label="Mode" hidden><button type="button" id="sw-pin" aria-pressed="true" title="Pin notes on a picture of the page (P)">PIN</button><button type="button" id="sw-use" aria-pressed="false" title="Use the live app: click, type, scroll (U)">USE</button></div><div id="use" tabindex="0" aria-label="The app, live. Clicks and keys go to it." hidden><img id="use-img" alt="" draggable="false"></div><div id="paper"></div></div></main>
-  <div id="acc" role="group" aria-label="Last round's results" hidden><i class="rc-nd" style="left:0;top:0"></i><i class="rc-nd" style="left:100%;top:0"></i><i class="rc-nd" style="left:0;top:100%"></i><i class="rc-nd" style="left:100%;top:100%"></i><span class="tag cy" id="acc-r">R2</span><span class="h-kv" id="acc-kv"></span><button class="btn" id="acc-go" type="button"></button><button class="btn" id="acc-one" type="button" title="Open the first pin that is not checked">One by one</button></div>
   <div id="blink-hud" aria-live="polite"><i class="dot"></i><span id="blink-lab">Round 1</span><kbd>Space</kbd></div>
   <div id="toast" role="status" aria-live="polite" hidden><span id="toast-msg">Note deleted</span><button class="btn pri" id="toast-undo" type="button">Undo</button><kbd id="toast-key">⌘Z</kbd></div>
 
@@ -903,6 +918,15 @@ body.using #paper, body.using .wires { display:none; }
       <div class="ag-sec"><div class="ag-lab"><span>What goes in</span><span id="sh-rounds"></span></div><div id="sh-opts"></div></div>
       <div class="ag-sec"><button class="btn" id="sh-make" type="button"><span id="sh-lab">Make the file</span><i class="fl-slab"></i></button><div class="ag-cmd" id="sh-out"></div><div class="ag-note">Nothing leaves this machine. You send the file yourself.</div></div>
       <div class="ag-foot"><button type="button" id="sh-open" disabled><i class="sq"></i>Open the file</button><kbd>Esc</kbd></div>
+    </div>
+  </section>
+  <section id="rq" role="dialog" aria-label="Results to review" hidden>
+    <i class="rc-nd" style="left:0;top:0"></i><i class="rc-nd" style="left:100%;top:0"></i><i class="rc-nd" style="left:0;top:100%"></i><i class="rc-nd" style="left:100%;top:100%"></i>
+    <div id="rq-in">
+      <div class="ag-head"><h2 id="rq-h">Results to review</h2><span class="rq-cells" id="rq-cells"></span></div>
+      <div id="rq-list"></div>
+      <div class="ag-sec rq-foot"><button class="btn" id="rq-all" type="button" title="Accept every result measured as passed (Shift+A)"></button><kbd>Esc</kbd></div>
+      <div id="rq-carry">Drag a result here to carry it into the next round.</div>
     </div>
   </section>
   <div id="scrim" hidden></div>
@@ -1507,19 +1531,85 @@ function controls() {
 // Accept pass. Only results that were measured as passed can be accepted in one click: FIXED, ANSWERED, HELD.
 const PASSED = new Set(['FIXED', 'ANSWERED', 'HELD']);
 const passedPins = () => old.filter(o => !o.state && PASSED.has(verdictOf(o)));
-function renderAcc() {
-  const bar = $('#acc'), open = old.filter(o => !o.state), show = open.length > 0 && !sent && !sending && !landing;
-  if (show !== bar.classList.contains('on')) {
-    if (show) { bar.hidden = false; requestAnimationFrame(() => requestAnimationFrame(() => bar.classList.add('on'))); } else { bar.classList.remove('on'); setTimeout(() => { if (!bar.classList.contains('on')) bar.hidden = true; }, still.matches ? 0 : 240); }
-    $('#win').classList.toggle('has-acc', show);
-  }
-  if (!show) return;
-  const tally = {}; open.forEach(o => { const v = verdictOf(o); tally[v] = (tally[v] || 0) + 1; });
-  const ok = old.filter(o => o.state === 'ok').length, pass = passedPins(), words = [...new Set(pass.map(verdictOf))];
-  const html = Object.entries(tally).map(([v, n]) => `<span>${v[0] + v.slice(1).toLowerCase()}: <strong>${n}</strong></span>`).join('') + (ok ? `<span>Accepted: <strong>${ok}</strong></span>` : '');
-  if (bar.dataset.k !== html) { bar.dataset.k = html; $('#acc-kv').innerHTML = html; }
-  $('#acc-r').textContent = `R${info.round - 1}`;
-  $('#acc-go').hidden = !pass.length; $('#acc-go').textContent = `Accept ${pass.length} ${words.length === 1 ? words[0].toLowerCase() : 'passed'}`;
+// Review queue. After a round lands, its results wait on the right, one open card at a time with the evidence:
+// the element in the old and the new picture, and what changed in its style and text. A accepts, R re-pins, J skips.
+let rqOpen = false, rqShut = false, rqCur = null;
+const rqList = () => old.filter(o => o.state !== 're');
+const hexRgb = h => /^#[0-9a-f]{6}$/i.test(h || '') ? [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255) : null;
+const lum = c => c.map(v => v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4).reduce((a, v, i) => a + v * [.2126, .7152, .0722][i], 0);
+const contrast = (fg, bg) => { const a = hexRgb(fg), b = hexRgb(bg); if (!a || !b) return ''; const x = lum(a), y = lum(b); return ((Math.max(x, y) + .05) / (Math.min(x, y) + .05)).toFixed(1) + ':1'; };
+function rqFacts(o) {
+  const ev = o.ev || {}, a = ev.cssWas || {}, b = ev.cssNow || {}, out = [];
+  const cut = t => t.length > 48 ? t.slice(0, 47) + '…' : t;
+  if (ev.textWas && ev.textNow && ev.textWas !== ev.textNow) out.push(['text', cut(ev.textWas), cut(ev.textNow)]);
+  for (const k of ['color', 'bg', 'font', 'pad', 'size', 'display']) if (a[k] && b[k] && a[k] !== b[k]) out.push([k, a[k], b[k]]);
+  const c1 = contrast(a.color, a.bg), c2 = contrast(b.color, b.bg);
+  if (c1 && c2 && c1 !== c2) out.splice(out.findIndex(f => f[0] === 'bg') + 1 || out.length, 0, ['contrast', c1, c2]);
+  return out;
+}
+function rqCrop(path, r, i) {
+  const img = sheets[i]?.querySelector('img'), W = img?.naturalWidth, H = img?.naturalHeight;
+  if (!r || !W || !H || !(r.w > 0) || !(r.h > 0)) return '';
+  const px = 16 / (info.pages?.[i]?.w || 1100), py = px * W / H, x = Math.max(0, r.x - px), y = Math.max(0, r.y - py), w = Math.min(1 - x, r.w + 2 * px), h = Math.min(1 - y, r.h + 2 * py);
+  return `<div class="rq-crop" style="aspect-ratio:${(w * W).toFixed(1)} / ${(h * H).toFixed(1)}"><img alt="" src="${src(path)}" style="width:${(100 / w).toFixed(3)}%;left:${(-x / w * 100).toFixed(3)}%;top:${(-y / h * 100).toFixed(3)}%"></div>`;
+}
+function rqCard(o) {
+  const v = verdictOf(o), ev = o.ev || {}, facts = rqFacts(o), label = `R${o.originRound}·${o.origN}`;
+  const before = ev.was && rqCrop('/old-page/' + ev.was.page, ev.was, ev.was.page), after = ev.now && rqCrop('/page/' + ev.now.page, ev.now, ev.now.page);
+  const r = ev.now || ev.was, im = r && sheets[r.page]?.querySelector('img'), wide = !!(im?.naturalHeight && r.h > 0 && r.w * im.naturalWidth > 2.5 * r.h * im.naturalHeight);   // a wide element: crops stack
+  const pics = before || after ? `<div class="rq-ev${wide ? ' wide' : ''}">${before ? `<figure>${before}<figcaption>Round ${info.round - 1}</figcaption></figure>` : ''}${after ? `<figure>${after}<figcaption>Now</figcaption></figure>` : ''}</div>` : '';
+  const none = o.kind === 'keep' ? (v === 'HELD' ? 'The picture here is the same as when you pinned it.' : 'The picture here changed.') : 'No style or text change measured here.';
+  return `<div class="rq-card" style="--c:var(--${o.kind})"><div class="rq-top"><span class="rq-n">${esc(label)}</span><span class="tag">${WHAT[o.kind].toUpperCase()}${o.extra?.length ? ' ×' + (o.extra.length + 1) : ''}</span><span class="tag" style="color:${PASSED.has(v) ? 'var(--keep)' : v === 'BROKEN' ? 'var(--alarm)' : 'var(--ink-3)'}">${v}</span></div>`
+    + `<p><b>You</b>${esc(o.note || 'No note')}</p>${pics}`
+    + `<div class="rq-facts">${facts.length ? facts.map(([k, a, b]) => `<div><span>${k}:</span><code>${esc(a)}</code><span class="ar">→</span><code>${esc(b)}</code></div>`).join('') : `<div><span>${none}</span></div>`}</div>`
+    + (o.reply ? `<p><b>Agent</b>${esc(o.reply)}</p>` : '')
+    + `<div class="rq-acts"><button class="go" type="button" data-rq="a">Accept<kbd>A</kbd></button><button type="button" data-rq="r">Re-pin<kbd>R</kbd></button><button type="button" data-rq="j">Skip<kbd>J</kbd></button></div></div>`;
+}
+function toggleQueue(on) {
+  const pn = $('#rq'); if (on === rqOpen) return;
+  rqOpen = on;
+  if (on) { pn.hidden = false; makeRoom(true, pn); requestAnimationFrame(() => requestAnimationFrame(() => pn.classList.add('on'))); }
+  else { pn.classList.remove('on'); setPeek(null); makeRoom(!!docked(), docked() || undefined); setTimeout(() => { if (!rqOpen) pn.hidden = true; }, still.matches ? 0 : 240); }
+}
+function renderAcc() {        // controls() calls this on every change
+  const open = old.filter(o => !o.state), want = open.length > 0 && !sent && !sending && !landing && !rqShut && !shareOpen && !agentOpen && !using && !demo && !(mode && live(current));
+  toggleQueue(want);
+  if (!rqOpen) return;
+  if (!rqCur || rqCur.state) rqCur = open[0];
+  const list = rqList(), left = open.length, pass = passedPins(), words = [...new Set(pass.map(verdictOf))];
+  $('#rq-h').textContent = `${left} ${left === 1 ? 'result' : 'results'} to review`;
+  $('#rq-cells').innerHTML = list.map(o => `<s class="${o.state === 'ok' ? 'on' : ''}"></s>`).join('');
+  const html = list.map(o => o === rqCur ? rqCard(o) : `<button type="button" class="rq-row${o.state ? ' done' : ''}" style="--c:var(--${o.kind})" draggable="true" data-n="${o.n}"><span class="rq-n">R${o.originRound}·${o.origN}</span><span class="tag">${verdictOf(o)}</span><span class="t">${esc(o.note || 'No note')}</span></button>`).join('');
+  if ($('#rq-list').dataset.k !== html) { $('#rq-list').dataset.k = html; $('#rq-list').innerHTML = html; }
+  $('#rq-all').hidden = !pass.length; $('#rq-all').textContent = `Accept ${pass.length} ${words.length === 1 ? words[0].toLowerCase() : 'passed'}`;
+  if (peek !== rqCur) setPeek(rqCur);
+}
+const rqNext = () => { const open = old.filter(o => !o.state); rqCur = open[(open.indexOf(rqCur) + 1) % open.length] || null; renderAcc(); };
+function rqAct(k) {
+  const o = rqCur; if (!o) return;
+  if (k === 'a') { o.state = 'ok'; changed(); draw(); notice(`Accepted R${o.originRound}·${o.origN}.`); renderAcc(); }
+  else if (k === 'r') follow(o, o.note);                               // the queue steps aside while the new pin is written
+  else rqNext();
+}
+$('#rq-list').addEventListener('click', e => {
+  const b = e.target.closest('[data-rq]'); if (b) return rqAct(b.dataset.rq);
+  const r = e.target.closest('.rq-row'); if (r) { const o = old.find(q => q.n === +r.dataset.n); if (o && !o.state) { rqCur = o; renderAcc(); } }
+});
+$('#rq-list').addEventListener('dragstart', e => { const r = e.target.closest('.rq-row'); if (r) e.dataTransfer.setData('text/plain', 'pq-rq:' + r.dataset.n); });
+$('#rq-all').onclick = () => acceptAll();
+{
+  // Carry: a result dropped here goes into the next round's context, so the agent reads it with the new notes.
+  const z = $('#rq-carry');
+  z.addEventListener('dragover', e => { e.preventDefault(); z.classList.add('over'); });
+  z.addEventListener('dragleave', () => z.classList.remove('over'));
+  z.addEventListener('drop', e => {
+    e.preventDefault(); z.classList.remove('over');
+    const n = +(e.dataTransfer.getData('text/plain').match(/^pq-rq:(\d+)$/) || [])[1], o = old.find(q => q.n === n); if (!o) return;
+    const qKey = 'queue.' + (info.name || ''), line = `R${o.originRound}·${o.origN} ${verdictOf(o)}: "${o.note || ''}"${o.reply ? ` Agent: ${o.reply}` : ''}`.slice(0, 400);
+    const next = [...new Set([...storeJson.get(qKey, []), line])]; storeJson.set(qKey, next);
+    if (!demo) call('/context', { items: next }).catch(() => {});
+    z.textContent = `Carried into the next round: ${next.length} ${next.length === 1 ? 'item' : 'items'}.`;
+  });
 }
 function acceptAll() {
   const list = passedPins(); if (!list.length) return;
@@ -1528,8 +1618,6 @@ function acceptAll() {
   const open = old.filter(o => !o.state).length;
   notice(`Accepted ${list.length}. ${open ? `${open} still open.` : `All Round ${info.round - 1} notes checked.`}`);
 }
-$('#acc-go').onclick = acceptAll;
-$('#acc-one').onclick = () => { const o = old.find(q => !q.state); if (o) select(o, true); };
 
 // The one-word result on an earlier-round badge. It reports what was measured: a reply, changed pixels or text, a held or broken Keep.
 const verdictOf = o => o.state === 'ok' ? 'OK' : o.keepBroken ? 'BROKEN' : o.kind === 'keep' ? (o.visualChanged === false ? 'HELD' : 'CHECK') : o.kind === 'ask' ? (o.reply ? 'ANSWERED' : 'NO REPLY') : (o.unchanged === false || o.visualChanged ? 'FIXED' : 'UNCHANGED');
@@ -1739,9 +1827,9 @@ function accept(o) {
   if (marking && !still.matches) setTimeout(finish, 140);
   else finish();
 }
-function follow(o) {
+function follow(o, note = '') {
   o.state = 're';
-  const f = { page:o.page, kind:'fix', note:'', x:o.x, y:o.y, w:o.w, h:o.h, from:o.n, ref:null };
+  const f = { page:o.page, kind:'fix', note, x:o.x, y:o.y, w:o.w, h:o.h, from:o.n, ref:null };
   Object.defineProperty(f, 'fresh', { value:true, writable:true });
   pins.push(f); changed(); select(f, true);
 }
@@ -2182,7 +2270,7 @@ function vellum() {
 const SHORTCUTS = [
   ['Annotate', [['1 / 2 / 3', 'Note type'], ['Shift + Click', 'Link more items'], ['P', 'Pin at center'], ['Enter', 'Save note'], ['/', 'Critique macros'], ['Alt + ↑↓←→', 'Nudge pin'], [mac ? '⌘Z' : 'Ctrl+Z', 'Undo delete'], [mac ? '⌘Enter' : 'Ctrl+Enter', 'Send notes']]],
   ['Compare', [['Space (hold)', 'Blink Round 1'], ['W', 'Toggle Wipe'], ['X', 'Difference scan'], ['D / R', 'Toggle Drift'], ['C / L', 'Toggle Checks'], ['T', 'Obsidian / Paper']]],
-  ['Navigate', [['J / K', 'Next / prev note'], ['A', 'Looks right + next'], ['Shift A', 'Accept all that passed'], ['F', 'Follow up note'], ['N', 'Notes list'], ['H', 'Round history'], ['G', 'Agent and rules'], ['E', 'Review file to share'], ['?', 'This sheet']]],
+  ['Navigate', [['J / K', 'Next / prev note'], ['A', 'Looks right + next'], ['Shift A', 'Accept all that passed'], ['Q', 'Results to review (R re-pins)'], ['U / P', 'Use the app / back to Pin'], ['F', 'Follow up note'], ['N', 'Notes list'], ['H', 'Round history'], ['G', 'Agent and rules'], ['E', 'Review file to share'], ['?', 'This sheet']]],
 ];
 function toggleKeys(on = !keysOpen) {
   keysOpen = on;
@@ -2236,6 +2324,9 @@ addEventListener('keydown', e => {
   }
   if (e.key === '?' && !e.metaKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); return toggleKeys(true); }
   if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (rqOpen && !e.shiftKey && /^[arj]$/i.test(e.key)) { e.preventDefault(); return rqAct(e.key.toLowerCase()); }
+  if (rqOpen && e.key === 'Escape' && !mode) { e.preventDefault(); rqShut = true; return renderAcc(); }
+  if (e.key.toLowerCase() === 'q' && old.some(o => !o.state)) { rqShut = false; return renderAcc(); }
   if (e.key === 'A' && e.shiftKey) return acceptAll();
   const k = { 1:'fix', 2:'ask', 3:'keep' }[e.key];
   if (k) return pick(k);
@@ -2499,7 +2590,7 @@ function workFX() {
 function makeRoom(on, rc = $('#receipt')) {
   const st = $('#stage'), paper = $('#paper'), cvs = $('#canvas');
   st.style.transform = '';
-  if (on && rc.id === 'share' && innerWidth > 760) {               // docked on the right: the page moves left and shrinks
+  if (on && (rc.id === 'share' || rc.id === 'rq') && innerWidth > 760) {               // docked on the right: the page moves left and shrinks
     const c = cvs.getBoundingClientRect(), room = rc.getBoundingClientRect().left - c.left - 22, left = paper.offsetLeft, w = paper.offsetWidth;
     if (left + w <= room) return;
     const k = Math.max(.6, Math.min(1, (room - 16) / w));
@@ -2513,7 +2604,7 @@ function makeRoom(on, rc = $('#receipt')) {
   st.style.transformOrigin = `0 ${cvs.scrollTop}px`;
   st.style.transform = `translateX(${Math.round(edge - left * k)}px) scale(${k.toFixed(4)})`;
 }
-const docked = () => shareOpen ? $('#share') : agentOpen ? $('#agent') : !$('#ask-host').hidden ? $('#ask-host') : $('#receipt').classList.contains('on') ? $('#receipt') : null;   // the panel that the page makes room for
+const docked = () => shareOpen ? $('#share') : rqOpen ? $('#rq') : agentOpen ? $('#agent') : !$('#ask-host').hidden ? $('#ask-host') : $('#receipt').classList.contains('on') ? $('#receipt') : null;   // the panel that the page makes room for
 addEventListener('resize', () => makeRoom(!!docked(), docked() || undefined));
 
 // A new round lands: a stack of beams crosses the page from the top. Above it is the new round, below it the old one.

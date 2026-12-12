@@ -303,6 +303,19 @@ const macros = () => {
   const oldPage = i => lastDir && [`page-${i + 1}.png`, `marked-page-${i + 1}.png`].map(f => path.join(lastDir, f)).find(f => fs.existsSync(f));
   const labelOf = o => (o.originRound === lastR?.round ? String(o.origN) : `round ${o.originRound} pin ${o.origN}`);
   const r4 = v => +(+v).toFixed(4);
+  // Review queue evidence for one result: the patch it judged in the old picture and in the new one, and the element's
+  // style and text then and now. The old crop exists only for pins of the last round (its picture is the old page).
+  const evidence = p => {
+    const pg = pages[p.page], now = pg && D.primaryBox(pg.boxes, p), rect = r => r && { x: r4(r.x), y: r4(r.y), w: r4(r.w), h: r4(r.h) };
+    const own = p.originRound === lastR?.round && p.was && hasOldPages;
+    const oldBoxes = own ? (lastR.boxes || []).filter(b => b.page === p.was.page) : [];
+    return {
+      was: own ? { page: p.was.page, ...rect(D.pinRect(oldBoxes, p.was, D.pageAspect(pg))) } : null,
+      now: pg ? { page: p.page, ...rect(D.pinRect(pg.boxes, p, D.pageAspect(pg))) } : null,
+      cssWas: p.element?.css || null, cssNow: now?.css || null,
+      textWas: String(p.anchor?.text ?? '').slice(0, 120), textNow: String(now?.text ?? '').slice(0, 120),
+    };
+  };
 
   async function loadState(given) {
     const res = await render(given);
@@ -346,7 +359,7 @@ const macros = () => {
       rules: { path: path.relative(process.cwd(), rulesFile), list: F.readRules(rulesFile) },
       name: file ? path.basename(file) : target, wait, stay, watch, lint, width, live, canUse: canUse && !live, route, round: rounds().length + 1,
       pages: pages.map(p => ({ w: p.w || 0, joined: !!p.joined, boxes: p.boxes.map(b => [...[b.x, b.y, b.w, b.h].map(r4), b.tag || '']) })),
-      draft, last: last && { ...last, pins: last.pins.map(({ pix, anchor, ...p }) => p) }, history,
+      draft, last: last && { ...last, pins: last.pins.map(({ pix, anchor, was, ...p }) => ({ ...p, ev: evidence({ ...p, anchor, was }) })) }, history,
       unrequested, lint: lintList.map(l => ({ ...l, x: r4(l.x), y: r4(l.y), w: r4(l.w), h: r4(l.h) })), suggestions, replyWarning,
       skins: skins(), defaultSkin: defaultSkin || prefs.skin || '', queuedContext: readContextItems(), macros: macros(), hasOldPages, agentState, timing,
     };
