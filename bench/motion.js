@@ -231,6 +231,10 @@ const settled = pg => pg.waitForFunction(() => !document.querySelector('#status 
       assert.equal(a.h, '2 results to review'); assert.equal(a.done, 1, 'the accepted result is not struck through'); assert.equal(a.cells, 1);
       await pg.keyboard.press('Escape'); await sleep(350);
       assert.ok(!(await pg.isVisible('#rq')), 'Esc does not close the queue');
+      assert.ok(await pg.evaluate(() => document.querySelector('#file').classList.contains('lit')), 'the mark is not lit while 2 results wait');
+      await pg.click('#mark'); await pg.waitForSelector('#rq.on');
+      assert.ok(!(await pg.isVisible('#hist.on')), 'a lit mark opened round history instead of the queue');
+      await pg.keyboard.press('Escape'); await sleep(350);
       await pg.keyboard.press('h'); await pg.waitForSelector('#hist.on'); await sleep(500);
       assert.deepEqual(await offScale(pg, '#hist'), [], 'gaps off the spacing scale in round history');
       await pg.keyboard.press('h'); await sleep(400);

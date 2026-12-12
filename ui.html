@@ -1153,7 +1153,10 @@ function renderHist() {
   }
   B.innerHTML = html;
 }
-$('#file').onclick = () => toggleHist();
+$('#file').onclick = () => {          // a lit mark opens the review queue; otherwise the button opens round history
+  if ($('#file').classList.contains('lit') && !rqOpen) { rqShut = false; renderAcc(); if (rqOpen) return; }
+  toggleHist();
+};
 $('#h-close').onclick = () => toggleHist(false);
 $('#h-body').onclick = e => {
   const act = e.target.closest('[data-hact]');
@@ -1589,7 +1592,7 @@ function markLit(on) {       // the top-bar mark: lit only while measured result
   const f = $('#file'); if (f.classList.contains('lit') === on) return;
   f.classList.toggle('lit', on);
   if (on) { f.classList.add('fire'); setTimeout(() => f.classList.remove('fire'), 900); }
-  f.title = on ? 'Round history (H). Results wait in the review queue (Q).' : 'Round history (H)';
+  f.title = on ? 'Results wait: open the review queue (Q). Round history: H' : 'Round history (H)';
 }
 function renderAcc() {        // controls() calls this on every change
   const open = old.filter(o => !o.state), want = open.length > 0 && !sent && !sending && !landing && !rqShut && !shareOpen && !agentOpen && !using && !demo && !(mode && live(current));
