@@ -257,6 +257,7 @@ body.using #paper, body.using .wires { display:none; }
 .pin-reply { position:absolute; z-index:3; height:21px; display:block; line-height:21px; border-radius:2px; background:#0B0B0D; color:rgba(242,242,242,.72); font:450 11.5px/1 var(--sans); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; box-shadow:inset 0 0 0 1px rgba(255,255,255,.14); pointer-events:none; max-width:0; padding-inline:0; margin:0; transition:max-width 420ms var(--ease), padding 420ms var(--ease), opacity 300ms var(--ease); }
 .pin-reply.on { max-width:var(--mw, 320px); padding-inline:8px; }
 .pin-reply.off { opacity:0; }
+body.rq-on .pin-reply { display:none; }        /* the review queue shows the reply; once is enough */
 #round.roll { position:relative; overflow:hidden; color:var(--cyan); box-shadow:inset 0 0 0 1px var(--cyan); }
 #round.roll span { display:block; animation:r-out 350ms var(--ease) 500ms both; }
 #round.roll span + span { position:absolute; left:0; right:0; text-align:center; animation-name:r-in; }
@@ -791,7 +792,6 @@ body.using #paper, body.using .wires { display:none; }
   #top { padding:0 8px 0 10px; gap:4px; }
   #status, .cell.wide { display:none; }
   .cell { padding:0 8px; font-size:11.5px; }
-  #t-skin #skin-lab { display:none; }
   #stage { padding:14px 12px 64px; }
   #pop, #pop.list { width:min(368px, calc(100% - 20px)); }
 }
@@ -829,7 +829,6 @@ body.using #paper, body.using .wires { display:none; }
       <button class="cell" id="t-radar" style="--c:var(--drift)" aria-pressed="false" title="Unrequested changes since last round (D / R)" hidden><i class="sq"></i>Drift</button>
       <button class="cell" id="t-lint" style="--c:var(--checks)" aria-pressed="false" title="Automatic UI checks (C / L)" hidden><i class="sq"></i>Checks</button>
       <button class="cell" id="t-wipe" style="--c:var(--cyan)" aria-pressed="false" title="Compare against last round (W · Hold Space to blink · X for diff)" hidden><i class="sq"></i>Wipe</button>
-      <button class="cell" id="t-skin" style="--c:var(--ink)" title="Switch between Obsidian and Studio Paper (T)"><i class="sq" id="skin-sq"></i><span id="skin-lab">Paper</span></button>
       <input class="cell wide" id="t-zoom" style="--c:var(--ink)" value="100%" inputmode="numeric" spellcheck="false" autocomplete="off" aria-label="Zoom percent" title="Zoom · Drag left or right, or click to type · Double-click for 100%">
       <button class="cell wide ico" id="t-keys" style="--c:var(--cyan)" aria-expanded="false" title="Keyboard shortcuts (?)">?</button>
       <button class="cell" id="t-share" style="--c:var(--cyan)" aria-expanded="false" title="Review file: one HTML file to share (E)"><i class="sq"></i>Share</button>
@@ -907,7 +906,7 @@ body.using #paper, body.using .wires { display:none; }
         <div id="ag-rules"></div>
         <form class="rc-qform" id="ag-rform"><input id="ag-rin" type="text" placeholder="Add a rule, like: never change the copy" autocomplete="off" maxlength="400" aria-label="New rule"><button class="btn pri" type="submit">Add</button></form></div>
       <div class="ag-sec"><div class="ag-kv"><span>Round: <b id="ag-round">01</b></span><span>Last step: <b id="ag-last">none</b></span><span>Elapsed: <b id="ag-time">0:00</b></span></div></div>
-      <div class="ag-foot"><button type="button" id="ag-card"><i class="sq"></i>Open live card</button><kbd>Esc</kbd></div>
+      <div class="ag-foot"><button type="button" id="ag-card"><i class="sq"></i>Open live card</button><button type="button" id="t-skin" title="Switch between Obsidian and Studio Paper (T)"><i class="sq" id="skin-sq"></i><span id="skin-lab">Paper</span></button><kbd>Esc</kbd></div>
     </div>
   </section>
   <section id="ask-host" role="dialog" aria-label="The agent asks" hidden></section>
@@ -1574,7 +1573,7 @@ function rqCard(o) {
 }
 function toggleQueue(on) {
   const pn = $('#rq'); if (on === rqOpen) return;
-  rqOpen = on;
+  rqOpen = on; document.body.classList.toggle('rq-on', on);
   if (on) { pn.hidden = false; makeRoom(true, pn); requestAnimationFrame(() => requestAnimationFrame(() => pn.classList.add('on'))); }
   else { pn.classList.remove('on'); setPeek(null); makeRoom(!!docked(), docked() || undefined); setTimeout(() => { if (!rqOpen) pn.hidden = true; }, still.matches ? 0 : 240); }
 }

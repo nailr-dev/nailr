@@ -108,12 +108,12 @@ async function startStay(file) {
       const seenSkins = new Set();
       for (let i = 0; i < 4; i++) {
         seenSkins.add((await page.locator('#skin-lab').textContent()).trim());
-        await page.click('#t-skin');
+        await page.keyboard.press('t');
         await sleep(60);
       }
       assert.equal(seenSkins.size, 2, `expected 2 distinct skins, got ${[...seenSkins]}`);
       // Switch to Paper and verify persistence across reload
-      while ((await page.locator('#skin-lab').textContent()).trim() !== 'Paper') await page.click('#t-skin');
+      while ((await page.locator('#skin-lab').textContent()).trim() !== 'Paper') await page.keyboard.press('t');
       await page.reload({ waitUntil: 'networkidle' });
       await page.waitForSelector('#paper.in');
       assert.equal((await page.locator('#skin-lab').textContent()).trim(), 'Paper');
