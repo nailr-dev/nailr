@@ -193,7 +193,7 @@ const settled = pg => pg.waitForFunction(() => !document.querySelector('#status 
     await check('Round lands · beams sweep down, frames are drawn, badges carry a measured result', async () => {
       fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('<p id="p">', '<p id="p">In short: '));
       const run = path.join(tmp, '.pins', fs.readdirSync(path.join(tmp, '.pins')).find(f => /^report\.html-/.test(f)));
-      fs.writeFileSync(path.join(run, 'replies.json'), JSON.stringify({ 1: 'Shortened the intro.', 2: 'Calmed the bar.', 3: 'It has no data for Q1.' }));
+      fs.writeFileSync(path.join(run, 'replies.json'), JSON.stringify({ 1: { reply: 'Shortened the intro.', changes: { text: 'In short' } }, 2: { reply: 'Calmed the bar.', changes: { color: ['#ff0000', '#123456'] } }, 3: 'It has no data for Q1.' }));
       notify('Done', '--phase=done');
       execFileSync(process.execPath, [pinJs, '--reload', file], { cwd: tmp, env });
       await pg.waitForSelector('#paper.landing', { timeout: 10000 });
@@ -216,12 +216,15 @@ const settled = pg => pg.waitForFunction(() => !document.querySelector('#status 
     await check('Review queue · results wait on the right with evidence; Shift+A accepts what measured as fixed, the rest stays open', async () => {
       await pg.waitForSelector('#rq.on'); await sleep(500); await shot(pg, 'queue');
       const q = await pg.evaluate(() => ({ h: document.querySelector('#rq-h').textContent, all: document.querySelector('#rq-all').textContent, card: !!document.querySelector('.rq-card'),
-        crops: [...document.querySelectorAll('.rq-crop img')].filter(i => i.complete && i.naturalWidth).length, facts: document.querySelector('.rq-facts').textContent,
+        crops: [...document.querySelectorAll('.rq-crop img')].filter(i => i.complete && i.naturalWidth).length, facts: document.querySelector('.rq-facts').textContent, claim: [...document.querySelectorAll('.rq-card .rq-facts .tag')].map(t => t.textContent),
         panel: document.querySelector('#rq').getBoundingClientRect().left, page: document.querySelector('#paper').getBoundingClientRect().right }));
       assert.equal(q.h, '3 results to review'); assert.equal(q.all, 'Accept 1 fixed'); assert.ok(q.card, 'no open card');
       assert.ok(q.crops >= 1, 'the card shows no picture of the element'); assert.ok(q.page <= q.panel + 1, `the queue (left ${q.panel}) covers the page (right ${q.page})`);
       assert.deepEqual(await offScale(pg, '#rq'), [], 'gaps off the spacing scale in the review queue');
+      assert.deepEqual(q.claim, ['MATCHES'], 'the agent\'s text claim on R1·1 was not checked against the page');
       await pg.keyboard.press('j'); await sleep(200);
+      const c2 = await pg.evaluate(() => [...document.querySelectorAll('.rq-card .rq-facts .tag')].map(t => t.textContent));
+      assert.ok(c2.length === 1 && /^MEASURED #[0-9a-f]{6}$/.test(c2[0]), 'a colour the page does not have was not flagged: ' + c2);
       assert.notEqual(await pg.evaluate(() => document.querySelector('.rq-card .rq-n').textContent), 'R1·1', 'J did not skip to the next result');
       await pg.keyboard.press('Shift+A'); await sleep(600); await settled(pg); await shot(pg, 'accepted');
       const a = await pg.evaluate(() => ({ ok: [...document.querySelectorAll('.pin.old.ok')].map(n => Math.round(n.getBoundingClientRect().width)), open: document.querySelectorAll('.pin.old:not(.ok)').length,
@@ -257,13 +260,13 @@ const settled = pg => pg.waitForFunction(() => !document.querySelector('#status 
       assert.ok(await pg.$$eval('#sh-out .sep', n => n.length) >= 2, 'the review file line has no square separators');
       assert.ok(!/(src|href)="https?:/.test(html) && /Content-Security-Policy/.test(html), 'the file must load nothing from the network');
       assert.ok(html.includes('data:image/webp') && !html.includes('data:image/png'), 'the pictures must go in as WebP');
-      for (const t of ['Shorter intro', 'Shortened the intro.', 'R1·1', 'NOW']) assert.ok(html.includes(t), 'missing in the file: ' + t);
+      for (const t of ['Shorter intro', 'Shortened the intro.', 'R1·1', 'NOW', 'Agent says', 'MATCHES']) assert.ok(html.includes(t), 'missing in the file: ' + t);
       const v = await (await browser.newContext({ viewport: { width: 1440, height: 860 } })).newPage();
       v.on('pageerror', e => errs.push(e.message)); v.on('console', m => { if (m.type() === 'error') errs.push(m.text()); }); await v.goto('file://' + f);
       await sleep(300); await shot(v, 'review-file');
       assert.deepEqual(await offScale(v, 'body'), [], 'gaps off the spacing scale in the review file');
-      const r = await v.evaluate(() => ({ views: document.querySelectorAll('section').length, on: document.querySelector('section.on .lab span').textContent, words: [...document.querySelectorAll('section.on .row em')].map(e => e.textContent), img: [...document.querySelectorAll('section.on img')].every(i => i.naturalWidth > 0) }));
-      assert.equal(r.views, 2); assert.equal(r.on, 'Round 2, not sent yet'); assert.deepEqual(r.words, ['ACCEPTED', 'UNCHANGED', 'UNCHANGED']); assert.ok(r.img, 'a page picture did not load');
+      const r = await v.evaluate(() => ({ views: document.querySelectorAll('section').length, on: document.querySelector('section.on .lab span').textContent, words: [...document.querySelectorAll('section.on .row em')].map(e => e.textContent), img: [...document.querySelectorAll('section.on img')].every(i => i.naturalWidth > 0), crops: [...document.querySelectorAll('section.on canvas')].filter(c => c.width > 4 && c.height > 4).length }));
+      assert.equal(r.views, 2); assert.equal(r.on, 'Round 2, not sent yet'); assert.deepEqual(r.words, ['ACCEPTED', 'UNCHANGED', 'UNCHANGED']); assert.ok(r.img, 'a page picture did not load'); assert.ok(r.crops >= 2, `the file drew ${r.crops} before/after crops`);
       await v.keyboard.press('ArrowLeft'); assert.equal(await v.textContent('section.on .lab span'), 'Round 1');
       await v.context().close(); await pg.keyboard.press('Escape');
       return `${Math.round(html.length / 1024)} KB`;

@@ -60,6 +60,14 @@ Write `replies.json` in the round folder that `notes.md` names. It needs one sho
 
 Every pin needs a reply. The next round warns the human about any pin you skipped.
 
+When you change a style, give the change as before and after. The review queue checks each value against the page:
+
+```json
+{ "3": { "reply": "Darkened the label", "changes": { "color": ["#8a8a8a", "#222222"], "font-size": ["12px", "14px"] } } }
+```
+
+Use CSS names (`color`, `background-color`, `padding`, `margin`, `gap`, `border-radius`, `display`, `font-size`, `font-weight`, `font-family`, `width`, `height`) or `text` for words that must now be on the element. Give the real values. A claim the page contradicts shows in red and the human cannot bulk-accept that pin.
+
 Then run the command under "When you finish" in `notes.md`, exactly as written:
 - With `--stay`, it is `pin --reload <file>`. The same tab shows the next round with your replies on the pins.
 - With `--wait`, it starts a new waiting round.

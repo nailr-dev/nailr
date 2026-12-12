@@ -4,7 +4,7 @@
 const fs = require('fs'), path = require('path'), http = require('http'), os = require('os');
 const crypto = require('crypto'), { execFileSync } = require('child_process');
 const { openUrl, readClipboardText, readClipboardPng } = require('./lib/platform');
-const D = require('./lib/diff'), F = require('./lib/format'), C = require('./lib/capture'), S = require('./lib/suggest'), CFG = require('./lib/config'), A = require('./lib/agent'), SH = require('./lib/share'), MK = require('./lib/mark'), { decodePng } = require('./lib/png');
+const D = require('./lib/diff'), F = require('./lib/format'), C = require('./lib/capture'), S = require('./lib/suggest'), CFG = require('./lib/config'), A = require('./lib/agent'), SH = require('./lib/share'), X = require('./lib/facts'), MK = require('./lib/mark'), { decodePng } = require('./lib/png');
 
 const USAGE = `usage: pin <what | doctor | init | tui> [--wait] [--stay] [--watch] [--json] [--no-open] [--mobile | --width=390] [--lint] [--live [--fresh-profile]]
   what: a file (html, md, txt, code, csv, json, pdf, docx, rtf, png, jpg, webp, gif, svg),
@@ -310,12 +310,13 @@ const macros = () => {
     const pg = pages[p.page], now = pg && D.primaryBox(pg.boxes, p), rect = r => r && { x: r4(r.x), y: r4(r.y), w: r4(r.w), h: r4(r.h) };
     const own = p.originRound === lastR?.round && p.was && hasOldPages;
     const oldBoxes = own ? (lastR.boxes || []).filter(b => b.page === p.was.page) : [];
-    return {
+    const ev = {
       was: own ? { page: p.was.page, ...rect(D.pinRect(oldBoxes, p.was, D.pageAspect(pg))) } : null,
       now: pg ? { page: p.page, ...rect(D.pinRect(pg.boxes, p, D.pageAspect(pg))) } : null,
       cssWas: p.element?.css || null, cssNow: now?.css || null,
       textWas: String(p.anchor?.text ?? '').slice(0, 600), textNow: String(now?.text ?? '').slice(0, 600),
     };
+    return { ...ev, facts: X.facts(ev), claims: X.check(p.changes, { ...ev, textNow: now ? ev.textNow : undefined }) };
   };
 
   async function loadState(given) {
@@ -331,8 +332,8 @@ const macros = () => {
       const replies = readJson(lastDir + '/replies.json') || {};
       const own = new Set(lastR.pins.map(p => p.id || `r${lastR.round}-p${p.n}`));
       replyWarning = F.validateReplies(lastR.pins, lastDir + '/replies.json', lastR.overall);
-      ledger = D.buildLedger(all, pages, pixAt).map(p => ({ ...p, reply: own.has(p.id) ? String(replies[p.origN] ?? '') : String(p.reply || '') }));
-      last = { pins: ledger, overall: lastR.overall || '', overallReply: String(replies.overall ?? ''), changed: lastR.hash !== hash };
+      ledger = D.buildLedger(all, pages, pixAt).map(p => ({ ...p, reply: own.has(p.id) ? X.replyText(replies[p.origN]) : String(p.reply || ''), changes: own.has(p.id) ? X.replyChanges(replies[p.origN]) : null }));
+      last = { pins: ledger, overall: lastR.overall || '', overallReply: X.replyText(replies.overall), changed: lastR.hash !== hash };
       unrequested = D.unrequestedChanges(lastR.boxes, pages, ledger.filter(p => own.has(p.id)));
       if (Array.isArray(replies.suggest)) replySuggest = replies.suggest.map(String).filter(Boolean);
     }
@@ -342,7 +343,7 @@ const macros = () => {
       const counts = { fix: 0, ask: 0, keep: 0 };
       const items = (r.pins || []).map(p => {
         if (counts[p.kind] != null) counts[p.kind]++;
-        return { n: p.n, kind: p.kind, note: p.note || '', reply: String(rep[p.n] ?? ''), element: p.element?.tag || '' };
+        return { n: p.n, kind: p.kind, note: p.note || '', reply: X.replyText(rep[p.n]), element: p.element?.tag || '' };
       });
       return { round: r.round, at: r.at || '', overall: r.overall || '', overallReply: String(rep.overall ?? ''), counts, pins: items };
     });
@@ -462,13 +463,13 @@ const macros = () => {
     const pics = d.pictures !== false, bufs = [], keep = [], url = (buf, cache) => (bufs.push(buf), keep.push(cache || ''), bufs.length - 1), two = n => String(n).padStart(2, '0');
     const views = all.map(r => {
       const dir = path.join(store, r.src), rep = readJson(dir + '/replies.json') || {}, n = fs.readdirSync(dir).filter(f => /^page-\d+\.png$/.test(f)).length;
-      return { label: 'R' + r.round, title: 'Round ' + r.round, at: r.src.slice(name.length + 1, name.length + 17).replace('T', ' ').replace(/-(\d\d)$/, ':$1'), overall: r.overall || '', overallReply: String(rep.overall ?? ''),
+      return { label: 'R' + r.round, title: 'Round ' + r.round, at: r.src.slice(name.length + 1, name.length + 17).replace('T', ' ').replace(/-(\d\d)$/, ':$1'), overall: r.overall || '', overallReply: X.replyText(rep.overall),
         pages: Array.from({ length: n }, (_, i) => (pics ? url(fs.readFileSync(`${dir}/page-${i + 1}.png`), `${dir}/page-${i + 1}.webp`) : '')),
-        pins: r.pins.map(p => ({ label: two(p.n), kind: p.kind, note: p.note, reply: String(rep[p.n] ?? ''), page: p.page, x: p.x, y: p.y, w: p.w, h: p.h })) };
+        pins: r.pins.map(p => ({ label: two(p.n), kind: p.kind, note: p.note, reply: X.replyText(rep[p.n]), page: p.page, x: p.x, y: p.y, w: p.w, h: p.h })) };
     });
     if (ledger.length) views.push({ label: 'NOW', title: `Round ${all.length + 1}, not sent yet`, at: '', overall: '', overallReply: '',
       pages: pages.map(pg => (pics && pg.type === 'image/png' ? url(pg.data) : '')),
-      pins: ledger.map(o => ({ label: `R${o.originRound}·${o.origN}`, kind: o.kind, note: o.note, reply: o.reply, result: d.results !== false && d.results ? d.results[o.n] : '', page: o.page, ...D.pinRect(pages[o.page]?.boxes, o, D.pageAspect(pages[o.page])) })) });
+      pins: ledger.map(o => ({ label: `R${o.originRound}·${o.origN}`, kind: o.kind, note: o.note, reply: o.reply, result: d.results !== false && d.results ? d.results[o.n] : '', ev: evidence(o), page: o.page, ...D.pinRect(pages[o.page]?.boxes, o, D.pageAspect(pages[o.page])) })) });
     // Pictures go in as WebP when a browser is at hand (the warm one with --stay), else as the PNG they were taken as.
     // A sent round never changes, so its WebP is saved next to its PNG and the next Share reuses it.
     const enc = keep.map(f => { try { return f && fs.existsSync(f) ? 'data:image/webp;base64,' + fs.readFileSync(f).toString('base64') : ''; } catch { return ''; } });

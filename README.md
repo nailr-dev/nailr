@@ -74,8 +74,9 @@ Rules: the agent panel also edits `DESIGN.md` in that folder. Each `- ` line is 
 ## After a round lands
 
 - Each earlier pin gets a measured result: `FIXED`, `ANSWERED`, `HELD`, `BROKEN` or `UNCHANGED`.
-- After a round lands, the review queue shows each result with the element before and after, and what changed in its style and text. `A` accepts, `R` re-pins, `J` skips. `Shift+A` accepts only the pins that measured `FIXED`, `ANSWERED` or `HELD`. It never accepts `UNCHANGED` or `BROKEN`.
-- Share (`E`) writes `.pins/<name>.review.html`: one static file with every round, pin, reply and result. Pictures go in as WebP, about 5x smaller than PNG for pages with photos. Turn pictures off in the Share panel for a file of a few hundred KB. It loads nothing from the network, and Pin Quiver never uploads it. You send it yourself.
+- After a round lands, the review queue shows each result with the element before and after, and what changed in its style and text. `A` accepts, `R` re-pins, `J` skips. `Shift+A` accepts only the pins that measured `FIXED`, `ANSWERED` or `HELD`. It never accepts `UNCHANGED` or `BROKEN`, or a pin where the agent's claimed change does not match the page.
+- The agent can give a style change as before and after in `replies.json`: `{"3": {"reply": "Darkened the label", "changes": {"color": ["#8a8a8a", "#222222"]}}}`. The queue checks each value against the page and shows `MATCHES`, `MEASURED <value>` or `NOT MEASURED`.
+- Share (`E`) writes `.pins/<name>.review.html`: one static file with every round, pin, reply and result. Pictures go in as WebP, about 5x smaller than PNG for pages with photos. Turn pictures off in the Share panel for a file of a few hundred KB. It loads nothing from the network, and Pin Quiver never uploads it. You send it yourself. Last round's pins carry their evidence in the file: before and after crops, what changed, and the agent's claims with their checks.
 
 ## What makes the engine different
 

@@ -150,7 +150,24 @@ test('validateReplies: missing file, bad JSON, wrong shape, missing keys, and al
   fs.writeFileSync(f, '["done"]'); assert.match(F.validateReplies(pins, f, ''), /must be an object/);
   fs.writeFileSync(f, '{"1": "done", "2": "  "}'); assert.equal(F.validateReplies(pins, f, 'tighten it'), 'replies.json has no reply for pin 2 or the overall note.');
   fs.writeFileSync(f, '{"1": "done", "2": "answered", "overall": "ok"}'); assert.equal(F.validateReplies(pins, f, 'tighten it'), '');
+  fs.writeFileSync(f, '{"1": {"reply": "done", "changes": {"color": ["#888", "#222"]}}, "2": {"changes": {}}}'); assert.equal(F.validateReplies(pins, f, ''), 'replies.json has no reply for pin 2.');
   assert.equal(F.validateReplies([], path.join(d, 'none.json'), ''), '');
+});
+test('facts: measured changes, and the agent\'s before -> after claims checked against them', () => {
+  const X = require('../lib/facts');
+  assert.equal(X.replyText({ reply: 'Darker', changes: {} }), 'Darker'); assert.equal(X.replyText('plain'), 'plain'); assert.equal(X.replyText(undefined), '');
+  assert.deepEqual(X.replyChanges({ reply: 'x', changes: { color: '#222' } }), { color: '#222' }); assert.equal(X.replyChanges('x'), null); assert.equal(X.replyChanges({ changes: ['x'] }), null);
+  const ev = { cssWas: { color: '#888888', bg: '#ffffff', font: '12px/400 Inter', pad: '8px', size: '96x36' }, cssNow: { color: '#222222', bg: '#ffffff', font: '14px/700 Inter', pad: '8px 16px', size: '120x36' },
+    textWas: 'Save the file now', textNow: 'Save the draft now' };
+  assert.deepEqual(X.facts(ev).map(f => f[0]), ['text', 'color', 'font', 'pad', 'size', 'contrast']);
+  assert.deepEqual(X.facts(ev)[0], ['text', 'Save the file now', 'Save the draft now']);
+  const ok = c => X.check(c, ev).map(r => r.ok);
+  assert.deepEqual(ok({ color: ['#888', '#222'], 'font-size': ['12px', '14px'], 'font-weight': 'bold', padding: '8px 16px 8px 16px', width: '121px', text: 'the draft' }), [true, true, true, true, true, true]);
+  assert.deepEqual(ok({ color: '#333333', 'font-weight': ['700', '700'], padding: '8px', height: '40px', text: 'the copy' }), [false, false, false, false, false]);
+  assert.deepEqual(ok({ 'box-shadow': 'none', color: '' }), [null, null]);
+  assert.equal(X.check({ color: '#123' }, { cssNow: { color: '#000000' } })[0].seenNow, '#000000');
+  assert.equal(X.check(Object.fromEntries(Array.from({ length: 12 }, (_, i) => ['p' + i, 'x'])), ev).length, 8);
+  assert.deepEqual(X.check(null, ev), []);
 });
 test('formatNotesMd: Element, Component, Style and Reference lines; every pin block <= 1.5 KB', () => {
   const element = { tag: 'button', cls: 'btn btn-primary px-4 py-2 rounded-full ' + 'x'.repeat(300), attrs: { 'data-testid': 'save-btn', id: 'b' }, component: 'SettingsPage > BillingCard > SaveButton', css: { font: '14px/600 Inter', color: '#ffffff', bg: '#2563eb', pad: '8px 16px', radius: '9999px', display: 'inline-flex', size: '96x36' } };
@@ -475,7 +492,7 @@ test('formatNotesMd: multi-target extraTargets emit cleanly and stay <= 1.5 KB',
       near: [], position: 'point at 15% across, 20% down', picture: 'pin-1.png',
     }],
   });
-  const heavyBlock = heavyMd.split(/\n(?=## Pin )/)[1] || heavyMd;
+  const heavyBlock = heavyMd.split(/\n(?=## )/).find(b => b.startsWith('## Pin ')) || heavyMd;   // the pin block only, not the sections after it
   assert.ok(Buffer.byteLength(heavyBlock, 'utf8') <= 1500, `heavy pin block exceeded 1500B: ${Buffer.byteLength(heavyBlock, 'utf8')}`);
 });
 
