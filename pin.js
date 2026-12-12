@@ -220,8 +220,8 @@ async function render() {
     (jsonOut ? console.error : console.log)('A Chrome window is open. Go to the exact state you want reviewed, then press "Snap for Pin Quiver" (or Ctrl+Shift+S).');
     out = await C.captureLive({ url, width: asked || undefined, lint, lintRules: cfg.lintRules, freshProfile });
   } else {
-    const browser = browserPool ? await browserPool.get() : undefined;
-    out = await C.capture({ url, width, lint, lintRules: cfg.lintRules, browser });
+    // The pool is asked inside capture, so a browser that never starts falls under the same time limit.
+    out = await C.capture({ url, width, lint, lintRules: cfg.lintRules, browser: browserPool ? Object.assign(() => browserPool.get(), { warm: browserPool.isWarm }) : undefined });
   }
   if (cfg.plugins?.length) {
     const extra = CFG.runPlugins(cfg.plugins, { pages: out.pages, route: out.route, target: file || target, width });

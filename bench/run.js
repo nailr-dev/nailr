@@ -240,6 +240,15 @@ test('captureLive: persistent profile, Snap via Ctrl+Shift+S, viewport-relative 
   } finally { fs.rmSync(profileDir, { recursive: true, force: true }); }
 }, 'browser', true);
 
+test('capture: a browser that never answers fails with the stage, not a hang', async () => {
+  const was = process.env.PIN_CAPTURE_MS; process.env.PIN_CAPTURE_MS = '300';
+  try {
+    const t0 = Date.now(), never = Object.assign(() => new Promise(() => {}), { warm: () => false });
+    await assert.rejects(C.capture({ url: 'about:blank', browser: never }), e => e.code === 'CAPTURE_STUCK' && /while it was starting the browser/.test(e.message));
+    assert.ok(Date.now() - t0 < 4000);
+  } finally { if (was === undefined) delete process.env.PIN_CAPTURE_MS; else process.env.PIN_CAPTURE_MS = was; }
+});
+
 // ---------- browser: the real server, two rounds ----------
 function startPin(file, extra = []) {
   return new Promise((resolve, reject) => {
@@ -248,6 +257,8 @@ function startPin(file, extra = []) {
     p.stdout.on('data', d => { out += d; const m = /Pin here: (http:\/\/127\.0\.0\.1:(\d+)\/\?t=(\w+))/.exec(out); if (m && !p.ready) { p.ready = true; resolve({ p, url: m[1], port: +m[2], token: m[3], out: () => out }); } });
     p.stderr.on('data', d => { err += d; });
     p.on('exit', c => { if (!p.ready) reject(new Error(`pin exited ${c}: ${err}`)); });
+    // A capture that never answers must fail the test, not hang the run.
+    setTimeout(() => { if (!p.ready) { p.kill('SIGKILL'); reject(new Error(`pin did not start in 90s: ${err}`)); } }, 90000).unref();
   });
 }
 function call(s, method, pathName, body, { token = s.token, host = `127.0.0.1:${s.port}` } = {}) {
