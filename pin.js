@@ -292,6 +292,8 @@ const macros = () => {
     const msg = `data: ${JSON.stringify(ev)}\n\n`;
     for (const c of sseClients) try { c.write(msg); } catch { sseClients.delete(c); }
   };
+  // A comment line every 15s: a dead stream fails the write and closes, so /bye does not wait on it forever.
+  setInterval(() => { for (const c of sseClients) try { c.write(': ping\n\n'); } catch { sseClients.delete(c); } }, 15000).unref();
 
   const pixAt = (i, rect) => { if (!decoded.has(i)) decoded.set(i, pages[i]?.type === 'image/png' ? decodePng(pages[i].data) : null); return D.pixOf(decoded.get(i), rect); };
   const elementOf = p => { const b = D.primaryBox(pages[p.page]?.boxes || [], p); return b?.tag ? { tag: b.tag, cls: b.cls, attrs: b.attrs, component: b.component || '', css: b.css } : null; };
@@ -455,13 +457,15 @@ const macros = () => {
     const enc = keep.map(f => { try { return f && fs.existsSync(f) ? 'data:image/webp;base64,' + fs.readFileSync(f).toString('base64') : ''; } catch { return ''; } });
     const todo = bufs.map((_, i) => i).filter(i => !enc[i]);
     if (todo.length) {
-      let b = null;
-      try {
-        b = browserPool ? await browserPool.get() : await C.launchBrowser({ headless: true });
-        const made = await C.toWebp(b, todo.map(i => bufs[i]));
-        todo.forEach((i, k) => { enc[i] = made[k]; if (made[k] && keep[i]) try { fs.writeFileSync(keep[i], Buffer.from(made[k].slice(made[k].indexOf(',') + 1), 'base64')); } catch {} });
-      } catch {}
-      finally { if (b && !browserPool) await b.close().catch(() => {}); }
+      // A browser that never answers must not hold Share: after PIN_SHARE_MS the pictures go in as PNG.
+      const start = browserPool ? browserPool.get() : C.launchBrowser({ headless: true });
+      const work = start.then(b => C.toWebp(b, todo.map(i => bufs[i]))).catch(() => null);
+      let timer;
+      const made = await Promise.race([work, new Promise(r => { timer = setTimeout(r, +process.env.PIN_SHARE_MS || 30000, 'late'); })]);
+      clearTimeout(timer);
+      if (made === 'late') browserPool?.reset();
+      else if (made) todo.forEach((i, k) => { enc[i] = made[k]; if (made[k] && keep[i]) try { fs.writeFileSync(keep[i], Buffer.from(made[k].slice(made[k].indexOf(',') + 1), 'base64')); } catch {} });
+      if (!browserPool) work.finally(() => start.then(b => b.close()).catch(() => {}));   // closed even when it starts late
     }
     const pic = i => enc[i] || 'data:image/png;base64,' + bufs[i].toString('base64');
     for (const v of views) v.pages = v.pages.map(i => (i === '' ? '' : pic(i)));

@@ -602,7 +602,7 @@ test('pin.js --stay bridge: --notify streams steps/files/suggest and --reload ho
   const d = tmpdir(), f = path.join(d, 'report.html');
   fs.copyFileSync(path.join(root, 'examples', 'report.html'), f);
   const s = await new Promise((resolve, reject) => {
-    const p = spawn(process.execPath, [path.join(root, 'pin.js'), f, '--stay', '--lint', '--no-open'], { stdio: ['ignore', 'pipe', 'pipe'] });
+    const p = spawn(process.execPath, [path.join(root, 'pin.js'), f, '--stay', '--lint', '--no-open'], { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, PIN_SHARE_MS: '1' } });
     let out = '', err = '';
     const t = setTimeout(() => { p.kill(); reject(new Error('stay timeout: ' + out + err)); }, 15000);
     p.stderr.on('data', c => err += c);
@@ -624,7 +624,7 @@ test('pin.js --stay bridge: --notify streams steps/files/suggest and --reload ho
     assert.equal(info1.agentState.files[0].add, 12);
     assert.ok(info1.suggestions.length > 0);
     // Verify /save in --stay points `again` at --reload and names context file
-    const saved = json(await call(s, 'POST', '/save', { marked: [], overall: '', checked: {}, pins: [] }));
+    const saved = json(await call(s, 'POST', '/save', { marked: [tinyPng], overall: '', checked: {}, pins: [{ page: 0, kind: 'fix', note: 'Make the heading bigger', x: 0.1, y: 0.05, w: 0, h: 0, crop: tinyPng }] }));
     const savedMd = fs.readFileSync(saved.path, 'utf8');
     assert.match(savedMd, /--reload/);
     assert.match(savedMd, /\.context\.md/);
@@ -633,6 +633,11 @@ test('pin.js --stay bridge: --notify streams steps/files/suggest and --reload ho
     const rJson = JSON.parse(rRes.stdout);
     assert.equal(rJson.ok, true);
     assert.equal(rJson.timing.warm, true);
+    // Share past its time limit (PIN_SHARE_MS=1) still answers, with the pictures as PNG.
+    const t0 = Date.now(), sh = json(await call(s, 'POST', '/share', {}));
+    assert.ok(Date.now() - t0 < 5000 && sh.rounds === 1);
+    const review = fs.readFileSync(path.resolve(sh.path.startsWith('/') ? sh.path : path.join(process.cwd(), sh.path)), 'utf8');
+    assert.ok(review.includes('data:image/png;base64,') && !review.includes('data:image/webp'));
   } finally { s.p.kill('SIGTERM'); fs.rmSync(d, { recursive: true, force: true }); }
 }, 'browser', true);
 
