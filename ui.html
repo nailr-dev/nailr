@@ -751,7 +751,7 @@ body.using #paper, body.using .wires { display:none; }
 .rq-facts { display:grid; gap:6px; font-size:12px; } .rq-facts div { display:flex; align-items:baseline; gap:6px; min-width:0; } .rq-facts span { color:var(--ink-3); }
 .rq-facts code { font:500 11.5px/1.3 var(--mono); overflow-wrap:anywhere; } .rq-facts .ar { color:var(--ink-3); }
 .rq-acts { display:flex; gap:16px; } .rq-acts button { display:flex; align-items:center; gap:8px; padding:0; border:0; background:none; color:var(--ink); font:500 13px var(--sans); cursor:pointer; }
-.rq-acts .go { color:var(--keep); }
+.rq-acts .go { color:var(--keep); } .rq-acts .go.fix { color:var(--fix); }
 .rq-foot { display:flex; align-items:center; gap:12px; border-top:1px solid var(--line); } .rq-foot kbd { margin-left:auto; }
 #rq-all { background:var(--keep); color:#000; height:26px; padding:0 10px; border-radius:2px; font-size:12px; } #rq-all[hidden] { display:none; }
 #rq-carry { margin:0 16px 16px; padding:12px; border:1px dashed var(--line); border-radius:2px; color:var(--ink-3); font-size:12px; text-align:center; }
@@ -1538,10 +1538,17 @@ const rqList = () => old.filter(o => o.state !== 're');
 const hexRgb = h => /^#[0-9a-f]{6}$/i.test(h || '') ? [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255) : null;
 const lum = c => c.map(v => v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4).reduce((a, v, i) => a + v * [.2126, .7152, .0722][i], 0);
 const contrast = (fg, bg) => { const a = hexRgb(fg), b = hexRgb(bg); if (!a || !b) return ''; const x = lum(a), y = lum(b); return ((Math.max(x, y) + .05) / (Math.min(x, y) + .05)).toFixed(1) + ':1'; };
+// Only the words that changed, with a little of what is around them, so a long paragraph does not hide the change.
+function textDiff(a, b) {
+  const A = a.split(/\s+/), B = b.split(/\s+/); let i = 0, j = 0;
+  while (i < A.length && i < B.length && A[i] === B[i]) i++;
+  while (j < A.length - i && j < B.length - i && A[A.length - 1 - j] === B[B.length - 1 - j]) j++;
+  const part = (W, end) => { const s = Math.max(0, i - 2), e = Math.min(W.length, W.length - j + 2), t = W.slice(s, Math.max(s, e)).join(' ') || '(none)'; return (s ? '…' : '') + (t.length > 60 ? t.slice(0, 59) + '…' : t) + (e < W.length ? '…' : ''); };
+  return [part(A), part(B)];
+}
 function rqFacts(o) {
   const ev = o.ev || {}, a = ev.cssWas || {}, b = ev.cssNow || {}, out = [];
-  const cut = t => t.length > 48 ? t.slice(0, 47) + '…' : t;
-  if (ev.textWas && ev.textNow && ev.textWas !== ev.textNow) out.push(['text', cut(ev.textWas), cut(ev.textNow)]);
+  if (ev.textWas && ev.textNow && ev.textWas !== ev.textNow) out.push(['text', ...textDiff(ev.textWas, ev.textNow)]);
   for (const k of ['color', 'bg', 'font', 'pad', 'size', 'display']) if (a[k] && b[k] && a[k] !== b[k]) out.push([k, a[k], b[k]]);
   const c1 = contrast(a.color, a.bg), c2 = contrast(b.color, b.bg);
   if (c1 && c2 && c1 !== c2) out.splice(out.findIndex(f => f[0] === 'bg') + 1 || out.length, 0, ['contrast', c1, c2]);
@@ -1563,7 +1570,7 @@ function rqCard(o) {
     + `<p><b>You</b>${esc(o.note || 'No note')}</p>${pics}`
     + `<div class="rq-facts">${facts.length ? facts.map(([k, a, b]) => `<div><span>${k}:</span><code>${esc(a)}</code><span class="ar">→</span><code>${esc(b)}</code></div>`).join('') : `<div><span>${none}</span></div>`}</div>`
     + (o.reply ? `<p><b>Agent</b>${esc(o.reply)}</p>` : '')
-    + `<div class="rq-acts"><button class="go" type="button" data-rq="a">Accept<kbd>A</kbd></button><button type="button" data-rq="r">Re-pin<kbd>R</kbd></button><button type="button" data-rq="j">Skip<kbd>J</kbd></button></div></div>`;
+    + `<div class="rq-acts"><button class="${PASSED.has(v) ? 'go' : ''}" type="button" data-rq="a">Accept<kbd>A</kbd></button><button class="${PASSED.has(v) ? '' : 'go fix'}" type="button" data-rq="r">Re-pin<kbd>R</kbd></button><button type="button" data-rq="j">Skip<kbd>J</kbd></button></div></div>`;
 }
 function toggleQueue(on) {
   const pn = $('#rq'); if (on === rqOpen) return;

@@ -313,7 +313,7 @@ const macros = () => {
       was: own ? { page: p.was.page, ...rect(D.pinRect(oldBoxes, p.was, D.pageAspect(pg))) } : null,
       now: pg ? { page: p.page, ...rect(D.pinRect(pg.boxes, p, D.pageAspect(pg))) } : null,
       cssWas: p.element?.css || null, cssNow: now?.css || null,
-      textWas: String(p.anchor?.text ?? '').slice(0, 120), textNow: String(now?.text ?? '').slice(0, 120),
+      textWas: String(p.anchor?.text ?? '').slice(0, 600), textNow: String(now?.text ?? '').slice(0, 600),
     };
   };
 

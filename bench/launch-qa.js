@@ -211,8 +211,10 @@ async function startStay(file) {
       await page.keyboard.press('Escape');
       await page.click('#send');
       await page.waitForSelector('#receipt.on');
+      // The card unfolds for about a second after Send. A click during that lands on whatever moved under it.
+      await page.waitForFunction(() => new Promise(r => { const a = document.querySelector('#receipt').getBoundingClientRect(); setTimeout(() => { const b = document.querySelector('#receipt').getBoundingClientRect(); r(a.top === b.top && a.height === b.height && a.left === b.left); }, 300); }), null, { timeout: 5000 });
       await page.fill('#rc-qin', xss);
-      await page.click('#rc-qform button[type="submit"]');
+      await page.press('#rc-qin', 'Enter');                                // Enter, not a click: the card can still be moving into place
       execFileSync(process.execPath, [path.join(root, 'pin.js'), '--notify', target, xss, '--phase=editing', '--suggest=' + xss]);
       await sleep(250);
       await page.click('[data-tab="plug"]');
