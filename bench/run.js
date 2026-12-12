@@ -155,13 +155,13 @@ test('unrequestedChanges: a deleted box is flagged where it sat; an edit in plac
   const three = (ys, more = []) => [page([...ys.map((y, i) => y === null ? null : box('Row ' + i, 0.1, y, 0.5, 0.1, { tag: 'p', cssHash: 'a' })).filter(Boolean), ...more])];
   const prev = D.boxesForRound(three([0.1, 0.3, 0.5]));
   // The last box and a middle box, with the page otherwise still (GAMP 2026-12-11 finding 4: both returned []).
-  assert.deepEqual(D.unrequestedChanges(prev, three([0.1, 0.3, null]), []), [{ page: 0, x: 0.1, y: 0.5, w: 0.5, h: 0.1, kind: 'deleted' }]);
-  assert.deepEqual(D.unrequestedChanges(prev, three([0.1, null, 0.5]), []), [{ page: 0, x: 0.1, y: 0.3, w: 0.5, h: 0.1, kind: 'deleted' }]);
+  assert.deepEqual(D.unrequestedChanges(prev, three([0.1, 0.3, null]), []), [{ page: 0, x: 0.1, y: 0.5, w: 0.5, h: 0.1, kind: 'deleted', tag: 'p', text: '' }]);
+  assert.deepEqual(D.unrequestedChanges(prev, three([0.1, null, 0.5]), []), [{ page: 0, x: 0.1, y: 0.3, w: 0.5, h: 0.1, kind: 'deleted', tag: 'p', text: '' }]);
   // A real deletion pulls the rest of the page up: the box below is "moved", and the gap is still marked.
   assert.deepEqual(D.unrequestedChanges(prev, three([0.1, null, 0.3]), []).map(o => [o.kind, o.y]), [['moved', 0.3], ['deleted', 0.3]]);
   // Text edited in place is "New text" once, not also a deletion. Two boxes replaced by one: one of them is gone.
   const edited = [page([box('Row 0', 0.1, 0.1, 0.5, 0.1, { tag: 'p', cssHash: 'a' }), box('Row 1 rewritten', 0.1, 0.3, 0.5, 0.1, { tag: 'p', cssHash: 'a' }), box('Row 2', 0.1, 0.5, 0.5, 0.1, { tag: 'p', cssHash: 'a' })])];
-  assert.deepEqual(D.unrequestedChanges(prev, edited, []).map(o => o.kind), ['text']);
+  assert.deepEqual(D.unrequestedChanges(prev, edited, []).map(o => [o.kind, o.tag, o.text]), [['text', 'p', 'Row 1 rewritten']]);   // which change it is, for the agent
   const merged = [page([box('Row 0', 0.1, 0.1, 0.5, 0.1, { tag: 'p', cssHash: 'a' }), box('One new row', 0.1, 0.3, 0.5, 0.1, { tag: 'p', cssHash: 'a' })])];
   assert.deepEqual(D.unrequestedChanges(prev, merged, []).map(o => o.kind), ['text', 'deleted']);
   // The note asked for it: a last-round FIX pin sat on the box (ledger pins carry `was`, their place last round).
@@ -174,7 +174,7 @@ test('unrequestedChanges: a deleted box is flagged where it sat; an edit in plac
   assert.equal(D.unrequestedChanges(prev, [page([box('Row 0', 0.1, 0.1, 0.5, 0.1, { tag: 'p', cssHash: 'a' })])], [], 1).length, 1);
   // A page cut into two parts: the mark lands on the part the box would be in.
   const two = ys => [page([box('Top', 0.1, 0.1, 0.5, 0.1)], { h: 1000, top: 0 }), page(ys.map((y, i) => box('Low ' + i, 0.1, y, 0.5, 0.1)), { h: 1000, top: 1000 })];
-  assert.deepEqual(D.unrequestedChanges(D.boxesForRound(two([0.2, 0.6])), two([0.2]), []), [{ page: 1, x: 0.1, y: 0.6, w: 0.5, h: 0.1, kind: 'deleted' }]);
+  assert.deepEqual(D.unrequestedChanges(D.boxesForRound(two([0.2, 0.6])), two([0.2]), []), [{ page: 1, x: 0.1, y: 0.6, w: 0.5, h: 0.1, kind: 'deleted', tag: '', text: '' }]);
 });
 
 // ---------- format ----------
@@ -802,7 +802,7 @@ test('results: each last-round pin gets the review queue\'s word, a contradicted
   assert.deepEqual(r.results[0].mismatches, [{ prop: 'color', claimed: '#222222', measured: '#333333' }]);
   assert.equal(r.results[1].mismatches, undefined);
   assert.deepEqual(r.counts, { FIXED: 1, UNCHANGED: 1, ANSWERED: 1, 'NO REPLY': 1, HELD: 1, BROKEN: 1, CHECK: 1 });
-  assert.deepEqual(r.drift, { count: 3, kinds: { moved: 1, deleted: 2 } });
+  assert.deepEqual(r.drift, { count: 3, kinds: { moved: 1, deleted: 2 }, items: [{ kind: 'moved', tag: '', text: '' }, { kind: 'deleted', tag: '', text: '' }, { kind: 'deleted', tag: '', text: '' }] });
 });
 test('pinBlock: View and Tokens lines say the state and the design tokens; long ones still fit 1.5 KB', () => {
   const view = F.viewLine({ w: 390, scheme: 'dark', theme: 'data-theme="midnight"' });
@@ -909,7 +909,7 @@ test('pin mcp end to end: open, wait for Send, notes carry runtime errors + sour
     assert.match(reload.text, /Round 2 is in the reviewer's tab/);
     assert.match(reload.text, /Pin 1 \(fix\): FIXED\n  Claim not met: color was claimed as #ff0000, the page measures #111111/);
     assert.match(reload.text, /Pin 2 \(ask\): ANSWERED/); assert.match(reload.text, /Pin 3 \(fix\): UNCHANGED: nothing measurable changed/);
-    assert.match(reload.text, /Drift: \d+ changes? no pin asked for \(.*1 deleted.*\)/, 'the deleted button is drift');
+    assert.match(reload.text, /Drift: 1 change outside the pinned spots \(1 deleted\):\n  deleted <button>\nKeep a change that a pin needed\./, 'the deleted button is drift, and the agent is told which element');
     assert.match(reload.text, /Runtime errors on the new page: none\./); assert.match(reload.text, /replies\.json has no reply for pin 3/);
     assert.deepEqual(r.counts, { FIXED: 1, ANSWERED: 1, UNCHANGED: 1 }); assert.equal(r.drift.kinds.deleted, 1);
     assert.equal(JSON.parse((await c.tool('pin_notes', { target })).text.split('\n---\n').at(-1)).status, 'already answered (replies.json exists)');

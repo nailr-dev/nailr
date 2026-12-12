@@ -25,6 +25,7 @@
     "perf": "node bench/perf.js",
     "qa": "node bench/launch-qa.js",
     "motion": "node bench/motion.js",
+    "bugs": "node bench/open-bugs.js",
     "doctor": "node pin.js doctor",
     "tui": "node pin.js tui"
   },

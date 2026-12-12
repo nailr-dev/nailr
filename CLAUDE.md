@@ -103,6 +103,7 @@ Source: `taste/hex-composio` and the user's Composio refs. Every UI change in `u
 - `node pin.js doctor --json` -> exits 0 with browser, 2 skins, and TUI status.
 - `npm test` (`node bench/run.js`) -> `56 passed, 0 failed, 0 skipped` in about 11s, exit 0.
 - `npm run perf` (`node bench/perf.js`) -> prints cold vs warm capture, PNG decode, `pixOf`, and 200-box radar timings.
+- `npm run bugs` (`node bench/open-bugs.js`) -> lists the known open bugs (5 on 2026-12-12, all in `pin.js` / `ui.html`), each as a check that prints OPEN until it is fixed. When one prints FIXED, move it into `bench/run.js`.
 - `npm run qa` (`node bench/launch-qa.js`) -> `8/8 passed, 0 failed` (5 personas + Send payload + reduced-motion + secret preflight).
 - `npm run motion` (`node bench/motion.js`) -> `12/12 passed, 0 failed` in about 70s.
 - `ui.html` opened from disk (no `?t=`) -> Demo Mode on Round 2 with zero console errors.
