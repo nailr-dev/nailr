@@ -4,6 +4,12 @@ Point at what is wrong on a rendered page, write one short note, and hand your c
 
 Pin Quiver captures local files, dev servers, PDFs, Markdown, CSVs, and images using your already-installed browser (Chrome, Edge, or Brave). It opens a fast local review workbench where you drop **Fix**, **Explain**, and **Keep** pins, compare rounds optically, catch unrequested changes, and stream live progress back while your agent works.
 
+![Three targets on one Fix note, each cable on its own port](docs/img/cables.png)
+
+| The agent at work | The next round lands |
+| --- | --- |
+| ![The working card docked under the companion](docs/img/working.png) | ![Each pin gets a measured result](docs/img/round-lands.png) |
+
 ## Quick start
 
 ```bash

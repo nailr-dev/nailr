@@ -1,6 +1,6 @@
 {
   "name": "pin-quiver",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Zero-install visual review loop for AI coding agents: pin fixes, explanations, and visual KEEP guards directly on rendered pages.",
   "license": "MIT",
   "keywords": [
