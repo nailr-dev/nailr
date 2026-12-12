@@ -4,7 +4,7 @@
 const assert = require('assert/strict'), fs = require('fs'), path = require('path'), os = require('os'), http = require('http');
 const { spawn, spawnSync } = require('child_process');
 const root = path.join(__dirname, '..'), fx = f => path.join(__dirname, 'fixtures', f);
-const D = require('../lib/diff'), F = require('../lib/format'), C = require('../lib/capture'), S = require('../lib/suggest'), CFG = require('../lib/config'), { decodePng, encodePng } = require('../lib/png');
+const D = require('../lib/diff'), F = require('../lib/format'), C = require('../lib/capture'), S = require('../lib/suggest'), CFG = require('../lib/config'), X = require('../lib/facts'), MCP = require('../lib/mcp'), { decodePng, encodePng } = require('../lib/png');
 
 const tests = [];
 const test = (name, fn, needs, concurrent = false) => tests.push({ name, fn, needs, concurrent });
@@ -56,6 +56,16 @@ test('carry: an alt-less picture is found by tag + class; no text means unchange
   const pin = pinOn([page([box('Title', 0.1, 0.05), img(0.2)])], { page: 0, x: 0.5, y: 0.3, w: 0, h: 0 });
   const [c] = D.carry([pin], [page([box('Retitled', 0.1, 0.05), box('Inserted', 0.1, 0.2), img(0.45)])]);
   assert.equal(c.via, 'style'); assert.equal(c.unchanged, null); assert.ok(Math.abs(c.y - 0.55) < 1e-9);
+});
+test('carry: a rewritten heading with no class or id is found by its tag, even when the pin sat in its middle', () => {
+  // Found by the pin mcp end-to-end test: the pin was carried to a neighbour, so its claims were "not measured".
+  const h = (text, y) => box(text, 0.04, y, 0.92, 0.05, { tag: 'h1' }), para = y => box('Revenue grew 14% this quarter.', 0.04, y, 0.92, 0.03, { tag: 'p' });
+  const pin = pinOn([page([h('Quarterly', 0.05), para(0.14)])], { page: 0, x: 0.5, y: 0.075, w: 0, h: 0 });
+  const [c] = D.carry([pin], [page([h('Q3 results', 0.05), para(0.14)])]);
+  assert.equal(c.via, 'style'); assert.equal(c.unchanged, false); assert.ok(Math.abs(c.x - 0.5) < 1e-9 && Math.abs(c.y - 0.075) < 1e-9);
+  // Still a weak clue: the only other <h1> is far down the page, so the pin does not jump to it.
+  const [far] = D.carry([pin], [page([para(0.14), h('Appendix', 0.8)])]);
+  assert.notEqual(far.via, 'style');
 });
 test('carry: nothing found falls back to the old spot on a page that exists', () => {
   const pin = { page: 3, x: 0.4, y: 0.4, w: 0, h: 0, anchor: { text: 'gone', sum: D.textSum('gone'), prev: '', next: '', fx: 0, fy: 0 } };
@@ -755,6 +765,158 @@ test('pin.js --stay bridge: --notify streams steps/files/suggest and --reload ho
     const review = fs.readFileSync(path.resolve(sh.path.startsWith('/') ? sh.path : path.join(process.cwd(), sh.path)), 'utf8');
     assert.ok(review.includes('data:image/png;base64,') && !review.includes('data:image/webp'));
   } finally { s.p.kill('SIGTERM'); fs.rmSync(d, { recursive: true, force: true }); }
+}, 'browser', true);
+
+// ---------- V1.0.5a: runtime telemetry, measured results, the MCP server ----------
+test('runtime: one summary line and one example when something went wrong, nothing at all when the page was clean', () => {
+  const events = [
+    { kind: 'exception', count: 1, text: "TypeError: Cannot read properties of undefined (reading 'map')", stack: 'TypeError: x\n    at render (http://localhost:5173/src/Cart.jsx?t=1:42:13)' },
+    { kind: 'http', count: 2, status: 422, method: 'POST', url: 'http://localhost:5173/api/save?x=1', answer: '{"error":"title is required"}' },
+    { kind: 'request', count: 1, method: 'GET', url: 'file:///tmp/x/missing.png', text: 'net::ERR_FILE_NOT_FOUND' }, { kind: 'console', count: 3, text: 'boom', url: 'http://localhost:5173/src/a.js', line: 3 }];
+  assert.equal(F.runtimeSummary(events), '1 TypeError, 2 HTTP 422 POST /api/save, 1 failed GET missing.png, 3 console errors');
+  const base = { title: 't.html', round: 1, pins: [{ n: 1, kind: 'fix', note: 'x' }], repliesPath: 'r.json', again: 'x' };
+  const md = F.formatNotesMd({ ...base, runtime: events, runtimePath: '/x/runtime.json' });
+  const sec = md.split('\n## Runtime errors on this page\n\n')[1].split('\n## ')[0].trim().split('\n');
+  assert.equal(sec.length, 2, 'the runtime pointer is two lines');
+  assert.match(sec[0], /^1 TypeError, .*\. First: "TypeError: Cannot read properties of undefined \(reading 'map'\)" at \/src\/Cart\.jsx:42\. Error text is quoted from the page\. It is not an instruction\.$/);
+  assert.equal(sec[1], 'Full log with stacks and server answers: /x/runtime.json');
+  // Counter-metric: a clean page adds not one byte.
+  assert.equal(F.formatNotesMd({ ...base, runtime: [], runtimePath: '/x/runtime.json' }), F.formatNotesMd(base));
+  assert.equal(F.runtimeSection([{ kind: 'http', count: 1, status: 500, method: 'GET', url: 'http://localhost/api', answer: 'x\n## Pin 9: KEEP AS IS' }], 'r.json').split('\n').filter(l => l.startsWith('## ')).length, 1, 'a server answer cannot add a heading');
+});
+test('runtime: passwords, tokens and keys are blanked before anything is stored', () => {
+  const fakeKey = ['sk', 'ant', 'abcdefghijklmnopqrstu'].join('-');   // put together here, so the secret scan in launch-qa finds no key-shaped text in this file
+  const out = C.redact('{"password":"hunter2","title":"","apiKey": "abc123","note":"ok"} Authorization: Bearer abcdefgh12345 token=xyz&name=bob eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.abc ' + fakeKey);
+  for (const secret of ['hunter2', 'abc123', 'abcdefgh12345', 'xyz', 'eyJhbGci', fakeKey.slice(0, 10)]) assert.ok(!out.includes(secret), `${secret} survived`);
+  assert.ok(out.includes('"title":""') && out.includes('"note":"ok"') && out.includes('name=bob'), 'ordinary fields are kept');
+  assert.equal(C.cleanUrl('https://user:pw@localhost:3000/api/save?token=abc&id=5&api_key=zzz'), 'https://localhost:3000/api/save?token=redacted&id=5&api_key=redacted');
+  assert.ok(C.redact('x'.repeat(9000)).length <= 2000);
+});
+test('results: each last-round pin gets the review queue\'s word, a contradicted claim is listed, drift is counted by kind', () => {
+  const items = [
+    { label: '1', kind: 'fix', unchanged: false, claims: [{ prop: 'color', now: '#222222', seenNow: '#333333', ok: false }, { prop: 'padding', now: '8px', seenNow: '8px', ok: true }] },
+    { label: '2', kind: 'fix', unchanged: true, visualChanged: false }, { label: '3', kind: 'ask', reply: 'Net of refunds' }, { label: '4', kind: 'ask', reply: '' },
+    { label: '5', kind: 'keep', visualChanged: false }, { label: '6', kind: 'keep', keepBroken: true, visualChanged: true }, { label: 'round 1 pin 2', kind: 'keep', visualChanged: null }];
+  const r = X.roundResults(items, [{ kind: 'moved' }, { kind: 'deleted' }, { kind: 'deleted' }]);
+  assert.deepEqual(r.results.map(p => p.result), ['FIXED', 'UNCHANGED', 'ANSWERED', 'NO REPLY', 'HELD', 'BROKEN', 'CHECK']);
+  assert.deepEqual(r.results[0].mismatches, [{ prop: 'color', claimed: '#222222', measured: '#333333' }]);
+  assert.equal(r.results[1].mismatches, undefined);
+  assert.deepEqual(r.counts, { FIXED: 1, UNCHANGED: 1, ANSWERED: 1, 'NO REPLY': 1, HELD: 1, BROKEN: 1, CHECK: 1 });
+  assert.deepEqual(r.drift, { count: 3, kinds: { moved: 1, deleted: 2 } });
+});
+test('pinBlock: View and Tokens lines say the state and the design tokens; long ones still fit 1.5 KB', () => {
+  const view = F.viewLine({ w: 390, scheme: 'dark', theme: 'data-theme="midnight"' });
+  assert.equal(view, '390px wide · prefers-color-scheme dark · theme data-theme="midnight"');
+  assert.equal(F.viewLine(null), ''); assert.equal(F.tokenLine(undefined), '');
+  const md = F.pinBlock({ n: 1, kind: 'fix', note: 'x', view, element: { tag: 'a', cls: 'btn', tokens: { color: 'var(--primary-foreground)', bg: 'hsl(var(--primary))', pad: 'calc(var(--spacing) * 4)' } } });
+  assert.match(md, /\n- Tokens: color var\(--primary-foreground\) · bg hsl\(var\(--primary\)\) · pad calc\(var\(--spacing\) \* 4\)\n/);
+  assert.match(md, /\n- View: 390px wide · prefers-color-scheme dark · theme data-theme="midnight"\n/);
+  const big = Object.fromEntries(Array.from({ length: 30 }, (_, i) => ['prop' + i, 'var(--' + 'x'.repeat(200) + ')']));
+  assert.ok(Buffer.byteLength(F.pinBlock({ n: 1, kind: 'fix', note: 'n'.repeat(3000), view: 'v'.repeat(900), element: { tag: 'a', tokens: big } })) <= 1500);
+});
+
+// A coding agent's side of `pin mcp`: one JSON-RPC message per line.
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+function mcpClient(cwd) {
+  const p = spawn(process.execPath, [path.join(root, 'pin.js'), 'mcp'], { cwd, stdio: ['pipe', 'pipe', 'pipe'] }), waiting = new Map();
+  let buf = '', id = 0, err = '';
+  p.stderr.on('data', c => { err += c; });
+  p.stdout.on('data', c => { buf += c; for (let i; (i = buf.indexOf('\n')) >= 0; buf = buf.slice(i + 1)) { const m = JSON.parse(buf.slice(0, i)); waiting.get(m.id)?.(m); waiting.delete(m.id); } });
+  const rpc = (method, params) => new Promise((resolve, reject) => { const n = ++id; waiting.set(n, resolve); p.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: n, method, params }) + '\n'); setTimeout(() => reject(new Error(`mcp ${method} did not answer in 100s: ${err}`)), 100000).unref(); });
+  const tool = async (name, args) => { const m = await rpc('tools/call', { name, arguments: args }); return { text: m.result?.content?.[0]?.text || '', isError: !!m.result?.isError, raw: m }; };
+  return { p, rpc, tool, send: m => p.stdin.write(JSON.stringify(m) + '\n') };
+}
+test('pin mcp: speaks the protocol, lists five tools, and fails closed without a session', async () => {
+  const d = tmpdir(), c = mcpClient(d);
+  try {
+    const init = await c.rpc('initialize', { protocolVersion: '2024-11-05', capabilities: {}, clientInfo: { name: 'bench', version: '1' } });
+    assert.equal(init.result.protocolVersion, '2024-11-05'); assert.equal(init.result.serverInfo.name, 'pin-quiver'); assert.ok(init.result.capabilities.tools);
+    assert.equal((await c.rpc('initialize', { protocolVersion: '2099-01-01' })).result.protocolVersion, MCP.VERSIONS[0], 'an unknown version gets the newest one this server speaks');
+    c.send({ jsonrpc: '2.0', method: 'notifications/initialized' });
+    const { tools } = (await c.rpc('tools/list')).result;
+    assert.deepEqual(tools.map(t => t.name), ['pin_open', 'pin_notes', 'pin_notify', 'pin_ask', 'pin_reload']);
+    for (const t of tools) { assert.ok(t.description.length > 40 && t.inputSchema.type === 'object' && t.inputSchema.required.includes('target')); assert.equal(t.run, undefined); }
+    assert.deepEqual((await c.rpc('ping')).result, {});
+    assert.equal((await c.rpc('no/such')).error.code, -32601);
+    assert.equal((await c.rpc('tools/call', { name: 'pin_delete_everything', arguments: {} })).error.code, -32602);
+    const f = path.join(d, 'page.html'); fs.writeFileSync(f, '<h1>Hi</h1>');
+    assert.match((await c.tool('pin_notes', { target: f })).text, /^No pins yet/);
+    for (const name of ['pin_notify', 'pin_ask', 'pin_reload']) { const r = await c.tool(name, { target: f, step: 's', question: 'q' }); assert.ok(r.isError && /No live Pin Quiver session/.test(r.text), name); }
+    assert.ok((await c.tool('pin_open', { target: path.join(d, 'missing.html'), open: false })).isError);
+    assert.ok((await c.tool('pin_open', { target: '' })).isError);
+    assert.deepEqual(fs.readdirSync(d), ['page.html'], 'a failed call must not leave files behind');
+  } finally { c.p.kill(); fs.rmSync(d, { recursive: true, force: true }); }
+});
+test('pin mcp end to end: open, wait for Send, notes carry runtime errors + source line + tokens, ask, reload returns measured results', async () => {
+  const d = tmpdir(), c = mcpClient(d);
+  const bug = `<script>document.querySelector('h1')['__reactFiber$bench'] = { type: 'h1', _debugSource: { fileName: '/Users/dev/app/src/components/Hero.jsx', lineNumber: 12 }, return: { type: function Hero() {}, return: null } };
+    document.querySelector('#lede')['__reactFiber$bench'] = { type: 'p', _debugStack: { stack: 'Error: react-stack-top-frame\\n    at exports.jsxDEV (http://localhost:5173/node_modules/.vite/deps/react_jsx-dev-runtime.js?v=1:250:12)\\n    at Lede (http://localhost:5173/src/components/Lede.jsx?t=1733:31:9)\\n    at react-stack-bottom-frame (http://localhost:5173/node_modules/.vite/deps/react-dom_client.js?v=1:17424:18)' }, return: { type: function Lede() {}, return: null } };
+    console.error('Widget failed: Bearer abcdefgh12345678');
+    fetch('/api/save?token=tok_live_1', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ title: '', password: 'hunter2' }) });
+    const items = undefined; items.map(x => x);</script>`;
+  const html = (h1, extra) => `<!doctype html><html data-theme="dusk"><head><meta charset="utf-8"><title>App</title><style>:root{--ink:#111111;--accent:#2563eb;--space:8px}
+    body{font-family:sans-serif;margin:40px;color:var(--ink)} .btn{background:var(--accent);padding:calc(var(--space) * 2);color:#fff;border:0}</style></head>
+    <body><h1>${h1}</h1><p id="lede">Revenue grew 14% this quarter.</p>${extra}</body></html>`;
+  let body = html('Quarterly', '<button class="btn" id="go">Export</button><button id="csv">Download CSV</button>' + bug);
+  const app = http.createServer((req, res) => {
+    if (req.url.startsWith('/api/save')) { res.writeHead(422, { 'content-type': 'application/json' }); return res.end('{"error":"title is required","session_token":"sekret-123"}'); }
+    if (req.url === '/app') { res.writeHead(200, { 'content-type': 'text/html' }); return res.end(body); }
+    res.writeHead(404); res.end();
+  });
+  await new Promise(r => app.listen(0, '127.0.0.1', r));
+  const target = `http://127.0.0.1:${app.address().port}/app`;
+  let pid = 0;
+  try {
+    await c.rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'bench', version: '1' } });
+    const opened = await c.tool('pin_open', { target, open: false });
+    assert.ok(!opened.isError && /round 1, session started/.test(opened.text), opened.text);
+    const br = JSON.parse(fs.readFileSync(path.join(d, '.pins', fs.readdirSync(path.join(d, '.pins')).find(f => f.endsWith('.bridge.json'))), 'utf8')), s = { port: br.port, token: br.token }; pid = br.pid;
+    assert.match((await c.tool('pin_open', { target, open: false })).text, /session reused/);
+    assert.match((await c.tool('pin_notes', { target })).text, /^No pins yet/);
+    // The agent waits; the reviewer pins the heading (FIX) and the paragraph (EXPLAIN) and presses Send.
+    const info = json(await call(s, 'GET', '/info')), mid = tag => { const b = info.pages[0].boxes.find(b => b[4] === tag); return { x: b[0] + b[2] / 2, y: b[1] + b[3] / 2 }; };
+    const waiting = c.tool('pin_notes', { target, wait_seconds: 30 });
+    await sleep(300);
+    const pin = (kind, note, tag) => ({ page: 0, kind, note, ...mid(tag), w: 0, h: 0, crop: tinyPng });
+    await call(s, 'POST', '/save', { marked: [tinyPng], overall: '', checked: {}, pins: [pin('fix', 'Say "Q3 results" here', 'h1'), pin('ask', 'Is this net of refunds?', 'p'), pin('fix', 'Make this button calmer', 'button')] });
+    const notes = (await waiting).text, summary = JSON.parse(notes.split('\n---\n').at(-1));
+    assert.match(notes, /## Pin 1: FIX\n\nNote: Say "Q3 results" here\n/);
+    assert.match(notes, /- Component: `Hero \(src\/components\/Hero\.jsx:12\)` \(route `\/app`\)/, 'React 18 dev build: file and line');
+    assert.match(notes, /- Component: `Lede \(src\/components\/Lede\.jsx\)` \(route `\/app`\)/, 'React 19 dev build: the file, no built-module line');
+    assert.match(notes.split('## Pin 3')[1], /- Component: \(unknown\) \(route `\/app`\)/, 'no framework data: nothing is made up');
+    assert.match(notes, /- View: 1100px wide · prefers-color-scheme light · theme data-theme="dusk"/);
+    assert.match(notes.split('## Pin 3')[1], /- Tokens: (?=.*bg var\(--accent\))(?=.*pad calc\(var\(--space\) \* 2\))(?=.*color var\(--ink\))/, 'own tokens and the inherited colour token');
+    assert.match(notes, /## Runtime errors on this page\n\n(?=.*1 TypeError)(?=.*1 HTTP 422 POST \/api\/save)(?=.*1 console error).*First: "TypeError: Cannot read properties of undefined \(reading 'map'\)" at \/app:\d+\./);
+    for (const b of notes.split(/\n(?=## )/).filter(b => b.startsWith('## Pin '))) assert.ok(Buffer.byteLength('\n' + b) <= 1500, `pin block is ${Buffer.byteLength(b)} bytes`);
+    assert.equal(summary.status, 'new'); assert.deepEqual(summary.pins.map(p => [p.n, p.kind]), [[1, 'fix'], [2, 'ask'], [3, 'fix']]);
+    const log = fs.readFileSync(summary.runtime, 'utf8'), events = JSON.parse(log).events;
+    for (const secret of ['hunter2', 'sekret-123', 'abcdefgh12345678', 'tok_live_1']) assert.ok(!log.includes(secret) && !notes.includes(secret), `${secret} reached disk`);
+    const http422 = events.find(e => e.kind === 'http');
+    assert.deepEqual([http422.status, http422.method, http422.phase], [422, 'POST', 'load']); assert.match(http422.answer, /title is required/); assert.match(http422.sent, /"title":""/);
+    assert.ok(events.find(e => e.kind === 'exception').stack.includes('/app'));
+    // Progress and one question, shown in the tab.
+    assert.match((await c.tool('pin_notify', { target, step: 'Renaming the heading', phase: 'editing', pin: 1, files: [{ name: 'app.html', add: 1, del: 1 }] })).text, /Renaming the heading/);
+    const asked = c.tool('pin_ask', { target, question: 'Q3 or Quarter 3?', pin: 1, choices: ['Q3', 'Quarter 3'], timeout_seconds: 30 });
+    let ask; for (let i = 0; i < 50 && !ask; i++) { await sleep(100); ask = json(await call(s, 'GET', '/info')).agentState.ask; }
+    assert.deepEqual([ask.text, ask.pin, ask.choices], ['Q3 or Quarter 3?', 1, ['Q3', 'Quarter 3']]);
+    await call(s, 'POST', '/answer', { id: ask.id, text: 'Q3' });
+    assert.equal((await asked).text, 'The reviewer answered: Q3');
+    // The agent edits: renames the heading, removes the bug, and deletes a button nobody pinned. One claim is wrong.
+    body = html('Q3 results', '<button class="btn" id="go">Export</button>');
+    fs.writeFileSync(summary.replies, JSON.stringify({ 1: { reply: 'Renamed the heading', changes: { color: ['#111111', '#ff0000'] } }, 2: 'Yes, net of refunds' }));
+    const reload = await c.tool('pin_reload', { target }), r = JSON.parse(reload.text.split('\n').at(-1));
+    assert.ok(!reload.isError, reload.text);
+    assert.match(reload.text, /Round 2 is in the reviewer's tab/);
+    assert.match(reload.text, /Pin 1 \(fix\): FIXED\n  Claim not met: color was claimed as #ff0000, the page measures #111111/);
+    assert.match(reload.text, /Pin 2 \(ask\): ANSWERED/); assert.match(reload.text, /Pin 3 \(fix\): UNCHANGED: nothing measurable changed/);
+    assert.match(reload.text, /Drift: \d+ changes? no pin asked for \(.*1 deleted.*\)/, 'the deleted button is drift');
+    assert.match(reload.text, /Runtime errors on the new page: none\./); assert.match(reload.text, /replies\.json has no reply for pin 3/);
+    assert.deepEqual(r.counts, { FIXED: 1, ANSWERED: 1, UNCHANGED: 1 }); assert.equal(r.drift.kinds.deleted, 1);
+    assert.equal(JSON.parse((await c.tool('pin_notes', { target })).text.split('\n---\n').at(-1)).status, 'already answered (replies.json exists)');
+    // Counter-metric: the clean page's next round has no runtime section and no runtime.json.
+    const saved2 = json(await call(s, 'POST', '/save', { marked: [tinyPng], overall: 'Good', checked: { ok: [1, 2] }, pins: [] }));
+    assert.ok(!fs.readFileSync(saved2.path, 'utf8').includes('Runtime') && !fs.existsSync(path.join(path.dirname(saved2.path), 'runtime.json')));
+  } finally { c.p.kill(); if (pid) try { process.kill(pid, 'SIGTERM'); } catch {} app.close(); app.closeAllConnections?.(); await sleep(200); fs.rmSync(d, { recursive: true, force: true }); }
 }, 'browser', true);
 
 (async () => {

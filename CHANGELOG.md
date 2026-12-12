@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased (1.0.5a, engine and agent side)
+
+### Added
+- `pin mcp`: an MCP server on stdin and stdout with five tools (`pin_open`, `pin_notes`, `pin_notify`, `pin_ask`, `pin_reload`). No new dependencies. `pin_reload` returns how each pin of the last round measured.
+- Runtime errors in the notes: console errors, uncaught exceptions, failed requests and HTTP answers of 400 or more, from the capture and from USE mode. Two lines in `notes.md`, the full log in `runtime.json`. A clean page adds nothing. Secrets are blanked.
+- Each pin block says the view (width, colour scheme, theme) and the design tokens the element's CSS reads. React dev builds add where the JSX was written.
+- `--reload --json` and `POST /reload` return the measured results, drift counts by kind and runtime errors of the new round.
+- `npm run qa` checks what Send posts against `notes.md` and `pins.json`. CI runs it.
+
+### Fixed
+- The drift radar now flags deleted elements. Before, it only looked at boxes that still existed.
+- A note cut for length can no longer end in half an emoji.
+- No field can push a pin block past 1.5 KB. Before, a long source name or route did.
+- A note can no longer add a fake `## Pin` heading to `notes.md`.
+- A PNG with a cut-short header returns "unknown picture". Before, it threw.
+- A pin in the middle of a wide element with no class or id now follows that element after its text is rewritten. Before, it moved to a neighbour, and the agent's claims for it were not checked.
+
 ## 0.3.0 (12 December 2026)
 
 ### Added

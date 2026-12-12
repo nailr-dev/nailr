@@ -6,13 +6,14 @@ const crypto = require('crypto'), { execFileSync } = require('child_process');
 const { openUrl, readClipboardText, readClipboardPng } = require('./lib/platform');
 const D = require('./lib/diff'), F = require('./lib/format'), C = require('./lib/capture'), S = require('./lib/suggest'), CFG = require('./lib/config'), A = require('./lib/agent'), SH = require('./lib/share'), X = require('./lib/facts'), MK = require('./lib/mark'), { decodePng } = require('./lib/png');
 
-const USAGE = `usage: pin <what | doctor | init | tui> [--wait] [--stay] [--watch] [--json] [--no-open] [--mobile | --width=390] [--lint] [--live [--fresh-profile]]
+const USAGE = `usage: pin <what | doctor | init | tui | mcp> [--wait] [--stay] [--watch] [--json] [--no-open] [--mobile | --width=390] [--lint] [--live [--fresh-profile]]
   what: a file (html, md, txt, code, csv, json, pdf, docx, rtf, png, jpg, webp, gif, svg),
         a local address (http://localhost:3000/page),
         --paste (text or picture on the clipboard), or - (text piped in)
   doctor: check Node, Chromium browser, skins, macros, config, and optional helpers
   init: scaffold a pin.config.json in the current directory for custom skins, lint rules, macros, and plugins
   tui [what] [--spec]: open the 60fps @json-render/tui terminal mission control (or print its JSON spec)
+  mcp: run as an MCP server on stdin/stdout, so a coding agent drives the review loop with tools (pin_open, pin_notes, pin_notify, pin_ask, pin_reload)
   --wait: exit once the pins are sent and print them, so the agent that started this gets them back
   --stay: keep the local server alive after Send with a warm browser so the agent can push live progress and hot-reload Round N+1
   --watch: imply --stay and auto-recapture whenever the reviewed file changes on disk
@@ -48,6 +49,9 @@ if (target === 'tui') {
     .catch(e => fail('TUI failed (requires Node >= 24 and @json-render/tui): ' + e.message));
   return;
 }
+
+// Subcommand: `pin mcp` -> MCP server on stdin/stdout (lib/mcp.js). It starts and talks to --stay sessions like the bridge flags do.
+if (target === 'mcp') { require('./lib/mcp').serve({ pinJs: __filename }); return; }
 
 // Subcommand: `pin doctor [--json]`
 if (target === 'doctor') {
@@ -288,7 +292,7 @@ const macros = () => {
 };
 
 (async () => {
-  let pages = [], route = '', lintList = [], hash = '', timing = null, decoded = new Map();
+  let pages = [], route = '', lintList = [], hash = '', timing = null, decoded = new Map(), runtime = [], view = null;
   let all = [], lastR = null, lastDir = null, ledger = [], last = null, replyWarning = '', unrequested = [], hasOldPages = false, history = [];
   let agentState = { step: '', phase: 'idle', suggest: [], steps: [], files: [] };
   const sseClients = new Set();
@@ -300,7 +304,7 @@ const macros = () => {
   setInterval(() => { for (const c of sseClients) try { c.write(': ping\n\n'); } catch { sseClients.delete(c); } }, 15000).unref();
 
   const pixAt = (i, rect) => { if (!decoded.has(i)) decoded.set(i, pages[i]?.type === 'image/png' ? decodePng(pages[i].data) : null); return D.pixOf(decoded.get(i), rect); };
-  const elementOf = p => { const b = D.primaryBox(pages[p.page]?.boxes || [], p); return b?.tag ? { tag: b.tag, cls: b.cls, attrs: b.attrs, component: b.component || '', css: b.css } : null; };
+  const elementOf = p => { const b = D.primaryBox(pages[p.page]?.boxes || [], p); return b?.tag ? { tag: b.tag, cls: b.cls, attrs: b.attrs, component: b.component || '', css: b.css, tokens: b.tokens } : null; };
   const oldPage = i => lastDir && [`page-${i + 1}.png`, `marked-page-${i + 1}.png`].map(f => path.join(lastDir, f)).find(f => fs.existsSync(f));
   const labelOf = o => (o.originRound === lastR?.round ? String(o.origN) : `round ${o.originRound} pin ${o.origN}`);
   const r4 = v => +(+v).toFixed(4);
@@ -322,6 +326,7 @@ const macros = () => {
   async function loadState(given) {
     const res = await render(given);
     pages = res.pages; route = res.route || ''; lintList = res.lint || []; timing = res.timing || null;
+    runtime = res.runtime || []; view = res.view || null;   // what went wrong while the page loaded or was used, and the state it was seen in
     hash = D.roundHash(pages);
     decoded = new Map();
     all = rounds().map(d => ({ d, j: readJson(path.join(store, d, 'pins.json')) })).filter(r => r.j?.pins).map(r => ({ ...r.j, src: r.d }));
@@ -390,7 +395,7 @@ const macros = () => {
         };
       });
       return {
-        n, kind: p.kind, note: p.note, ref, element: elementOf(p), route, extraTargets,
+        n, kind: p.kind, note: p.note, ref, element: elementOf(p), route, view: F.viewLine(view), extraTargets,
         followUp: old && { label: labelOf(old), note: old.note, reply: old.reply },
         source: lines.length ? `${from === to ? `line ${from}` : `lines ${from} to ${to}`} of ${path.basename(file)}` : '',
         under: boxes, near,
@@ -401,7 +406,10 @@ const macros = () => {
     const carried = D.settleLedger(ledger, checked, pins, pages);
     const ok = new Set(checked.ok || []), re = new Set(pins.map(p => p.from).filter(Boolean)), pick = f => ledger.filter(f).map(labelOf);
     const ctxItems = readContextItems();
+    // Runtime errors go in a file of their own, with a two-line pointer in notes.md. A clean page writes neither.
+    if (runtime.length) fs.writeFileSync(`${dir}/runtime.json`, JSON.stringify({ target: file || target, route, round, events: runtime }, null, 2));
     const md = F.formatNotesMd({
+      runtime, runtimePath: path.join(dir, 'runtime.json'),
       ask: stay && A.runner(__filename, home) ? `node ${A.runner(__filename, home)} --ask ${A.sh(file || target)} "<question>" --pin=<n> --choice="<option>"` : '',   // same text as the started agent's permission rule
       rulesPath: rulesFile, rulesCount: F.readRules(rulesFile).length,
       title: file || target, round, overall, pins: blocks, again, repliesPath: path.join(dir, 'replies.json'),
@@ -661,7 +669,9 @@ const macros = () => {
     if (u.pathname === '/reload') return body(async () => {
       try {
         await reloadRound();
-        send('application/json', JSON.stringify({ ok: true, round: rounds().length + 1, hash, timing }));
+        // How the round landed, in the review queue's words, for the agent that asked (pin_reload, --reload --json).
+        const landed = X.roundResults(ledger.map(o => ({ ...o, label: labelOf(o), claims: evidence(o).claims })), unrequested);
+        send('application/json', JSON.stringify({ ok: true, round: rounds().length + 1, hash, timing, ...landed, replyWarning, runtime: F.runtimeSummary(runtime) }));
       } catch (e) { res.writeHead(500); res.end(e.message); }
     });
     if (u.pathname === '/save') return body(d => {
