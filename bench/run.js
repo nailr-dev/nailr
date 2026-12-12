@@ -266,6 +266,16 @@ test('capture: a browser that never opens a tab is dropped, and the capture runs
   } finally { if (was === undefined) delete process.env.PIN_TAB_MS; else process.env.PIN_TAB_MS = was; }
 }, 'browser');
 
+test('capture: a page that draws its content after load (a dev-server SPA) is read once it has drawn', async () => {
+  const d = tmpdir(), f = path.join(d, 'late.html');
+  fs.writeFileSync(f, `<!doctype html><div id="root"></div><script>addEventListener('load', () => setTimeout(() => { root.innerHTML = '<h1>Pricing</h1><button class="buy">Buy now</button>'; }, 300));</script>`);
+  try {
+    const { pages } = await C.capture({ url: 'file://' + f, width: 1100, browser });
+    const texts = pages.flatMap(p => p.boxes).map(b => b.text);
+    assert.ok(texts.includes('Buy now') && texts.includes('Pricing'), `read before the app drew: ${JSON.stringify(texts)}`);
+  } finally { fs.rmSync(d, { recursive: true, force: true }); }
+}, 'browser');
+
 // ---------- browser: the real server, two rounds ----------
 function startPin(file, extra = []) {
   return new Promise((resolve, reject) => {
@@ -636,6 +646,8 @@ test('pin.js --stay bridge: --notify streams steps/files/suggest and --reload ho
     assert.equal(info1.agentState.files[0].add, 12);
     assert.ok(info1.suggestions.length > 0);
     // Verify /save in --stay points `again` at --reload and names context file
+    const odd = await call(s, 'POST', '/save', { marked: [tinyPng], overall: '', checked: {}, pins: [{ page: 0, kind: 'explain', note: 'Why?', x: 0.1, y: 0.05, w: 0, h: 0, crop: tinyPng }] });
+    assert.equal(odd.status, 400, 'an unknown pin kind must be refused, not sent as FIX');
     const saved = json(await call(s, 'POST', '/save', { marked: [tinyPng], overall: '', checked: {}, pins: [{ page: 0, kind: 'fix', note: 'Make the heading bigger', x: 0.1, y: 0.05, w: 0, h: 0, crop: tinyPng }] }));
     const savedMd = fs.readFileSync(saved.path, 'utf8');
     assert.match(savedMd, /--reload/);

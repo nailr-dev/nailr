@@ -27,8 +27,8 @@ const settled = pg => pg.waitForFunction(() => !document.querySelector('#status 
   fs.writeFileSync(path.join(bin, 'claude'), `#!/bin/sh\necho "ARGV: $@"\nsleep 0.6\n"${process.execPath}" "${pinJs}" --notify "${file}" "Shortened the headline" --phase=editing --pin=1\nsleep 0.8\n"${process.execPath}" -e "const fs=require('fs'),f=process.argv[1];fs.writeFileSync(f,fs.readFileSync(f,'utf8').replace(/<h1>[^<]*<\\/h1>/,'<h1>Q3 in short</h1>'))" "${file}"\nsleep 0.3\n`, { mode: 0o755 });
   const env = { ...process.env, HOME: path.join(tmp, 'home'), USERPROFILE: path.join(tmp, 'home'), PATH: bin + path.delimiter + process.env.PATH };
   const notify = (...a) => execFileSync(process.execPath, [pinJs, '--notify', file, ...a], { cwd: tmp, env });
-  const start = () => new Promise((resolve, reject) => {
-    const p = spawn(process.execPath, [pinJs, file, '--stay', '--no-open'], { cwd: tmp, env, stdio: ['ignore', 'pipe', 'pipe'] });
+  const start = (f = file) => new Promise((resolve, reject) => {
+    const p = spawn(process.execPath, [pinJs, f, '--stay', '--no-open'], { cwd: tmp, env, stdio: ['ignore', 'pipe', 'pipe'] });
     let out = ''; const t = setTimeout(() => { p.kill(); reject(new Error('server did not start: ' + out)); }, 15000);
     p.stdout.on('data', c => { out += c; const m = out.match(/http:\/\/127\.0\.0\.1:\d+\/\?t=[a-f0-9]+/); if (m) { clearTimeout(t); resolve({ p, url: m[0] }); } });
   });
@@ -100,10 +100,21 @@ const settled = pg => pg.waitForFunction(() => !document.querySelector('#status 
       for (const [x, y] of [[.66, .3], [.665, .305]]) { await cp.mouse.click(b.x + b.width * x, b.y + b.width * y); await cp.waitForSelector('#pop.on'); await cp.fill('#pop textarea', 'Twin ' + x); await cp.keyboard.press('Escape'); await sleep(200); }
       const twins = await cp.evaluate(() => [...document.querySelectorAll('.pin:not(.old)')].filter(n => /^0[23]$/.test(n.textContent)).sort((a, z) => a.getBoundingClientRect().left - z.getBoundingClientRect().left).map(n => n.textContent));
       assert.deepEqual(twins, ['02', '03'], `badges on one element read ${twins.join(' ')}`);
+      // Packed targets (the $2.8M label sits about 5px over its bar): one frame round both, one cable, the badge outside.
+      await cp.keyboard.press('Escape'); await sleep(150);
+      const [lab, bar] = await cp.evaluate(() => [boxes[0].find(q => q[4] === 'text' && q[0] > .6 && q[1] < .3), boxes[0].find(q => q[4] === 'rect' && q[0] > .6)]);
+      await cp.mouse.click(b.x + b.width * (lab[0] + lab[2] / 2), b.y + b.height * (lab[1] + lab[3] / 2)); await cp.waitForSelector('#pop.on'); await cp.fill('#pop textarea', 'Packed');
+      await cp.keyboard.down('Shift'); await cp.mouse.click(b.x + b.width * (bar[0] + bar[2] * .2), b.y + b.height * (bar[1] + bar[3] * .9)); await cp.keyboard.up('Shift'); await sleep(500); await shot(cp, 'packed');
+      const pk = await cp.evaluate(() => ({ group: document.querySelectorAll('.wash.group').length, strips: document.querySelectorAll('.wires path.w-line').length }));
+      assert.equal(pk.group, 1, 'two packed targets got no group frame'); assert.equal(pk.strips, 1, `two packed targets drew ${pk.strips} cables, expected 1`);
+      await cp.keyboard.press('Escape'); await sleep(300);
+      const cover = await cp.evaluate(() => { const g = document.querySelector('.wash.group').getBoundingClientRect(), m = [...document.querySelectorAll('.pin')].find(n => /×2/.test(n.textContent) && n.textContent.startsWith('04')).getBoundingClientRect();
+        return m.right > g.left && m.left < g.right && m.bottom > g.top && m.top < g.bottom; });
+      assert.ok(!cover, 'the badge of a packed group sits on the group');
       // Closing this second tab says goodbye to the server. The first tab is still open, so the server must keep running.
       await cp.context().close(); await sleep(4600);
       assert.equal((await fetch(srv.url.replace('/?', '/info?'))).status, 200, 'closing one of two tabs stopped the server');
-      return `${w.strips} cables, ${w.ports} ports, ${lit.n} spots lit`;
+      return `${w.strips} cables, ${w.ports} ports, ${lit.n} spots lit, packed pair: 1 frame, 1 cable`;
     });
 
     await check('Send · badges fly to the companion, then the card docks and the page makes room', async () => {
@@ -298,6 +309,40 @@ const settled = pg => pg.waitForFunction(() => !document.querySelector('#status 
       const pf = path.join(tmp, 'home', '.pin-quiver', 'prefs.json'); fs.writeFileSync(pf, JSON.stringify({ ...JSON.parse(fs.readFileSync(pf, 'utf8')), skin: 'alabaster' }));
       pg = await open(browser, srv.url); assert.ok(await pg.$eval('html', n => n.classList.contains('light')), 'the saved Paper skin did not apply'); await pg.context().close();
       return 'stand-in agent ran, round 2 loaded, saved skin applied';
+    });
+
+    await check('USE · the live app streams into the tab, clicks and keys reach it, PIN reads that state and notes move with it', async () => {
+      // A small app with a hidden panel and a text field, so the read page shows that the clicks and keys arrived.
+      const app = path.join(tmp, 'app.html');
+      fs.writeFileSync(app, `<!doctype html><meta charset="utf-8"><style>body{font:16px system-ui;margin:40px}button,input{font:inherit;padding:8px}#panel{margin-top:16px;padding:16px;background:#eef}</style>
+<h1>Settings</h1><button id="b" onclick="document.getElementById('panel').hidden=false">Open panel</button>
+<section id="panel" hidden><input id="i" aria-label="Name" oninput="document.getElementById('o').textContent=this.value"><output id="o"></output></section>`);
+      await pg.context().close().catch(() => {}); srv.p.kill('SIGTERM'); await sleep(300); srv = await start(app);
+      pg = await open(browser, srv.url);
+      assert.ok(await pg.isVisible('#sw'), 'the PIN / USE switch is hidden for an .html file');
+      const bp = await pg.locator('#paper').boundingBox();
+      await pg.mouse.click(bp.x + bp.width * .1, bp.y + 50); await pg.waitForSelector('#pop.on'); await pg.fill('#pop textarea', 'Bigger title'); await pg.keyboard.press('Escape'); await sleep(600);
+      await pg.keyboard.press('u');
+      await pg.waitForFunction(() => document.body.classList.contains('using') && document.querySelector('#use-img').naturalWidth > 0, null, { timeout: 10000 });
+      assert.ok(!(await pg.isVisible('#paper')), 'notes and the picture stay on screen in USE');
+      await settled(pg); assert.match((await pg.textContent('#status')).trim(), /Using the app/);
+      assert.equal(await pg.getAttribute('#sw-use', 'aria-pressed'), 'true');
+      await shot(pg, 'use');
+      // The app is 1100px wide; the tab shows it smaller, so clicks are scaled back.
+      const ib = await pg.locator('#use-img').boundingBox(), k = ib.width / 1100;
+      await pg.mouse.click(ib.x + 80 * k, ib.y + 118 * k); await sleep(400);
+      await pg.mouse.click(ib.x + 120 * k, ib.y + 186 * k); await pg.keyboard.type('Ada'); await sleep(600); await shot(pg, 'use-typed');
+      const reloaded = pg.waitForEvent('load', { timeout: 30000 });
+      await pg.click('#sw-pin');
+      await reloaded; await pg.waitForSelector('#paper.in'); await settled(pg);
+      const st = (await pg.textContent('#status')).trim();
+      assert.match(st, /Snapped\. 1 note moved with its element\./);
+      const tags = await pg.evaluate(() => boxes[0].map(b => b[4]));
+      assert.ok(tags.includes('input'), 'the click did not open the panel in the app: ' + tags.join(','));
+      assert.ok(tags.includes('output'), 'the typed text did not reach the app: ' + tags.join(','));
+      assert.ok(!(await pg.evaluate(() => document.body.classList.contains('using'))), 'the tab came back in USE');
+      await pg.context().close();
+      return st;
     });
 
     await check('Reduced motion · no flight, no beams, the card still opens', async () => {

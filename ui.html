@@ -157,6 +157,17 @@ textarea { font:inherit; color:inherit; }
 .light #fx-glow { display:none; }
 #paper { position:relative; width:calc(var(--pw, 760px) * var(--zoom, 1)); max-width:100%; margin:0 auto; opacity:0; transition:--f 220ms var(--ease), opacity var(--t-in) var(--ease); }
 #paper.in { opacity:1; }
+/* PIN / USE. USE shows the live app; its frame is cyan and glows, because it is live. */
+#sw { display:flex; width:calc(var(--pw, 760px) * var(--zoom, 1)); max-width:100%; margin:0 auto 8px; }
+#sw button { padding:6px 12px; border:1px solid var(--hair); background:none; color:var(--ink-3); font:600 10.5px/1 var(--mono); letter-spacing:.06em; cursor:pointer; transition:color var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease); }
+#sw button:first-child { border-radius:2px 0 0 2px; } #sw button + button { border-left:0; border-radius:0 2px 2px 0; }
+#sw button[aria-pressed="true"] { color:var(--ink); box-shadow:inset 0 -2px 0 var(--ink); }
+#sw #sw-use[aria-pressed="true"] { color:var(--cyan); box-shadow:inset 0 -2px 0 var(--cyan); }
+#sw[aria-busy="true"] button { cursor:progress; }
+#use { position:relative; width:calc(var(--pw, 760px) * var(--zoom, 1)); max-width:100%; min-height:200px; margin:0 auto; background:var(--paper); outline:0; box-shadow:0 0 0 1px var(--cyan), 0 0 12px color-mix(in srgb, var(--cyan) 35%, transparent); }
+#use img { display:block; width:100%; user-select:none; -webkit-user-drag:none; }
+#use img:not([src]) { display:none; }
+body.using #paper, body.using .wires { display:none; }
 #paper.drag { transition:none; }
 .sheet { position:relative; margin-bottom:24px; background:#fff; border-radius:3px; box-shadow:var(--sheet-shadow); user-select:none; -webkit-user-select:none; touch-action:pan-x pan-y pinch-zoom; }
 .sheet.joined { margin-bottom:0; }
@@ -170,6 +181,8 @@ textarea { font:inherit; color:inherit; }
 .wash.broken, .wash.old.broken, .wash.old.broken.sel { --c:var(--alarm); background:color-mix(in srgb, var(--alarm) 10%, transparent); box-shadow:inset 0 0 0 1.25px var(--alarm); }
 .wash.ok { opacity:.28; }
 .wash.extra { opacity:.52; }
+.wash.group, .wash.group.lit { background:none; box-shadow:inset 0 0 0 1px var(--c); }
+.wash.group:not(.sel):not(.peek):not(.lit) { opacity:.52; }
 .wash.extra.sel, .wash.extra.peek { opacity:1; background:color-mix(in srgb, var(--c) 12%, transparent); box-shadow:inset 0 0 0 1.25px var(--c); }
 .wash.extra.sel .c, .wash.extra.peek .c { opacity:1; transform:none; }
 /* A hovered note lights its spots: a flat plane with a slight gradient in the kind colour, a white line set 3px in,
@@ -809,7 +822,7 @@ textarea { font:inherit; color:inherit; }
     </div>
   </header>
 
-  <main id="canvas"><div id="stage"><div id="paper"></div></div></main>
+  <main id="canvas"><div id="stage"><div id="sw" role="group" aria-label="Mode" hidden><button type="button" id="sw-pin" aria-pressed="true" title="Pin notes on a picture of the page (P)">PIN</button><button type="button" id="sw-use" aria-pressed="false" title="Use the live app: click, type, scroll (U)">USE</button></div><div id="use" tabindex="0" aria-label="The app, live. Clicks and keys go to it." hidden><img id="use-img" alt="" draggable="false"></div><div id="paper"></div></div></main>
   <div id="acc" role="group" aria-label="Last round's results" hidden><i class="rc-nd" style="left:0;top:0"></i><i class="rc-nd" style="left:100%;top:0"></i><i class="rc-nd" style="left:0;top:100%"></i><i class="rc-nd" style="left:100%;top:100%"></i><span class="tag cy" id="acc-r">R2</span><span class="h-kv" id="acc-kv"></span><button class="btn" id="acc-go" type="button"></button><button class="btn" id="acc-one" type="button" title="Open the first pin that is not checked">One by one</button></div>
   <div id="blink-hud" aria-live="polite"><i class="dot"></i><span id="blink-lab">Round 1</span><kbd>Space</kbd></div>
   <div id="toast" role="status" aria-live="polite" hidden><span id="toast-msg">Note deleted</span><button class="btn pri" id="toast-undo" type="button">Undo</button><kbd id="toast-key">⌘Z</kbd></div>
@@ -926,6 +939,7 @@ const pins = [];
 let old = [];
 let kind = 'fix', sheets = [], boxes = [], current = null, overall = '', info = {}, waiting = false, sent = false, down = false;
 let mode = null;
+let using = false;      // USE: the live app is on screen instead of the picture
 let rules = 0, wipe = false, wipeF = .5, diff = false, diffOpenedWipe = false, blinking = false, zoom = 1, skin = 'default', notices = [], lastSave = null, peek = null, popRaf = 0, histOpen = false, popDragged = false;
 let listFilter = 'all', lastDeleted = null, toastTimer = null, keysOpen = false, hovers = [], wireSvgs = [], sending = false, sentAt = 0, workTimer = null;
 let rcTab = 'next', agentStep = '', agentPhase = 'reading', agentSuggest = [], agentSteps = [], agentFiles = [], agentPin = 0;
@@ -966,6 +980,20 @@ function under(page, x, y) {
 }
 const spotAt = (page, t) => (t.w ? t : under(page, t.x, t.y));
 const spot = p => spotAt(p.page, p);
+// Targets closer than 24px to each other are one group: one frame round them all, one cable to that frame, and the
+// badge outside it. Returns the group box (sheet fractions, 6px padding) or null when the targets are far apart.
+function packOf(p) {
+  const sheet = sheets[p.page], W = sheet?.clientWidth, H = sheet?.clientHeight;
+  if (!p.extra?.length || !W || !H) return null;
+  const bs = [p, ...p.extra].map(t => spotAt(p.page, t)).map(b => b && { x:b.x * W, y:b.y * H, r:(b.x + b.w) * W, b:(b.y + b.h) * H });
+  if (bs.some(b => !b)) return null;
+  const near = (a, z) => Math.hypot(Math.max(0, a.x - z.r, z.x - a.r), Math.max(0, a.y - z.b, z.y - a.b)) < 24;
+  const seen = new Set([0]), todo = [0];
+  while (todo.length) { const i = todo.pop(); bs.forEach((b, j) => { if (!seen.has(j) && near(bs[i], b)) { seen.add(j); todo.push(j); } }); }
+  if (seen.size < bs.length) return null;
+  const x = Math.min(...bs.map(b => b.x)) - 6, y = Math.min(...bs.map(b => b.y)) - 6, r = Math.max(...bs.map(b => b.r)) + 6, b = Math.max(...bs.map(b => b.b)) + 6;
+  return { x:x / W, y:y / H, w:(r - x) / W, h:(b - y) / H };
+}
 function sameTarget(page, a, b) {
   const ba = spotAt(page, a), bb = spotAt(page, b);
   if (ba && bb) return Math.abs(ba.x - bb.x) < .005 && Math.abs(ba.y - bb.y) < .005 && Math.abs(ba.w - bb.w) < .005 && Math.abs(ba.h - bb.h) < .005;
@@ -1290,10 +1318,11 @@ function drawWires() {
   if (!sr.width || !sr.height) return;
   const col = live(active) ? `var(--${active.kind})` : (active.keepBroken ? 'var(--alarm)' : 'var(--cyan)');
   svg.style.setProperty('--c', col);
-  const tgs = [active, ...active.extra].map(t => spotAt(active.page, t) || t);
+  const grp = packOf(active), tgs = grp ? [grp] : [active, ...active.extra].map(t => spotAt(active.page, t) || t);
   const pts = tgs.map(b => ({ x:(b.x + (b.w || 0) / 2) * sr.width, y:(b.y + (b.h || 0) / 2) * sr.height }));
   const pop = $('#pop'), pr = pop.getBoundingClientRect();
   let docked = active === current && live(active) && mode === 'pin' && !pop.hidden && !narrow.matches && pr.width > 0;
+  if (grp && !docked) { wireKey = ''; return; }                          // a packed group wears its badge beside it: no cable needed
   const box = { l: pr.left - sr.left, t: pr.top - sr.top, r: pr.right - sr.left, b: pr.bottom - sr.top };
   const cen = { x: pts.reduce((a, p) => a + p.x, 0) / pts.length, y: pts.reduce((a, p) => a + p.y, 0) / pts.length };
   const q = { x: Math.min(box.r, Math.max(box.l, cen.x)), y: Math.min(box.b, Math.max(box.t, cen.y)) };
@@ -1332,7 +1361,7 @@ function drawWires() {
       + `<path class="w-pulse" data-l="24" stroke-width="3.6" d="${k.d}"/><path class="w-pulse" data-l="12" stroke-width="3.6" d="${k.d}"/>`
       + `${port}<rect class="w-end" x="${f(e.x - 3.5)}" y="${f(e.y - 3.5)}" width="7" height="7"/><rect class="w-hole" x="${f(e.x - 1.5)}" y="${f(e.y - 1.5)}" width="3" height="3"/>`;
   });
-  const key = `${pins.indexOf(active)}:${active.kind}:${pts.length}:${docked}`;
+  const key = `${pins.indexOf(active)}:${active.kind}:${pts.length}:${docked}:${!!grp}`;
   svg.classList.toggle('still', key === wireKey);                        // redraws on scroll or drag must not replay the draw-in
   wireKey = key;
   svg.innerHTML = out;
@@ -1388,7 +1417,7 @@ function draw(fresh) {
   const taken = {}, rightAligned = {};
   const put = (p, label, look, text) => {
     const sheet = sheets[p.page]; if (!sheet) return;
-    const box = spot(p), sel = p === current ? ' sel' : '', o = box || p, key = [p.page, o.x, o.y].join();
+    const box = spot(p), grp = box && p.state !== 'ok' ? packOf(p) : null, sel = p === current ? ' sel' : '', o = box || p, key = [p.page, o.x, o.y].join();
     let wash = null;
     const isOld = look.startsWith('old'), verdict = isOld ? verdictOf(p) : '', nil = /^(UN|NO|CH)/.test(verdict) ? ' nil' : '', liveCls = p === livePin ? ' live' : '';
     const wt = lateLand.has(p) ? ' wait' : '', bare = isOld && (landing || wt);   // not landed yet: frame lines to draw, no result word
@@ -1404,12 +1433,13 @@ function draw(fresh) {
     if (p.state === 'ok') { if (box) { b.style.left = pct(box.x); b.style.top = pct(box.y); } }   // accepted: one square on the corner of its element
     else if (box) {
       // A badge never covers the element under review, and it takes the first spot that covers no other element.
-      const sp = badgeSpot(p.page, box, sw, sheet, isOld);
-      b.style.left = pct(box.x + box.w * sp.ax); b.style.top = pct(box.y + box.h * sp.ay); b.style.marginLeft = sp.ml + (sp.ml < 0 ? -off : off) + 'px'; b.style.marginTop = sp.mt + 'px';
+      const at = grp || box, sp = badgeSpot(p.page, at, sw, sheet, isOld);     // a packed group: the badge goes outside the whole group
+      b.style.left = pct(at.x + at.w * sp.ax); b.style.top = pct(at.y + at.h * sp.ay); b.style.marginLeft = sp.ml + (sp.ml < 0 ? -off : off) + 'px'; b.style.marginTop = sp.mt + 'px';
       if (sp.ml < 0) (rightAligned[key + sp.ax + sp.ay + sp.mt] ||= []).push({ b, sw, r: sp.ml + sw });
     } else b.style.marginLeft = -(sw / 2) + off + 'px';
     sheet.append(b);
     const extraNodes = [];
+    if (grp) { const gw = el('div', `wash group ${look}${sel}`); gw.innerHTML = CORNERS; place(gw, grp); sheet.append(gw); extraNodes.push(gw); }
     (p.extra || []).forEach(ex => {
       const eb = spotAt(p.page, ex);
       if (eb) {
@@ -1872,9 +1902,51 @@ function link() {
   SignalStrip.stop();
   const conn = demo ? 'Demo · Click anywhere to pin' : down ? 'Disconnected' : sent ? 'Saved · Paste path into your agent' : waiting ? 'Agent waiting · Click anywhere to pin' : 'Click or drag to pin';
   if (landMsg && !first) { s.innerHTML = landMsg; s.title = ''; s.className = ''; return; }
-  const text = first ? first.text : conn;
+  const text = using && !first?.alarm ? 'Using the app. Switch to PIN to capture this state.' : first ? first.text : conn;
   if (!s.firstElementChild?.classList.contains('st-line')) s.innerHTML = '<span class="st-line"></span>';
   decode(s.firstElementChild, text, dots(text)); s.title = text; s.className = down || first?.alarm ? 'alarm' : '';
+}
+
+// PIN / USE. USE runs the app in Pin Quiver's own browser and shows it here as live frames. Clicks, keys, the wheel and
+// paste go back to it in order. Switching to PIN saves the unsent notes first, then the server reads that exact state as
+// this round's page and the tab reloads; the notes move with their elements.
+let useBusy = false, useOut = [], useSending = false;
+function swShow() { $('#sw-pin').setAttribute('aria-pressed', String(!using)); $('#sw-use').setAttribute('aria-pressed', String(using)); $('#sw').setAttribute('aria-busy', String(useBusy)); }
+async function setUse(on) {
+  if (on === using || useBusy || demo || !info.canUse) return;
+  useBusy = true; swShow();
+  try {
+    if (on) {
+      if (mode) closePop(false);
+      const r = $('#paper').getBoundingClientRect(), w = r.width || 760, h = Math.round(Math.max(300, ($('#canvas').clientHeight - 60) * (info.width || 1100) / w));
+      $('#use').style.aspectRatio = `${info.width || 1100} / ${h}`;
+      await call('/use', { on:true, h });
+      using = true; document.body.classList.add('using'); $('#use').hidden = false; $('#use').focus(); $('#canvas').scrollTop = 0;
+    } else {
+      clearTimeout(timer); await call('/draft', { pins:plain(), overall, ghosts:ghosts() });
+      notice('Reading the app as it is now…');
+      await call('/use', { on:false });                                   // the server sends a reload when the new page is ready
+    }
+  } catch (e) { notice(e.message || 'The app did not start.', true); }
+  finally { useBusy = false; swShow(); link(); }
+}
+$('#sw-pin').onclick = () => setUse(false);
+$('#sw-use').onclick = () => setUse(true);
+{
+  const box = $('#use'), img = $('#use-img');
+  const at = e => { const r = img.getBoundingClientRect(), k = (info.width || 1100) / (r.width || 1); return { x:Math.round((e.clientX - r.left) * k), y:Math.round((e.clientY - r.top) * k) }; };
+  const flush = async () => { if (useSending) return; useSending = true; while (useOut.length) { const batch = useOut.splice(0); try { await call('/use/input', batch); } catch { useOut.length = 0; } } useSending = false; };
+  const put = ev => { const last = useOut.at(-1); if (ev.t === 'move' && last?.t === 'move') useOut[useOut.length - 1] = ev; else useOut.push(ev); flush(); };
+  img.addEventListener('pointerdown', e => { e.preventDefault(); box.focus(); img.setPointerCapture(e.pointerId); put({ t:'down', ...at(e), b:e.button, c:e.detail }); });
+  img.addEventListener('pointerup', e => put({ t:'up', ...at(e), b:e.button, c:e.detail }));
+  img.addEventListener('pointermove', e => put({ t:'move', ...at(e) }));
+  img.addEventListener('contextmenu', e => e.preventDefault());
+  img.addEventListener('wheel', e => { e.preventDefault(); const m = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 800 : 1; put({ t:'wheel', ...at(e), dx:e.deltaX * m, dy:e.deltaY * m }); }, { passive:false });
+  // Keys go to the app while it has focus. Paste goes as text. Click outside the app, then P or the switch, to leave.
+  const isPaste = e => (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'v';
+  box.addEventListener('keydown', e => { if (!using) return; e.stopPropagation(); if (isPaste(e)) return; e.preventDefault(); put({ t:'kd', k:e.key }); });
+  box.addEventListener('keyup', e => { if (!using) return; e.stopPropagation(); if (isPaste(e)) return; e.preventDefault(); put({ t:'ku', k:e.key }); });
+  box.addEventListener('paste', e => { if (!using) return; e.preventDefault(); const s = e.clipboardData?.getData('text/plain'); if (s) put({ t:'text', s }); });
 }
 
 const step = d => { const all = order(); if (all.length) select(all[(all.indexOf(current) + d + all.length) % all.length], true); };
@@ -2177,7 +2249,9 @@ addEventListener('keydown', e => {
     n:() => openList(), h:() => toggleHist(), t:() => $('#t-skin').click(), g:() => toggleAgent(), e:() => toggleShare(),
     escape:() => { if (histOpen) toggleHist(false); else if (mode) closePop(true); },
     backspace:() => live(current) && e.target.tagName !== 'BUTTON' && remove(current), delete:() => live(current) && e.target.tagName !== 'BUTTON' && remove(current),
+    u:() => setUse(true),
     p:() => {
+      if (using) return setUse(false);
       if (!sheets.length) return;
       const y = innerHeight / 2;
       let i = sheets.findIndex(s => { const r = s.getBoundingClientRect(); return r.top <= y && r.bottom >= y; });
@@ -3186,7 +3260,10 @@ const Demo = (() => {
           if (agentAsk && $('#receipt').hidden && sent && lastSave) receipt(lastSave.path, lastSave.line, false);   // the agent is blocked: bring the question to the reviewer
           else if (!$('#receipt').hidden && waiting) { renderFlow(); renderTray(); }
           renderAsk(); link();
+        } else if (d.type === 'frame') {
+          $('#use-img').src = 'data:image/jpeg;base64,' + d.d;
         } else if (d.type === 'reload') {
+          if (d.snap) try { sessionStorage.setItem('pq.snap', '1'); } catch {}
           agentStep = `Round ${d.round} ready · reloading…`;
           if ($('#rc-stage-lab')) $('#rc-stage-lab').textContent = agentStep;
           link();
@@ -3245,6 +3322,7 @@ const Demo = (() => {
     const note = l.fix ? `${l.detail} ${l.fix}` : (l.detail || `Fix ${l.rule} issue here.`);
     mk(l, 'lint', l.rule, l.detail || l.rule, note);
   });
+  $('#sw').hidden = demo || !info.canUse;
   $('#t-radar').hidden = !info.unrequested?.length; $('#t-lint').hidden = !info.lint?.length; $('#t-wipe').hidden = !info.hasOldPages;
   if (info.hasOldPages) vellum();
   old = (info.last?.pins || []).map(o => ({ ...o, state:'' }));
@@ -3254,10 +3332,14 @@ const Demo = (() => {
   if (info.draft) {
     pins.push(...info.draft.pins.map(p => ({ ref:null, ...p }))); overall = info.draft.overall || '';
     old.forEach(o => o.state = info.draft.ghosts?.[o.n] || '');
-    notice(info.draft.moved ? 'Your unsent notes are back. The file changed since, so check they still sit in the right place.' : 'Your unsent notes are back.');
+    let snapped = false; try { snapped = !!sessionStorage.getItem('pq.snap'); } catch {}
+    const lost = info.draft.pins.filter(p => p.via === 'none').length;
+    if (snapped) notice(`Snapped. ${info.draft.pins.length - lost} note${info.draft.pins.length - lost === 1 ? '' : 's'} moved with ${info.draft.pins.length - lost === 1 ? 'its element' : 'their elements'}${lost ? `, ${lost} not found` : ''}.`, lost > 0);
+    else notice(info.draft.moved ? 'Your unsent notes are back. The file changed since, so check they still sit in the right place.' : 'Your unsent notes are back.');
   }
   // The round that just came in lands with the sweep. Demo Mode shows it on every open.
   let land = demo; try { land = land || +sessionStorage.getItem('pq.land') === info.round; sessionStorage.removeItem('pq.land'); } catch {}
+  try { if (sessionStorage.getItem('pq.snap')) { sessionStorage.removeItem('pq.snap'); if (!info.draft?.pins?.length) notice('Snapped. This is the page now.'); } } catch {}
   land = land && info.hasOldPages && !still.matches && !narrow.matches;
   if (land) { landing = true; paper.classList.add('landing'); }
   link(); pick(kind); draw();

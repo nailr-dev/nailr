@@ -31,8 +31,9 @@ Want to preview the UI without starting a server? Open `ui.html` directly in any
 | --- | --- |
 | `pin page.html --lint` | Capture and open with the 10-rule visual & accessibility audit. |
 | `pin http://localhost:3000 --live` | Open a real Chromium window (logins stick), navigate to any modal or state, press `Ctrl+Shift+S` to snap. |
+| `U` / `P` in the tab | USE runs the live app (an address or an `.html` file) in Pin Quiver's own browser, inside the tab: click, type, scroll, paste. PIN reads that exact state as the page, and your unsent notes move with their elements. |
 | `pin page.html --wait` | Exit on Send and print structured `notes.md` straight back to the calling agent. |
-| `pin page.html --stay --lint` | Keep one live tab and warm browser pool across rounds (`~250ms` reloads). |
+| `pin page.html --stay --lint` | Keep one live tab and warm browser pool across rounds (about 0.5s reloads). |
 | `pin page.html --watch --lint` | Auto-recapture and hot-reload Round N+1 whenever the file changes on disk. |
 | `pin --notify page.html "Editing header" --phase=editing --file=page.html:+18:-7` | Stream live agent progress, file diffs, and suggestions into the open `--stay` tab. |
 | `pin --reload page.html` | Trigger an instant warm re-capture in the open `--stay` tab. |

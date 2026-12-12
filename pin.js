@@ -206,7 +206,9 @@ table{border-collapse:collapse;font-size:15px}td,th{padding:.35rem .75rem;text-a
 
 // Every kind of input becomes { pages, route, lint, timing }. See lib/capture.js for the page shape.
 const browserPool = (stay && !live) ? C.createBrowserPool() : null;
-async function render() {
+// USE in the tab works on an address or an .html file: those run as a live app in our own browser.
+const canUse = isUrl || ['.html', '.htm'].includes(ext);
+async function render(given) {
   if (IMAGES[ext]) return { pages: [{ type: IMAGES[ext], data: fs.readFileSync(file), boxes: [] }] };
   if (ext === '.pdf') return { pages: C.renderPdf(file, tmp, __dirname) };
   let url = target;
@@ -216,7 +218,8 @@ async function render() {
     url = ['.html', '.htm'].includes(ext) ? 'file://' + file : docHtml();
   }
   let out;
-  if (live) {
+  if (given) out = given;                                                 // the USE page, read as it is now
+  else if (live) {
     (jsonOut ? console.error : console.log)('A Chrome window is open. Go to the exact state you want reviewed, then press "Snap for Pin Quiver" (or Ctrl+Shift+S).');
     out = await C.captureLive({ url, width: asked || undefined, lint, lintRules: cfg.lintRules, freshProfile });
   } else {
@@ -301,8 +304,8 @@ const macros = () => {
   const labelOf = o => (o.originRound === lastR?.round ? String(o.origN) : `round ${o.originRound} pin ${o.origN}`);
   const r4 = v => +(+v).toFixed(4);
 
-  async function loadState() {
-    const res = await render();
+  async function loadState(given) {
+    const res = await render(given);
     pages = res.pages; route = res.route || ''; lintList = res.lint || []; timing = res.timing || null;
     hash = D.roundHash(pages);
     decoded = new Map();
@@ -341,7 +344,7 @@ const macros = () => {
       // The agent panel: what is installed, the saved choice, the exact command, and the reviewer's rules file.
       agent: { ...agent, found: A.found(), can: stay, preview: A.preview(agent), efforts: Object.fromEntries(Object.entries(A.HARNESS).map(([k, h]) => [k, h.efforts])) },
       rules: { path: path.relative(process.cwd(), rulesFile), list: F.readRules(rulesFile) },
-      name: file ? path.basename(file) : target, wait, stay, watch, lint, width, live, route, round: rounds().length + 1,
+      name: file ? path.basename(file) : target, wait, stay, watch, lint, width, live, canUse: canUse && !live, route, round: rounds().length + 1,
       pages: pages.map(p => ({ w: p.w || 0, joined: !!p.joined, boxes: p.boxes.map(b => [...[b.x, b.y, b.w, b.h].map(r4), b.tag || '']) })),
       draft, last: last && { ...last, pins: last.pins.map(({ pix, anchor, ...p }) => p) }, history,
       unrequested, lint: lintList.map(l => ({ ...l, x: r4(l.x), y: r4(l.y), w: r4(l.w), h: r4(l.h) })), suggestions, replyWarning,
@@ -492,6 +495,7 @@ const macros = () => {
 
   const token = crypto.randomBytes(16).toString('hex');
   let closing, saved = false;
+  let use = null, useQ = Promise.resolve(), useBrowser = null;     // the USE page, its input queue, and a browser of its own when there is no pool
   const server = http.createServer((req, res) => {
     const port = server.address().port;
     const u = new URL(req.url, 'http://x');
@@ -612,6 +616,33 @@ const macros = () => {
       else fs.rmSync(contextFile, { force: true });
       send('application/json', JSON.stringify({ ok: true, count: items.length }));
     });
+    // USE: the app runs in our own browser and streams to the tab as frames. Input comes back in order through
+    // /use/input. Switching off reads the page as it is, and that becomes this round's page; unsent pins carry by anchor.
+    if (u.pathname === '/use' && req.method === 'POST') return body(async d => {
+      try {
+        if (!canUse || live) { res.writeHead(400); return res.end('USE works with an address or an .html file.'); }
+        if (d.on) {
+          const h = Math.max(300, Math.min(2400, Math.round(+d.h) || 800));
+          if (use) await use.resize(h);
+          else {
+            const b = browserPool ? await browserPool.get() : (useBrowser ||= await C.launchBrowser());
+            use = await C.openUse({ url: isUrl ? target : 'file://' + file, width, height: h, browser: b,
+              onFrame: (data, m) => broadcast({ type: 'frame', d: data, sy: Math.round(m.scrollOffsetY || 0) }) });
+          }
+          return send('application/json', JSON.stringify({ on: true, width, height: h }));
+        }
+        if (!use) return send('application/json', JSON.stringify({ on: false }));
+        const was = use; use = null;
+        try { await was.stop(); await useQ; await loadState(await was.read({ lint, lintRules: cfg.lintRules })); } finally { was.close(); }
+        broadcast({ type: 'reload', round: rounds().length + 1, snap: true });
+        send('application/json', JSON.stringify({ on: false }));
+      } catch (e) { res.writeHead(500); res.end(String(e.message || e).slice(0, 300)); }
+    });
+    if (u.pathname === '/use/input' && req.method === 'POST') return body(d => {
+      const s = use, evs = Array.isArray(d) ? d.slice(0, 200) : [];
+      if (s) useQ = evs.reduce((p, e) => p.then(() => s.input(e)).catch(() => {}), useQ);
+      send('application/json', JSON.stringify({ on: !!s }));
+    });
     if (u.pathname === '/reload') return body(async () => {
       try {
         await reloadRound();
@@ -619,6 +650,9 @@ const macros = () => {
       } catch (e) { res.writeHead(500); res.end(e.message); }
     });
     if (u.pathname === '/save') return body(d => {
+      // An unknown kind would reach the agent as FIX and get changed. The tab only sends these three.
+      const bad = (d.pins || []).find(p => !['fix', 'ask', 'keep'].includes(p?.kind));
+      if (bad) { res.writeHead(400); return res.end(`Unknown pin kind "${String(bad?.kind).slice(0, 20)}". Use fix, ask or keep.`); }
       const { out, md } = save(d); saved = true;
       if (jsonOut) {
         console.log(JSON.stringify({
