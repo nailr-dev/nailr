@@ -4,7 +4,7 @@
 const fs = require('fs'), path = require('path'), http = require('http'), os = require('os');
 const crypto = require('crypto'), { execFileSync } = require('child_process');
 const { openUrl, readClipboardText, readClipboardPng } = require('./lib/platform');
-const D = require('./lib/diff'), F = require('./lib/format'), C = require('./lib/capture'), S = require('./lib/suggest'), CFG = require('./lib/config'), A = require('./lib/agent'), SH = require('./lib/share'), { decodePng } = require('./lib/png');
+const D = require('./lib/diff'), F = require('./lib/format'), C = require('./lib/capture'), S = require('./lib/suggest'), CFG = require('./lib/config'), A = require('./lib/agent'), SH = require('./lib/share'), MK = require('./lib/mark'), { decodePng } = require('./lib/png');
 
 const USAGE = `usage: pin <what | doctor | init | tui> [--wait] [--stay] [--watch] [--json] [--no-open] [--mobile | --width=390] [--lint] [--live [--fresh-profile]]
   what: a file (html, md, txt, code, csv, json, pdf, docx, rtf, png, jpg, webp, gif, svg),
@@ -73,6 +73,7 @@ if (target === 'doctor') {
   };
   if (jsonOut) console.log(JSON.stringify(report, null, 2));
   else {
+    const art = MK.banner(MK.wantBanner(process.stdout, jsonOut)); if (art) console.log(art + '\n');
     console.log(`Pin Quiver doctor`);
     console.log(`  node      ${report.node} (${report.platform})`);
     console.log(`  browser   ${browser.exists ? `${browser.source} (${browser.path})` : 'not found (install Chrome/Edge/Brave or set PIN_CHROME_PATH)'}`);
@@ -726,6 +727,7 @@ const macros = () => {
       fs.writeFileSync(bridgeFile, JSON.stringify({ url, port, token, pid: process.pid, watch, target: file || target }, null, 2), { mode: 0o600 });
     }
     const logBanner = jsonOut ? console.error : console.log;
+    const art = MK.banner(MK.wantBanner(process.stdout, jsonOut)); if (art) console.log(art + '\n');
     logBanner('Pin here: ' + url + (watch ? '\nWatching ' + path.basename(file) + ' for live reloads.' : '') + (wait && !stay ? '' : '\nCtrl+C when done.'));
     if (!has('--no-open')) openUrl(url);
   });

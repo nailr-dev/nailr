@@ -521,6 +521,16 @@ test('config: layered pin.config.json, initConfig idempotency, and isolated cust
   } finally { fs.rmSync(d, { recursive: true, force: true }); }
 });
 
+test('mark: one 16x16 pixel map; the banner is off for pipes and --json; the review file carries the mark', () => {
+  const M = require('../lib/mark'), SH = require('../lib/share');
+  assert.equal(M.MAP.rows.length, 16); M.MAP.rows.forEach(r => assert.match(r, /^[.ih0-9]{16}$/));
+  assert.equal(M.banner(false), '');
+  assert.equal(M.wantBanner({ isTTY: false }, false), false);
+  assert.equal(M.wantBanner({ isTTY: true }, true), false);
+  assert.equal(M.banner(true).split('\n').length, 6);
+  assert.match(SH.reviewHtml({ name: 'x', rounds: [] }), /<span class="brand"><svg viewBox="0 2 16 12"/);
+});
+
 test('skins: all built-in skins define the exact same symmetric CSS custom property token set', () => {
   const skinDir = path.join(root, 'skins');
   const files = fs.readdirSync(skinDir).filter(f => f.endsWith('.css')).sort();

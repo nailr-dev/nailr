@@ -1,4 +1,4 @@
-# Pin Quiver
+<h1><picture><source media="(prefers-color-scheme: dark)" srcset="brand/lockup-obsidian.svg"><img src="brand/lockup-paper.svg" alt="Pin Quiver" height="48"></picture></h1>
 
 Point at what is wrong on a rendered page, write one short note, and hand your coding agent a grounded, verifiable spec without touching your app's source code.
 

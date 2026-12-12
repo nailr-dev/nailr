@@ -17,6 +17,7 @@
   --rim:rgba(255,255,255,.85);
   --orb-bg:#EFEDE7;
   --work-bar:linear-gradient(90deg, #0F1115, #0085C7 50%, #0F1115);
+  --mark-a:#0D8A46; --mark-b:#0085C7; --mark-c:#1D3FBF;   /* the mark's beam, tail to head */
   --on-ink:#FAF9F6; --hot:#0F1115;
   --fix:#D94B14;                       /* Fix: rich vermilion (high contrast on light) */
   --ask:#B56F00;                       /* Explain: deep amber */
