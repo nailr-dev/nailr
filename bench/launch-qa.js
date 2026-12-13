@@ -249,7 +249,7 @@ async function startStay(file) {
         await page.waitForSelector('#receipt.on');
         assert.ok(posted, 'Send did not post to /save');
         assert.deepEqual(posted.pins.map(p => [p.kind, p.note, (p.extra || []).length]), [['fix', 'one', 1], ['fix', 'two', 0]], 'the posted pins');
-        const store = path.join(tmp, '.pins'), dir = fs.readdirSync(store).filter(d => d.startsWith('send.html-')).sort().at(-1);
+        const store = path.join(tmp, '.nailr'), dir = fs.readdirSync(store).filter(d => d.startsWith('send.html-')).sort().at(-1);
         const md = fs.readFileSync(path.join(store, dir, 'notes.md'), 'utf8'), saved = JSON.parse(fs.readFileSync(path.join(store, dir, 'pins.json'), 'utf8'));
         const blocks = md.split(/\n(?=## )/).filter(b => b.startsWith('## Pin '));
         assert.equal(blocks.length, 2, 'notes.md pin blocks');
@@ -266,7 +266,7 @@ async function startStay(file) {
 
     // From bench/open-bugs.js (Findings 1 and 3 of the 2026-12-11 check), fixed 2026-12-13. Both fail on the old code.
     const draftTab = async fn => {
-      const d = fs.mkdtempSync(path.join(os.tmpdir(), 'pin-draft-')), f = path.join(d, 'page.html'), draftFile = path.join(d, '.pins', 'page.html.draft.json');
+      const d = fs.mkdtempSync(path.join(os.tmpdir(), 'pin-draft-')), f = path.join(d, 'page.html'), draftFile = path.join(d, '.nailr', 'page.html.draft.json');
       fs.writeFileSync(f, '<!doctype html><html><head><meta charset="utf-8"><title>T</title></head><body style="font-family:sans-serif;max-width:700px;margin:0 auto;padding:30px"><h1>Quarterly</h1><p>Revenue grew.</p><button>Export</button><p style="margin-top:900px">Bottom</p></body></html>');
       const s = await startStay(f), ctx = await browser.newContext({ viewport: { width: 1360, height: 860 } }), page = await ctx.newPage();
       try {

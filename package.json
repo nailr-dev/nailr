@@ -1,7 +1,7 @@
 {
-  "name": "pin-quiver",
+  "name": "nailr",
   "version": "0.3.0",
-  "description": "Zero-install visual review loop for AI coding agents: pin fixes, explanations, and visual KEEP guards directly on rendered pages.",
+  "description": "Point at what is wrong on a rendered page; your coding agent gets each note with its element, style and source. Visual review loop for AI coding agents.",
   "license": "MIT",
   "keywords": [
     "ai-agents",
@@ -14,9 +14,23 @@
     "developer-tools"
   ],
   "bin": {
-    "pin": "pin.js",
-    "pin-quiver": "pin.js"
+    "nailr": "pin.js",
+    "pin": "pin.js"
   },
+  "files": [
+    "pin.js",
+    "lib/",
+    "ui.html",
+    "skins/",
+    "fonts/",
+    "brand/",
+    "macros.json",
+    "pdf.py",
+    "examples/report.html",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md"
+  ],
   "engines": {
     "node": ">=24"
   },

@@ -57,7 +57,7 @@ const C = require('../lib/capture'), D = require('../lib/diff'), { decodePng } =
       warmBreakdown: last.timing,
     };
 
-    console.log('Pin Quiver Engine Benchmarks');
+    console.log('Nailr Engine Benchmarks');
     console.log('────────────────────────────────────────────');
     console.log(`  Cold capture (1100px + lint) : ${report.coldCaptureMs} ms`);
     console.log(`  Warm reload  (--stay/--watch): ${report.warmReloadMs} ms (${report.reloadSpeedup}x faster)`);

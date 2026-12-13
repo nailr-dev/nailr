@@ -1,17 +1,17 @@
 #!/usr/bin/env node
-// pin <file | http://localhost url | --paste | -> : review it with pins, save notes an agent can read.
+// nailr <file | http://localhost url | --paste | -> : review it with pins, save notes an agent can read.
 // This file is the CLI, the local server and the round lifecycle. The engine lives in lib/ and never touches ui.html.
 const fs = require('fs'), path = require('path'), http = require('http'), os = require('os');
 const crypto = require('crypto'), { execFileSync } = require('child_process');
 const { openUrl, readClipboardText, readClipboardPng } = require('./lib/platform');
-const D = require('./lib/diff'), F = require('./lib/format'), C = require('./lib/capture'), S = require('./lib/suggest'), CFG = require('./lib/config'), A = require('./lib/agent'), SH = require('./lib/share'), X = require('./lib/facts'), MK = require('./lib/mark'), { decodePng } = require('./lib/png');
+const D = require('./lib/diff'), F = require('./lib/format'), C = require('./lib/capture'), S = require('./lib/suggest'), CFG = require('./lib/config'), A = require('./lib/agent'), SH = require('./lib/share'), X = require('./lib/facts'), MK = require('./lib/mark'), P = require('./lib/paths'), { decodePng } = require('./lib/png');
 
-const USAGE = `usage: pin <what | doctor | init | tui | mcp> [--wait] [--stay] [--watch] [--json] [--no-open] [--mobile | --width=390] [--lint] [--live [--fresh-profile]]
+const USAGE = `usage: nailr <what | doctor | init | tui | mcp> [--wait] [--stay] [--watch] [--json] [--no-open] [--mobile | --width=390] [--lint] [--live [--fresh-profile]]
   what: a file (html, md, txt, code, csv, json, pdf, docx, rtf, png, jpg, webp, gif, svg),
         a local address (http://localhost:3000/page),
         --paste (text or picture on the clipboard), or - (text piped in)
   doctor: check Node, Chromium browser, skins, macros, config, and optional helpers
-  init: scaffold a pin.config.json in the current directory for custom skins, lint rules, macros, and plugins
+  init: scaffold a nailr.config.json in the current directory for custom skins, lint rules, macros, and plugins
   tui [what] [--spec]: open the 60fps @json-render/tui terminal mission control (or print its JSON spec)
   mcp: run as an MCP server on stdin/stdout, so a coding agent drives the review loop with tools (pin_open, pin_notes, pin_notify, pin_ask, pin_reload)
   --wait: exit once the pins are sent and print them, so the agent that started this gets them back
@@ -23,7 +23,7 @@ const USAGE = `usage: pin <what | doctor | init | tui | mcp> [--wait] [--stay] [
   --reload <what>: re-capture <what> and hot-reload the next round in the open --stay tab
   --lint: flag contrast, broken images, fallback fonts, pill overload, overflow, tap targets, missing alt, heading skips, text clipping, and type bloat
   --live: open a real Chrome window (logins stick); browse to the state you mean, then press Snap
-  --fresh-profile: with --live, use a throwaway Chrome profile instead of ~/.pin-quiver/chrome`;
+  --fresh-profile: with --live, use a throwaway Chrome profile instead of ~/.nailr/chrome`;
 const args = process.argv.slice(2), has = f => args.includes(f);
 let target = args.find(a => a === '-' || !a.startsWith('--'));
 const jsonOut = has('--json'), paste = has('--paste'), live = has('--live'), freshProfile = has('--fresh-profile');
@@ -32,7 +32,7 @@ const skinFlag = (args.find(a => a.startsWith('--skin=')) || '').slice(7);
 if (has('--help') || (!target && !paste)) { console.log(USAGE); process.exit(has('--help') ? 0 : 1); }
 const fail = m => { console.error(m); process.exit(1); };
 
-// Subcommand: `pin init` -> scaffold pin.config.json
+// Subcommand: `nailr init` -> scaffold nailr.config.json
 if (target === 'init') {
   const res = CFG.initConfig(process.cwd());
   if (jsonOut) console.log(JSON.stringify(res, null, 2));
@@ -41,7 +41,7 @@ if (target === 'init') {
   process.exit(0);
 }
 
-// Subcommand: `pin tui [file] [--spec]` -> 60fps @json-render/tui terminal companion
+// Subcommand: `nailr tui [file] [--spec]` -> 60fps @json-render/tui terminal companion
 if (target === 'tui') {
   const tuiTarget = args.filter(a => !a.startsWith('--'))[1] || '';
   import('./lib/tui.mjs')
@@ -50,19 +50,20 @@ if (target === 'tui') {
   return;
 }
 
-// Subcommand: `pin mcp` -> MCP server on stdin/stdout (lib/mcp.js). It starts and talks to --stay sessions like the bridge flags do.
+// Subcommand: `nailr mcp` -> MCP server on stdin/stdout (lib/mcp.js). It starts and talks to --stay sessions like the bridge flags do.
 if (target === 'mcp') { require('./lib/mcp').serve({ pinJs: __filename }); return; }
 
-// Subcommand: `pin doctor [--json]`
+// Subcommand: `nailr doctor [--json]`
 if (target === 'doctor') {
-  const home = path.join(os.homedir(), '.pin-quiver');
+  const home = P.homeDir();
   const cfg = CFG.loadConfig(process.cwd());
   const skinList = [...new Set([path.join(home, 'skins'), path.join(__dirname, 'skins')].flatMap(d => {
     try { return fs.readdirSync(d).filter(f => /^[a-z0-9-]+\.css$/.test(f)).map(f => f.slice(0, -4)); } catch { return []; }
   }))].sort();
   const browser = C.detectBrowser();
-  const py = path.join(__dirname, '.venv', process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python');
-  const hasTui = fs.existsSync(path.join(__dirname, 'node_modules', '@json-render', 'tui', 'package.json'));
+  const py = C.pdfPython(__dirname);
+  // npx and global installs put dependencies beside the package, not inside it, so look where Node would.
+  const hasTui = (require.resolve.paths('@json-render/tui') || []).some(d => fs.existsSync(path.join(d, '@json-render', 'tui', 'package.json')));
   const report = {
     ok: !!browser.exists,
     node: process.version,
@@ -78,15 +79,15 @@ if (target === 'doctor') {
   if (jsonOut) console.log(JSON.stringify(report, null, 2));
   else {
     const art = MK.banner(MK.wantBanner(process.stdout, jsonOut)); if (art) console.log(art + '\n');
-    console.log(`Pin Quiver doctor`);
+    console.log(`Nailr doctor`);
     console.log(`  node      ${report.node} (${report.platform})`);
     console.log(`  browser   ${browser.exists ? `${browser.source} (${browser.path})` : 'not found (install Chrome/Edge/Brave or set PIN_CHROME_PATH)'}`);
-    console.log(`  config    ${report.config.length ? report.config.join(', ') : 'defaults (run `pin init` to create pin.config.json)'}`);
+    console.log(`  config    ${report.config.length ? report.config.join(', ') : 'defaults (run `nailr init` to create nailr.config.json)'}`);
     console.log(`  skins     ${skinList.join(', ') || 'none'}`);
     console.log(`  plugins   ${report.plugins.length ? report.plugins.join(', ') : 'none'}`);
     console.log(`  macros    ${report.macros}`);
-    console.log(`  pdf       ${report.pdfHelper ? 'pypdfium2 ready' : 'optional (.venv not installed)'}`);
-    console.log(`  tui       ${report.tui ? '@json-render/tui ready (`pin tui`)' : 'optional (not installed)'}`);
+    console.log(`  pdf       ${report.pdfHelper ? 'pypdfium2 ready' : 'optional (not set up; opening a PDF prints the one-line setup)'}`);
+    console.log(`  tui       ${report.tui ? '@json-render/tui ready (`nailr tui`)' : 'optional (not installed)'}`);
   }
   process.exit(0);
 }
@@ -107,7 +108,7 @@ if (notifyMode || reloadMode || askMode) {
   const isU = /^https?:\/\//.test(target), f = isU ? null : path.resolve(target);
   const bDir = f ? path.dirname(f) : process.cwd();
   const bName = (f ? path.basename(f) : target.replace(/^https?:\/\//, '')).replace(/[^\w.-]/g, '_');
-  const bFile = path.join(bDir, '.pins', bName + '.bridge.json');
+  const bFile = path.join(P.storeDir(bDir), bName + '.bridge.json');
   let br; try { br = JSON.parse(fs.readFileSync(bFile, 'utf8')); } catch { fail('No live --stay session found at ' + bFile); }
   const postBridge = (endpoint, payload) => new Promise((ok, no) => {
     const data = JSON.stringify(payload || {});
@@ -121,7 +122,7 @@ if (notifyMode || reloadMode || askMode) {
     const pos = args.filter(a => !a.startsWith('--'));
     const pin = parseInt((args.find(a => a.startsWith('--pin=')) || '').slice(6), 10) || undefined;   // the pin this step works on: the tab lights it
     if (askMode) {   // the request stays open until the reviewer answers in the tab, or the time runs out
-      if (!pos[1]) fail('--ask needs a question: pin --ask <file> "question" [--pin=N] [--choice="..."]');
+      if (!pos[1]) fail('--ask needs a question: nailr --ask <file> "question" [--pin=N] [--choice="..."]');
       const secs = +(args.find(a => a.startsWith('--timeout=')) || '').slice(10) || 600;
       const out = JSON.parse(await postBridge('/ask', { text: pos[1], pin, timeout: secs, choices: args.filter(a => a.startsWith('--choice=')).map(a => a.slice(9)) }));
       console.log(jsonOut ? JSON.stringify(out) : out.answer || 'No answer from the reviewer. Use your best judgement and say what you chose in replies.json.');
@@ -144,7 +145,7 @@ if (notifyMode || reloadMode || askMode) {
 if (paste || target === '-') {
   const text = paste ? readClipboardText() : fs.readFileSync(0, 'utf8');
   if (!paste && !text.trim()) fail('Nothing to review: the text piped in was empty.');
-  const dir = path.join(__dirname, 'pasted'), stamp = new Date().toISOString().replace(/[:.]/g, '-');
+  const dir = path.join(P.homeDir(), 'pasted'), stamp = new Date().toISOString().replace(/[:.]/g, '-');
   fs.mkdirSync(dir, { recursive: true });
   if (text.trim()) fs.writeFileSync(target = path.join(dir, `pasted-${stamp}.md`), text);
   else if (!readClipboardPng(target = path.join(dir, `pasted-${stamp}.png`))) fail('Nothing to review: no text and no picture on the clipboard.');
@@ -225,7 +226,7 @@ async function render(given) {
   let out;
   if (given) out = given;                                                 // the USE page, read as it is now
   else if (live) {
-    (jsonOut ? console.error : console.log)('A Chrome window is open. Go to the exact state you want reviewed, then press "Snap for Pin Quiver" (or Ctrl+Shift+S).');
+    (jsonOut ? console.error : console.log)('A Chrome window is open. Go to the exact state you want reviewed, then press "Snap for Nailr" (or Ctrl+Shift+S).');
     out = await C.captureLive({ url, width: asked || undefined, lint, lintRules: cfg.lintRules, freshProfile });
   } else {
     // The pool is asked inside capture, so a browser that never starts falls under the same time limit.
@@ -255,7 +256,7 @@ const name = (file ? path.basename(file) : target.replace(/^https?:\/\//, '')).r
 // so a new pin dropped then would bring them back. A new round clears this, so the same pin dropped again is kept.
 let sent = { pins: new Set(), overall: '' };
 const pinKey = p => JSON.stringify([p.page, p.kind, p.note, p.x, p.y]);
-const store = path.join(base, '.pins'), draftFile = path.join(store, name + '.draft.json'), reviewFile = path.join(store, name + '.review.html'), refsDir = path.join(store, name + '.refs');
+const store = P.storeDir(base), draftFile = path.join(store, name + '.draft.json'), reviewFile = path.join(store, name + '.review.html'), refsDir = path.join(store, name + '.refs');
 const bridgeFile = path.join(store, name + '.bridge.json'), contextFile = path.join(store, name + '.context.md');
 const readJson = f => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; } };
 const rounds = () => (fs.existsSync(store) ? fs.readdirSync(store) : []).filter(d => d.startsWith(name + '-') && /^\d{4}-\d\d-\d\dT/.test(d.slice(name.length + 1))).sort();
@@ -267,8 +268,8 @@ const png = s => Buffer.from(String(s).replace(/^data:image\/png;base64,/, ''), 
 const isPng = b => b.length > 8 && b.readUInt32BE(0) === 0x89504e47;
 const SAFE = /^[\w.-]+\.png$/;
 
-// Skins and `/` macros: the user's ~/.pin-quiver copies win over the built-in ones.
-const home = path.join(os.homedir(), '.pin-quiver');
+// Skins and `/` macros: the user's ~/.nailr copies win over the built-in ones.
+const home = P.homeDir();
 const prefsFile = path.join(home, 'prefs.json'), rulesFile = path.join(process.cwd(), 'DESIGN.md');
 const readPrefs = () => readJson(prefsFile) || {};
 const writePrefs = patch => {

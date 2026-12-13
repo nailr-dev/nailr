@@ -1,4 +1,4 @@
-# Pin Quiver (`maahir` branch)
+# Nailr, formerly Pin Quiver (`maahir` branch)
 
 ## ARCHITECTURE
 - `pin.js`: CLI entry point (`pin <file|url|--paste|-|doctor|init|tui|mcp>`), local authenticated HTTP server (`127.0.0.1:<ephemeral>?t=<token>`), `--stay`/`--watch` SSE bridge (`GET /events`, `POST /agent`, `POST /ask`, `POST /answer`, `POST /share`, `GET /review`, `POST /context`, `POST /reload`, `POST /prefs`), `0600` `.pins/<name>.bridge.json`, and round lifecycle.
@@ -19,7 +19,8 @@
   - `platform.js`: open URL and read clipboard on macOS, Linux and Windows.
   - `mark.js`: the mark from one pixel map (`brand/mark.json`). `svg()` for the review file header, `banner()` for the terminal (half blocks, 24-bit colour). `wantBanner` allows it only on a terminal: never with `--json`, into a pipe, or with `NO_COLOR`. `pin doctor` and the `Pin here:` start line print it.
   - `png.js`: zero-alloc in-place scanline pure-Node PNG decoder/encoder so KEEP pictures are measured in Node with no native packages.
-- `brand/`: the logo. `mark.json` (16x16 pixel map, A1 Landing: a 1px frame with square nodes, and a beam whose hot head lands inside it), mark and lockup SVGs for Obsidian and Paper, `favicon.svg`, and `OFL-MonaSans.txt`. The wordmark is Mona Sans at 125% width and weight 800, as outlines, so no font file ships.
+- `brand/`: the logo. `mark.json` (16x16 pixel map, Pure Flush: a beam whose white head stops flush against a chamfered datum bar; drawn rows come from the map), `build.js` (writes `mark-*.svg`, `favicon.svg`, the mark inside `lockup-*.svg`, and the favicon and `#mark` in `ui.html` from the map; run it after any change to the map). The wordmark `NAIL[R]` is Geist Mono 650 with the R in a registration box; the lockups embed Geist Mono, licensed in `fonts/OFL.txt`.
+- `lib/paths.js`: where files live. `homeDir()` (`~/.nailr`), `storeDir(base)` (`.nailr/`), `configFile(dir)` (`nailr.config.json`). Each returns the old name (`~/.pin-quiver`, `.pins`, `pin.config.json`) only when the old one exists and the new one does not. Nothing is moved.
 - `skins/`: 2 token-symmetric built-in skins (`default.css` Obsidian, `alabaster.css` Studio Paper) plus `macros.json`. User copies in `~/.pin-quiver/` win; skin and custom `/macros` persist across runs in `~/.pin-quiver/prefs.json` via `POST /prefs`.
 - `ui.html`: single-file vanilla JS workbench using 2 bundled variable fonts (`fonts/hubot-sans-latin-var.woff2`, `fonts/geist-mono-latin-var.woff2`, 71 KB total). Consolidated top rail with the mark in the round-history button (`#mark`, `markLit`): its beam is ink grey, fires into the frame when a round lands, and stays lit (`--mark-a/b/c`) while results wait in the review queue. While it is lit, a click opens the review queue; otherwise the button opens round history. The tab icon is `brand/favicon.svg`, inline, anchored draggable/resizable popovers, borderless architectural round pins, Shift+Click multi-target pins with cables that plug into their own ports on the open note card (`drawWires`: a 6px flat strip in the kind colour with a slight gradient, an inset white line and one soft light every 6.5s; `landOf` lands it on the target side that faces the port and avoids other elements) and fall back to the pin badge when the card is closed. Hovering a note lights its spots (`.wash.lit`). A new status line decodes in, then one light passes over it (`decode`), one-click Check/Drift to Fix pin conversion, full-page optical Wipe + Space Blink + `X` Difference scan, Round History sidebar, skin-aware Bayer 8x8 dithered agent companion (`SignalStrip`: a grounded creature, wider at the base, with eyes) that is always in the top bar (`#top-orb`) and in the waiting card (`#rc-orb`). Idle it is ink grey, leans toward a nearby cursor and blinks. `SignalStrip.react` tints it with a new pin's colour, turns its eyes to the pin and writes "Fix noted" in the status line. After Send it runs in full colour by agent phase, a typable and drag-to-scrub zoom field (25% to 200%), Shahzad-style S-curve live activity timeline, and 3-tab productive waiting tray (`Next round` / `Save` / `Plug in`). No `?t=` = Demo Mode on Round 2.
   - Motion in `ui.html`: one half-resolution pixel layer over the window (`#fx`, `FX.add(job)`, `pixels()` slabs with Bayer dither; `#fx-glow` is its blurred copy on Obsidian only). Three moments use it. **Send** (`flight`): each badge runs along its lane (`laneOf`: badge, page gutter, under the bar, companion) and the companion takes it in. **Working** (`workFX`, `setLive`): the card docks under the companion and unfolds from it, the page moves aside and shrinks to fit (`makeRoom`), steps arrive as slabs, and pulses run to the pin the agent is on (`--notify --pin=N`, or "pin N" in the step text). **Round lands** (`landRound`, after `--reload` or on a Demo open): beams sweep down the page, the old page stays under them, each earlier pin's frame is drawn node by node and its badge gets a measured result (`verdictOf`: FIXED, ANSWERED, HELD, BROKEN, UNCHANGED).
@@ -98,23 +99,26 @@ Source: `taste/hex-composio` and the user's Composio refs. Every UI change in `u
 
 - 2026-12-12 · Claude Fable 5.2 · V1.0.5a engine and agent side, from Julian's spec (`V1.0.5_DEVELOPER_SPEC.md`) and the GAMP check of 2026-12-11. Engine fixes with a test each: the radar flags deleted boxes (`kind: 'deleted'`), notes cut on whole characters, every pin field sized so no block passes 1.5 KB, no fake headings from notes, PNG header guard, and `carry` finds a rewritten wide element by its tag. `bench/launch-qa.js` checks what Send posts (it fails on all 4 recorded Send mutations), and CI runs it. Then `pin mcp`, runtime telemetry, and the View, Tokens and React source lines. Not touched, by the agreed split: the draft and `--stay` lifetime bugs in `pin.js` and `ui.html` (GAMP findings 1, 2, 3, 6 and the failed `/save`). `RADAR` in `ui.html` has no label for `deleted` yet, so the tag reads "deleted" in lower case.
 - 2026-12-13 · Claude Opus 5.5 · At the user's word: fixed the 5 open bugs on `v1.0.5a-engine-mcp`. (1) and (2): the server keeps the pins it just sent and leaves only those out of the draft, until the next round loads (it used to compare the whole draft, so one new pin brought the sent ones back, and the same pin dropped again next round was thrown away). (3): a change still in the tab's 300ms draft timer is sent on `pagehide`. (6): under `--stay`, `/bye` never stops the server, because the agent still needs it. (8): `/save` refuses a pin on a page that does not exist (400), and a save that fails removes its round folder. The checks moved from `bench/open-bugs.js` into `bench/run.js` (3) and `bench/launch-qa.js` (2), and the file is gone. Rollback: `git revert HEAD`.
+- 2026-12-13 · Claude Opus 5.5 · At the user's yes: renamed Pin Quiver to Nailr and made `npx nailr` work. The command is `nailr` with `pin` kept as an alias. Folders moved to `~/.nailr`, `.nailr/` and `nailr.config.json`, but `lib/paths.js` uses an old folder when it is the only one, because moving a user's data is not reversible and reading it is. The Pure Flush mark was redrawn as a 16x16 pixel map, so one source still draws all four copies; `brand/build.js` writes them. The npx test found two writes into the package folder (pasted files, the PDF venv), which a global install cannot do; both now go to `~/.nailr`. Rollback: `git revert` the rename commit.
 
 ## VERIFY
 - `npm ci --dry-run` -> exits 0 (lockfile in sync).
 - `node pin.js doctor --json` -> exits 0 with browser, 2 skins, and TUI status.
-- `npm test` (`node bench/run.js`) -> `59 passed, 0 failed, 0 skipped` in about 12s, exit 0.
+- `npm test` (`node bench/run.js`) -> `60 passed, 0 failed, 0 skipped` in about 12s, exit 0.
 - `npm run perf` (`node bench/perf.js`) -> prints cold vs warm capture, PNG decode, `pixOf`, and 200-box radar timings.
 - `npm run qa` (`node bench/launch-qa.js`) -> `10/10 passed, 0 failed` (5 personas + Send payload + 2 draft checks + reduced-motion + secret preflight).
 - `npm run motion` (`node bench/motion.js`) -> `12/12 passed, 0 failed` in about 70s.
 - `ui.html` opened from disk (no `?t=`) -> Demo Mode on Round 2 with zero console errors.
+- `npm pack`, then `npx --package=<tgz> nailr doctor` from an empty folder with a clean `HOME` -> exits 0 with the TUI ready. A `/save` from that install writes `.nailr/<name>-<date>/notes.md`.
+- `node brand/build.js` -> changes no file (every copy of the mark matches `brand/mark.json`). `npm test` checks the viewBox in `ui.html` and `brand/mark-obsidian.svg`.
 
 ## V1 LAUNCH
 v1 ships as an npm CLI (`npx <name> <target>`) that opens the local review UI in the user's own browser, a Claude Code plugin with an MCP server for the agent side, and a static website. It is not a hosted web app: it needs the user's dev server, files, browser and agent CLI, and nothing leaves their machine. A desktop app waits until users ask for one. Tick an item only when its check was run and read.
 
 Name (blocks everything that has the name in it)
-- [ ] Choose the final name. "Pin Quiver" is a working name only.
+- [x] Choose the final name: Nailr (2026-12-13).
 - [ ] Get the npm name, the domain and the GitHub repo name for it.
-- [ ] Rename: `package.json` name and `bin`, README, `brand/` wordmark (outline from Mona Sans, `wdth` 125, `wght` 800), CLI banner, review file header, page title.
+- [x] Rename (2026-12-13, branch `nailr-rename`): `package.json` name and `bin`, README, `brand/` wordmark (outline from Mona Sans, `wdth` 125, `wght` 800), CLI banner, review file header, page title.
 
 Engine
 - [x] The 5 open bugs from the old `bench/open-bugs.js` are fixed (2026-12-13, branch `fix-open-bugs`).
@@ -124,7 +128,7 @@ Engine
 - [ ] A real `claude -p` round, end to end, from `npx` on a clean machine with no clone of this repo.
 
 Package
-- [ ] Add `files` to `package.json`. Today `npm pack` ships 67 files (626 kB), with `bench/`, `docs/img/`, `.claude/`, `.github/` and `CLAUDE.md`. Ship `pin.js`, `lib/`, `ui.html`, `fonts/`, `skins/`, `brand/`, `macros.json`, `examples/`, README, LICENSE.
+- [x] Add `files` to `package.json` (2026-12-13: 35 files, 288 kB). Today `npm pack` ships 67 files (626 kB), with `bench/`, `docs/img/`, `.claude/`, `.github/` and `CLAUDE.md`. Ship `pin.js`, `lib/`, `ui.html`, `fonts/`, `skins/`, `brand/`, `macros.json`, `examples/`, README, LICENSE.
 - [ ] README pictures use absolute GitHub URLs, so they show on npmjs.com when `docs/img/` is not in the package.
 - [ ] `npm pack --dry-run` lists only those files. `npx <name> doctor` passes on a clean machine.
 - [ ] Version `1.0.0` and its CHANGELOG entry.

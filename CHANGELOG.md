@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased (1.0.5b, rename to Nailr and npx install)
+
+### Changed
+- Pin Quiver is now **Nailr**. The command is `nailr`; `pin` still works. The npm package is `nailr`, so `npx nailr page.html` runs it with nothing installed first.
+- New mark, Pure Flush: a beam that stops flush against a datum bar. One pixel map (`brand/mark.json`) still draws the favicon, the top-bar mark, the review file header and the terminal banner; `node brand/build.js` redraws every copy. The wordmark is `NAIL[R]` in Geist Mono.
+- Settings live in `~/.nailr`, rounds in `.nailr/`, repo config in `nailr.config.json`. An old `~/.pin-quiver`, `.pins` or `pin.config.json` is still used when it is the only one, so nothing is lost and nothing is moved (`lib/paths.js`).
+- The package ships 35 files (`files` in `package.json`), not the whole repo.
+
+### Fixed
+- An npm or npx install no longer writes into its own folder: pasted text and pictures go to `~/.nailr/pasted`, and the PDF helper can live in `~/.nailr/venv`.
+- `doctor` finds the TUI package where npm puts it for npx and global installs.
+
 ## Unreleased (1.0.5a, engine and agent side)
 
 ### Added

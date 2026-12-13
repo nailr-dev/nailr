@@ -1,5 +1,5 @@
 /* Obsidian: HEX Composio obsidian stage + Plasticity colour-square hues + subtle frosted optical glass.
-   Copy to ~/.pin-quiver/skins/<name>.css to customize; every token below has one job. */
+   Copy to ~/.nailr/skins/<name>.css to customize; every token below has one job. */
 :root {
   --desk:#000000;                      /* outer obsidian frame */
   --paper:#050507;                     /* stage ground under the reviewed sheet */

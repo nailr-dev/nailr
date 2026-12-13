@@ -1,4 +1,7 @@
-Copyright 2022 The Mona Sans Project Authors (https://github.com/github/mona-sans), with Reserved Font Name "Mona"
+Copyright 2023 The Hubot Sans Project Authors (https://github.com/github/hubot-sans)
+Copyright 2024 The Geist Project Authors (https://github.com/vercel/geist-font)
+
+These fonts ship in fonts/ (Hubot Sans, Geist Mono), and Geist Mono is also embedded in brand/lockup-*.svg.
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:
