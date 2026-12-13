@@ -31,6 +31,9 @@ const notifyMode = has('--notify'), reloadMode = has('--reload'), askMode = has(
 const skinFlag = (args.find(a => a.startsWith('--skin=')) || '').slice(7);
 if (has('--help') || (!target && !paste)) { console.log(USAGE); process.exit(has('--help') ? 0 : 1); }
 const fail = m => { console.error(m); process.exit(1); };
+// The started agent may run pin.js only as --notify and --ask (lib/agent.js). Those only talk to an open --stay session, so
+// with them no subcommand and no --reload may run: `mcp` and `--reload` lead to a capture, and a capture loads config plugins.
+if ((notifyMode || askMode) && (reloadMode || ['init', 'tui', 'mcp', 'doctor'].includes(target))) fail('--notify and --ask only talk to an open --stay session: nailr --notify <file|address> "<step>". They do not run with a subcommand or --reload.');
 
 // Subcommand: `nailr init` -> scaffold nailr.config.json
 if (target === 'init') {

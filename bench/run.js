@@ -479,8 +479,17 @@ test('agent: only allowlisted harnesses, checked model and effort, fixed argv wi
   const [bin, argv] = A.command(a, 'PROMPT', '/x/pin.js');
   assert.equal(bin, 'claude');
   assert.deepEqual(argv, ['-p', 'PROMPT', '--permission-mode', 'acceptEdits', '--allowedTools', 'Bash(node /x/pin.js --notify:*),Bash(node /x/pin.js --ask:*)', '--model', 'claude-haiku-5-5', '--effort', 'low']);
+  // The rules allow `node pin.js --notify <anything>`, so pin.js itself refuses what would lead to a capture or write a config.
+  const box = fs.mkdtempSync(path.join(os.tmpdir(), 'pin-bridge-'));
+  for (const extra of [['--notify', 'mcp'], ['--notify', 'init'], ['--ask', 'tui', 'q'], ['--notify', 'doctor'], ['--notify', '--reload', 'a.html'], ['--ask', 'a.html', 'q', '--reload']]) {
+    const r = require('child_process').spawnSync(process.execPath, [path.join(root, 'pin.js'), ...extra], { cwd: box, input: '', encoding: 'utf8', timeout: 10000, env: { ...process.env, HOME: box } });
+    assert.equal(r.status, 1, `${extra.join(' ')} must be refused, got ${r.status}: ${r.stdout}${r.stderr}`);
+    assert.match(r.stderr, /only talk to an open --stay session/);
+  }
+  assert.ok(!fs.existsSync(path.join(box, 'nailr.config.json')), '--notify init wrote a config');
+  fs.rmSync(box, { recursive: true, force: true });
   // The rule must not cover a plain run: `node pin.js page.html` loads the folder's config plugins, which the agent can write.
-  for (const rule of argv[4].split(',')) assert.match(rule, /^Bash\(node \/x\/pin\.js --(notify|ask):\*\)$/);
+  for (const rule of argv[5].split(',')) assert.match(rule, /^Bash\(node \/x\/pin\.js --(notify|ask):\*\)$/);
   // Every command the prompt gives the agent is covered by one of the rules.
   const told = A.prompt({ notes: '/n', pinJs: '/x/pin.js', target: '/t/a.html' }).match(/node \/x\/pin\.js --\w+/g);
   assert.deepEqual([...new Set(told)], ['node /x/pin.js --notify', 'node /x/pin.js --ask']);
