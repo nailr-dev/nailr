@@ -1927,10 +1927,12 @@ addEventListener('paste', e => {
 let timer;
 const plain = () => pins.map(({ page, kind, note, x, y, w, h, from, ref, extra }) => ({ page, kind, note, x, y, w, h, from, ref: ref || null, extra: extra?.length ? extra : undefined }));
 const ghosts = () => Object.fromEntries(old.filter(o => o.state).map(o => [o.n, o.state]));
+let draftDue = false;   // a change waits in the 300ms timer; pagehide sends it so a reload right after an edit keeps it
 function changed() {
   if (sent) { sent = false; stopWorking(); link(); }
-  clearTimeout(timer);
+  clearTimeout(timer); draftDue = true;
   timer = setTimeout(async () => {
+    draftDue = false;
     let ok = true; try { await call('/draft', { pins:plain(), overall, ghosts:ghosts() }); } catch { ok = false; }
     if (ok === !down) return;
     down = !ok; link();
@@ -2368,6 +2370,7 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => { if (e.code === 'Space' && blinking) setBlink(false); if (e.key === 'Shift') $('#pop').classList.remove('shift-ghost'); });
 addEventListener('blur', () => { if (blinking) setBlink(false); $('#pop').classList.remove('shift-ghost'); });
 addEventListener('beforeunload', e => { if ((pins.length || overall.trim()) && !sent && down) e.preventDefault(); });
+addEventListener('pagehide', () => { if (!demo && draftDue) { clearTimeout(timer); draftDue = false; navigator.sendBeacon(`/draft?t=${t}`, JSON.stringify({ pins:plain(), overall, ghosts:ghosts() })); } });
 addEventListener('pagehide', () => { if (!demo && !(sent && waiting)) navigator.sendBeacon(`/bye?t=${t}`); });
 $('#canvas').addEventListener('touchmove', () => document.activeElement?.blur?.(), { passive:true });
 $('#canvas').addEventListener('pointerdown', e => { if (e.pointerType === 'touch' && document.activeElement?.tagName === 'TEXTAREA') document.activeElement.blur(); });

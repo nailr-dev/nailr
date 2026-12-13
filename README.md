@@ -50,6 +50,39 @@ Pin Quiver ships two agent skills in `.claude/skills/`. Claude Code picks them u
 
 Other agents can follow the same steps. `notes.md` ends with the exact command to run when the agent is done.
 
+### Or connect it as an MCP server
+
+`pin mcp` runs Pin Quiver as an MCP server on stdin and stdout, so Claude Code, Cursor, Codex or any other MCP client runs the loop with tools instead of shell flags. It has no extra dependencies.
+
+```bash
+claude mcp add pin-quiver -- node /path/to/pin-quiver/pin.js mcp
+```
+
+Or in a project's `.mcp.json`:
+
+```json
+{ "mcpServers": { "pin-quiver": { "command": "node", "args": ["/path/to/pin-quiver/pin.js", "mcp"] } } }
+```
+
+| Tool | What it does |
+|---|---|
+| `pin_open` | Opens a file or a local address in a `--stay` session, or reuses the one that is open. Returns the tab address and the round. |
+| `pin_notes` | Returns the latest `notes.md`, then the paths of `pins.json`, `replies.json` and the runtime error log. `wait_seconds` waits for Send. |
+| `pin_notify` | Shows a step, the phase, the pin and the changed files in the tab. |
+| `pin_ask` | Asks one question in the tab and waits for the answer. |
+| `pin_reload` | Loads the next round and returns how each pin measured (`FIXED`, `UNCHANGED`, `ANSWERED`, `HELD`, `BROKEN`), any claim the page contradicts, the changes no pin asked for, and runtime errors on the new page. |
+
+The server is a thin adapter over the same bridge file and local routes as `--notify`, `--ask` and `--reload`. A session it starts keeps running after the agent exits, so the next run reuses it.
+
+### What each pin tells the agent
+
+Every pin block in `notes.md` stays at 1.5 KB or less. Beside the note, the element, its style and its picture, a block now carries:
+
+- **Component and source:** the React, Vue, Svelte or Astro component. On a React 18 dev build it adds the file and line where the JSX was written (`SaveButton (src/components/SaveButton.jsx:42)`). On React 19 it adds the file. A production build has no such data, so nothing is added.
+- **Tokens:** the CSS variables the element's rules read, such as `color var(--muted-foreground) · bg hsl(var(--card))`, so the agent changes the token and does not hard-code a value.
+- **View:** the window width, the colour scheme and the theme the page was in, such as `390px wide · prefers-color-scheme light · theme data-theme="dark"`.
+- **Runtime errors:** console errors, uncaught exceptions, failed requests and HTTP answers of 400 or more, seen while the page loaded or while you used it in USE mode. `notes.md` gets two lines (`1 TypeError, 1 HTTP 422 POST /api/save`), and the stacks and server answers go to `runtime.json` in the round folder. A page with no errors adds nothing. No headers are stored, and passwords, tokens and keys in addresses and bodies are blanked.
+
 ## Let Pin Quiver start the agent
 
 With `--stay`, Pin Quiver can start Claude Code, Codex or Gemini CLI for you when you press Send. The switch is off by default.
@@ -74,6 +107,7 @@ Rules: the agent panel also edits `DESIGN.md` in that folder. Each `- ` line is 
 ## After a round lands
 
 - Each earlier pin gets a measured result: `FIXED`, `ANSWERED`, `HELD`, `BROKEN` or `UNCHANGED`.
+- Drift (`D`) marks what changed without a note asking for it: restyled, new text, moved, and now deleted elements too.
 - After a round lands, the review queue shows each result with the element before and after, and what changed in its style and text. `A` accepts, `R` re-pins, `J` skips. `Shift+A` accepts only the pins that measured `FIXED`, `ANSWERED` or `HELD`. It never accepts `UNCHANGED` or `BROKEN`, or a pin where the agent's claimed change does not match the page.
 - The agent can give a style change as before and after in `replies.json`: `{"3": {"reply": "Darkened the label", "changes": {"color": ["#8a8a8a", "#222222"]}}}`. The queue checks each value against the page and shows `MATCHES`, `MEASURED <value>` or `NOT MEASURED`.
 - Share (`E`) writes `.pins/<name>.review.html`: one static file with every round, pin, reply and result. Pictures go in as WebP, about 5x smaller than PNG for pages with photos. Turn pictures off in the Share panel for a file of a few hundred KB. It loads nothing from the network, and Pin Quiver never uploads it. You send it yourself. Last round's pins carry their evidence in the file: before and after crops, what changed, and the agent's claims with their checks.
@@ -157,7 +191,7 @@ module.exports = {
 ```bash
 npm test      # Deterministic unit, engine, config, plugin, TUI, and server tests
 npm run perf  # Cold vs warm capture, PNG decode, and diff throughput benchmarks
-npm run qa    # 5-persona headless browser Launch-QA, A11y, motion, and security preflight
+npm run qa    # 5-persona headless browser Launch-QA, A11y, motion, security preflight, and a check of what Send really posts
 npm run motion  # Plays every moment (Send, working, a question, round lands, accept, share) and checks the frames
 ```
 

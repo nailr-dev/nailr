@@ -6,13 +6,14 @@ const crypto = require('crypto'), { execFileSync } = require('child_process');
 const { openUrl, readClipboardText, readClipboardPng } = require('./lib/platform');
 const D = require('./lib/diff'), F = require('./lib/format'), C = require('./lib/capture'), S = require('./lib/suggest'), CFG = require('./lib/config'), A = require('./lib/agent'), SH = require('./lib/share'), X = require('./lib/facts'), MK = require('./lib/mark'), { decodePng } = require('./lib/png');
 
-const USAGE = `usage: pin <what | doctor | init | tui> [--wait] [--stay] [--watch] [--json] [--no-open] [--mobile | --width=390] [--lint] [--live [--fresh-profile]]
+const USAGE = `usage: pin <what | doctor | init | tui | mcp> [--wait] [--stay] [--watch] [--json] [--no-open] [--mobile | --width=390] [--lint] [--live [--fresh-profile]]
   what: a file (html, md, txt, code, csv, json, pdf, docx, rtf, png, jpg, webp, gif, svg),
         a local address (http://localhost:3000/page),
         --paste (text or picture on the clipboard), or - (text piped in)
   doctor: check Node, Chromium browser, skins, macros, config, and optional helpers
   init: scaffold a pin.config.json in the current directory for custom skins, lint rules, macros, and plugins
   tui [what] [--spec]: open the 60fps @json-render/tui terminal mission control (or print its JSON spec)
+  mcp: run as an MCP server on stdin/stdout, so a coding agent drives the review loop with tools (pin_open, pin_notes, pin_notify, pin_ask, pin_reload)
   --wait: exit once the pins are sent and print them, so the agent that started this gets them back
   --stay: keep the local server alive after Send with a warm browser so the agent can push live progress and hot-reload Round N+1
   --watch: imply --stay and auto-recapture whenever the reviewed file changes on disk
@@ -48,6 +49,9 @@ if (target === 'tui') {
     .catch(e => fail('TUI failed (requires Node >= 24 and @json-render/tui): ' + e.message));
   return;
 }
+
+// Subcommand: `pin mcp` -> MCP server on stdin/stdout (lib/mcp.js). It starts and talks to --stay sessions like the bridge flags do.
+if (target === 'mcp') { require('./lib/mcp').serve({ pinJs: __filename }); return; }
 
 // Subcommand: `pin doctor [--json]`
 if (target === 'doctor') {
@@ -247,8 +251,10 @@ function lineOf(b) {
 
 const base = file ? path.dirname(file) : process.cwd();
 const name = (file ? path.basename(file) : target.replace(/^https?:\/\//, '')).replace(/[^\w.-]/g, '_');
-let sentKey = '';
-const draftKey = d => JSON.stringify([(d.pins || []).map(p => [p.page, p.kind, p.note, p.x, p.y]), d.overall || '']);
+// Pins of the round just sent, until the next round loads. They are never a draft: the tab still shows them after Send,
+// so a new pin dropped then would bring them back. A new round clears this, so the same pin dropped again is kept.
+let sent = { pins: new Set(), overall: '' };
+const pinKey = p => JSON.stringify([p.page, p.kind, p.note, p.x, p.y]);
 const store = path.join(base, '.pins'), draftFile = path.join(store, name + '.draft.json'), reviewFile = path.join(store, name + '.review.html'), refsDir = path.join(store, name + '.refs');
 const bridgeFile = path.join(store, name + '.bridge.json'), contextFile = path.join(store, name + '.context.md');
 const readJson = f => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; } };
@@ -288,7 +294,7 @@ const macros = () => {
 };
 
 (async () => {
-  let pages = [], route = '', lintList = [], hash = '', timing = null, decoded = new Map();
+  let pages = [], route = '', lintList = [], hash = '', timing = null, decoded = new Map(), runtime = [], view = null;
   let all = [], lastR = null, lastDir = null, ledger = [], last = null, replyWarning = '', unrequested = [], hasOldPages = false, history = [];
   let agentState = { step: '', phase: 'idle', suggest: [], steps: [], files: [] };
   const sseClients = new Set();
@@ -300,7 +306,7 @@ const macros = () => {
   setInterval(() => { for (const c of sseClients) try { c.write(': ping\n\n'); } catch { sseClients.delete(c); } }, 15000).unref();
 
   const pixAt = (i, rect) => { if (!decoded.has(i)) decoded.set(i, pages[i]?.type === 'image/png' ? decodePng(pages[i].data) : null); return D.pixOf(decoded.get(i), rect); };
-  const elementOf = p => { const b = D.primaryBox(pages[p.page]?.boxes || [], p); return b?.tag ? { tag: b.tag, cls: b.cls, attrs: b.attrs, component: b.component || '', css: b.css } : null; };
+  const elementOf = p => { const b = D.primaryBox(pages[p.page]?.boxes || [], p); return b?.tag ? { tag: b.tag, cls: b.cls, attrs: b.attrs, component: b.component || '', css: b.css, tokens: b.tokens } : null; };
   const oldPage = i => lastDir && [`page-${i + 1}.png`, `marked-page-${i + 1}.png`].map(f => path.join(lastDir, f)).find(f => fs.existsSync(f));
   const labelOf = o => (o.originRound === lastR?.round ? String(o.origN) : `round ${o.originRound} pin ${o.origN}`);
   const r4 = v => +(+v).toFixed(4);
@@ -322,6 +328,7 @@ const macros = () => {
   async function loadState(given) {
     const res = await render(given);
     pages = res.pages; route = res.route || ''; lintList = res.lint || []; timing = res.timing || null;
+    runtime = res.runtime || []; view = res.view || null;   // what went wrong while the page loaded or was used, and the state it was seen in
     hash = D.roundHash(pages);
     decoded = new Map();
     all = rounds().map(d => ({ d, j: readJson(path.join(store, d, 'pins.json')) })).filter(r => r.j?.pins).map(r => ({ ...r.j, src: r.d }));
@@ -367,9 +374,13 @@ const macros = () => {
     };
   };
 
-  function save({ pins, marked: sheets = [], overall = '', checked = {} }) {
+  // A save that fails leaves no round folder, so it does not use up a round number.
+  function save(d) {
     const round = rounds().length + 1, stamp = new Date().toISOString().replace(/[:.]/g, '-'), dir = path.join(store, `${name}-${stamp}`);
     fs.mkdirSync(dir, { recursive: true });
+    try { return writeRound(d, round, dir); } catch (e) { fs.rmSync(dir, { recursive: true, force: true }); throw e; }
+  }
+  function writeRound({ pins, marked: sheets = [], overall = '', checked = {} }, round, dir) {
     sheets.forEach((s, i) => s && fs.writeFileSync(`${dir}/marked-page-${i + 1}.png`, png(s)));
     pages.forEach((pg, i) => pg.type === 'image/png' && fs.writeFileSync(`${dir}/page-${i + 1}.png`, pg.data));   // unmarked, for next round's wipe
     const part = ext === '.pdf' || pages.length === 1 ? 'page' : 'part';
@@ -390,7 +401,7 @@ const macros = () => {
         };
       });
       return {
-        n, kind: p.kind, note: p.note, ref, element: elementOf(p), route, extraTargets,
+        n, kind: p.kind, note: p.note, ref, element: elementOf(p), route, view: F.viewLine(view), extraTargets,
         followUp: old && { label: labelOf(old), note: old.note, reply: old.reply },
         source: lines.length ? `${from === to ? `line ${from}` : `lines ${from} to ${to}`} of ${path.basename(file)}` : '',
         under: boxes, near,
@@ -401,7 +412,10 @@ const macros = () => {
     const carried = D.settleLedger(ledger, checked, pins, pages);
     const ok = new Set(checked.ok || []), re = new Set(pins.map(p => p.from).filter(Boolean)), pick = f => ledger.filter(f).map(labelOf);
     const ctxItems = readContextItems();
+    // Runtime errors go in a file of their own, with a two-line pointer in notes.md. A clean page writes neither.
+    if (runtime.length) fs.writeFileSync(`${dir}/runtime.json`, JSON.stringify({ target: file || target, route, round, events: runtime }, null, 2));
     const md = F.formatNotesMd({
+      runtime, runtimePath: path.join(dir, 'runtime.json'),
       ask: stay && A.runner(__filename, home) ? `node ${A.runner(__filename, home)} --ask ${A.sh(file || target)} "<question>" --pin=<n> --choice="<option>"` : '',   // same text as the started agent's permission rule
       rulesPath: rulesFile, rulesCount: F.readRules(rulesFile).length,
       title: file || target, round, overall, pins: blocks, again, repliesPath: path.join(dir, 'replies.json'),
@@ -422,12 +436,12 @@ const macros = () => {
       carried,
     }));
     fs.rmSync(draftFile, { force: true });
-    sentKey = draftKey({ pins, overall });
+    sent = { pins: new Set(pins.map(pinKey)), overall };
     return { out: path.join(dir, 'notes.md'), md };
   }
 
   // Load the next round into the open tab. Used by --reload and when a started agent exits.
-  async function reloadRound() { endAsk('', 'timeout'); await loadState(); saved = false; broadcast({ type: 'reload', round: rounds().length + 1 }); }
+  async function reloadRound() { endAsk('', 'timeout'); await loadState(); saved = false; sent = { pins: new Set(), overall: '' }; broadcast({ type: 'reload', round: rounds().length + 1 }); }
   // "Start the agent on Send": run the chosen harness on this round's notes. Only with --stay, only from the allowlist in lib/agent.js.
   let agentChild = null;
   function startAgent(notes) {
@@ -549,11 +563,13 @@ const macros = () => {
     if (req.method !== 'POST') return file404();
     // The tab closed. If it doesn't come back (a reload does), stop, so a waiting agent isn't left hanging.
     // A tab says goodbye when it closes. Stop only when no other tab is still open: each open tab holds an events stream.
+    // Under --stay the agent still needs this server (--notify, --ask, --reload), so a closed tab does not end it.
+    if (u.pathname === '/bye' && stay) return send('text/plain', '');
     if (u.pathname === '/bye') { closing = setTimeout(() => { if (sseClients.size) return; if (!saved) console.log('The reviewer closed the page without sending pins. Nothing new to act on.'); process.exit(0); }, +process.env.PIN_BYE_MS || 4000); return send('text/plain', ''); }
     if (u.pathname === '/draft') return body(d => {
       // Pins that were just sent are not a draft. Without this, touching the page after Send brings them back as new pins next round.
-      if (sentKey && draftKey(d) === sentKey) fs.rmSync(draftFile, { force: true });
-      else if (d.pins.length || d.overall || Object.keys(d.ghosts || {}).length) { fs.mkdirSync(store, { recursive: true }); fs.writeFileSync(draftFile, JSON.stringify({ hash, ...d, pins: d.pins.map(p => ({ ...p, anchor: D.anchorOf(pages, p) })) })); }
+      d = { ...d, pins: (d.pins || []).filter(p => !sent.pins.has(pinKey(p))), overall: d.overall === sent.overall ? '' : d.overall };
+      if (d.pins.length || d.overall || Object.keys(d.ghosts || {}).length) { fs.mkdirSync(store, { recursive: true }); fs.writeFileSync(draftFile, JSON.stringify({ hash, ...d, pins: d.pins.map(p => ({ ...p, anchor: D.anchorOf(pages, p) })) })); }
       else fs.rmSync(draftFile, { force: true });
       send('application/json', '{}');
     });
@@ -661,13 +677,17 @@ const macros = () => {
     if (u.pathname === '/reload') return body(async () => {
       try {
         await reloadRound();
-        send('application/json', JSON.stringify({ ok: true, round: rounds().length + 1, hash, timing }));
+        // How the round landed, in the review queue's words, for the agent that asked (pin_reload, --reload --json).
+        const landed = X.roundResults(ledger.map(o => ({ ...o, label: labelOf(o), claims: evidence(o).claims })), unrequested);
+        send('application/json', JSON.stringify({ ok: true, round: rounds().length + 1, hash, timing, ...landed, replyWarning, runtime: F.runtimeSummary(runtime) }));
       } catch (e) { res.writeHead(500); res.end(e.message); }
     });
     if (u.pathname === '/save') return body(d => {
       // An unknown kind would reach the agent as FIX and get changed. The tab only sends these three.
       const bad = (d.pins || []).find(p => !['fix', 'ask', 'keep'].includes(p?.kind));
       if (bad) { res.writeHead(400); return res.end(`Unknown pin kind "${String(bad?.kind).slice(0, 20)}". Use fix, ask or keep.`); }
+      const lost = (d.pins || []).find(p => !Number.isInteger(p.page) || !pages[p.page]);
+      if (lost) { res.writeHead(400); return res.end(`A pin is on page ${String(lost.page).slice(0, 10)}, but this target has ${pages.length}.`); }
       const { out, md } = save(d); saved = true;
       if (jsonOut) {
         console.log(JSON.stringify({
@@ -696,7 +716,7 @@ const macros = () => {
         broadcast({ type: 'agent', agentState });
         await loadState();
         if (hash !== prevHash || saved) {
-          saved = false;
+          saved = false; sent = { pins: new Set(), overall: '' };
           broadcast({ type: 'reload', round: rounds().length + 1 });
         }
       } while (watchDirty);

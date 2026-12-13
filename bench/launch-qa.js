@@ -225,6 +225,72 @@ async function startStay(file) {
       return '0 XSS executions + 403/404 boundaries enforced';
     });
 
+    // Send payload: what Send posts, and what lands in notes.md and pins.json, is what was pinned. Three pins: the first on
+    // two targets (Shift+click), the third deleted before Send. Before this check, a Send that dropped the extra targets,
+    // kept deleted pins, sent only the first pin or blanked every note still passed every test (GAMP 2026-12-11, finding 5).
+    await check('Send payload · the posted pins, notes.md and pins.json are what was pinned', async () => {
+      const file = path.join(tmp, 'send.html'); fs.copyFileSync(target, file);   // its own file: no draft or round from another persona
+      const s = await startStay(file);
+      try {
+        const ctx = await browser.newContext({ viewport: { width: 1360, height: 860 } });
+        const page = await ctx.newPage();
+        let posted = null;
+        page.on('request', r => { if (r.method() === 'POST' && new URL(r.url()).pathname === '/save') posted = JSON.parse(r.postData()); });
+        await page.goto(s.url, { waitUntil: 'networkidle' });
+        await page.waitForSelector('#paper.in');
+        const box = await page.locator('#paper').boundingBox();
+        const drop = async (x, y, note) => { await page.mouse.click(box.x + x, box.y + y); await page.waitForSelector('#pop.on'); await page.fill('#pop textarea', note); };
+        await drop(120, 50, 'one');
+        await page.keyboard.down('Shift'); await page.mouse.click(box.x + 120, box.y + 110); await page.keyboard.up('Shift');
+        await page.keyboard.press('Escape'); await sleep(150);
+        await drop(300, 250, 'two'); await page.keyboard.press('Enter'); await sleep(150);
+        await drop(200, 400, 'three-DELETED'); await page.click('[data-act="remove"]'); await sleep(200);
+        await page.keyboard.press('Control+Enter');
+        await page.waitForSelector('#receipt.on');
+        assert.ok(posted, 'Send did not post to /save');
+        assert.deepEqual(posted.pins.map(p => [p.kind, p.note, (p.extra || []).length]), [['fix', 'one', 1], ['fix', 'two', 0]], 'the posted pins');
+        const store = path.join(tmp, '.pins'), dir = fs.readdirSync(store).filter(d => d.startsWith('send.html-')).sort().at(-1);
+        const md = fs.readFileSync(path.join(store, dir, 'notes.md'), 'utf8'), saved = JSON.parse(fs.readFileSync(path.join(store, dir, 'pins.json'), 'utf8'));
+        const blocks = md.split(/\n(?=## )/).filter(b => b.startsWith('## Pin '));
+        assert.equal(blocks.length, 2, 'notes.md pin blocks');
+        assert.match(blocks[0], /^## Pin 1: FIX\n\nNote: one\n/); assert.match(blocks[0], /\n- Also applies to \(1 more\): /);
+        assert.match(blocks[1], /^## Pin 2: FIX\n\nNote: two\n/); assert.ok(!blocks[1].includes('Also applies to'));
+        assert.ok(!md.includes('three-DELETED'), 'a deleted pin reached notes.md');
+        for (const b of blocks) assert.ok(Buffer.byteLength('\n' + b) <= 1500, `pin block is ${Buffer.byteLength(b)} bytes`);
+        assert.deepEqual(saved.pins.map(p => [p.kind, p.note, (p.extra || []).length]), [['fix', 'one', 1], ['fix', 'two', 0]], 'pins.json');
+        assert.ok(!fs.existsSync(path.join(store, 'send.html.draft.json')), 'a draft was left behind after Send');
+        await ctx.close();
+        return '2 pins posted (1 with an extra target), deleted pin gone, notes.md + pins.json match';
+      } finally { s.p.kill('SIGTERM'); }
+    });
+
+    // From bench/open-bugs.js (Findings 1 and 3 of the 2026-12-11 check), fixed 2026-12-13. Both fail on the old code.
+    const draftTab = async fn => {
+      const d = fs.mkdtempSync(path.join(os.tmpdir(), 'pin-draft-')), f = path.join(d, 'page.html'), draftFile = path.join(d, '.pins', 'page.html.draft.json');
+      fs.writeFileSync(f, '<!doctype html><html><head><meta charset="utf-8"><title>T</title></head><body style="font-family:sans-serif;max-width:700px;margin:0 auto;padding:30px"><h1>Quarterly</h1><p>Revenue grew.</p><button>Export</button><p style="margin-top:900px">Bottom</p></body></html>');
+      const s = await startStay(f), ctx = await browser.newContext({ viewport: { width: 1360, height: 860 } }), page = await ctx.newPage();
+      try {
+        await page.goto(s.url, { waitUntil: 'networkidle' }); await page.waitForSelector('#paper.in');
+        const drop = async (x, y, note) => { const box = await page.locator('#paper').boundingBox(); await page.mouse.click(box.x + x, box.y + y); await page.waitForSelector('#pop.on'); await page.fill('#pop textarea', note); await page.keyboard.press('Escape'); await sleep(900); };
+        const drafted = () => (fs.existsSync(draftFile) ? JSON.parse(fs.readFileSync(draftFile, 'utf8')).pins.map(p => p.note) : []);
+        return await fn({ page, drop, drafted });
+      } finally { await ctx.close().catch(() => {}); s.p.kill('SIGTERM'); fs.rmSync(d, { recursive: true, force: true }); }
+    };
+    await check('Drafts · a sent pin does not come back as a draft when a new pin is dropped before the round lands', () => draftTab(async ({ page, drop, drafted }) => {
+      await drop(120, 50, 'SENT-PIN'); await page.click('#send'); await page.waitForSelector('#receipt.on'); await sleep(2500);
+      await drop(300, 250, 'SECOND-PIN');
+      assert.deepEqual(drafted(), ['SECOND-PIN']);
+      return 'draft holds only the new pin';
+    }));
+    await check('Drafts · a pin deleted just before a tab reload stays deleted', () => draftTab(async ({ page, drop }) => {
+      await drop(120, 50, 'DELETE-ME'); await sleep(400);
+      const box = await page.locator('#paper').boundingBox();
+      await page.mouse.click(box.x + 120, box.y + 50); await page.waitForSelector('#pop.on'); await page.click('[data-act="remove"]');
+      await page.reload({ waitUntil: 'networkidle' }); await page.waitForSelector('#paper.in'); await sleep(500);
+      assert.deepEqual(await page.evaluate(() => pins.map(p => p.note)), []);
+      return 'no pins after the reload';
+    }));
+
     // Motion Performance: prefers-reduced-motion halts rAF & collapses transitions
     await check('Motion Performance · prefers-reduced-motion respected', async () => {
       const ctx = await browser.newContext({ viewport: { width: 1360, height: 860 }, reducedMotion: 'reduce' });

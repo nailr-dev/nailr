@@ -1,11 +1,15 @@
 # Pin Quiver (`maahir` branch)
 
 ## ARCHITECTURE
-- `pin.js`: CLI entry point (`pin <file|url|--paste|-|doctor|init|tui>`), local authenticated HTTP server (`127.0.0.1:<ephemeral>?t=<token>`), `--stay`/`--watch` SSE bridge (`GET /events`, `POST /agent`, `POST /ask`, `POST /answer`, `POST /share`, `GET /review`, `POST /context`, `POST /reload`, `POST /prefs`), `0600` `.pins/<name>.bridge.json`, and round lifecycle.
+- `pin.js`: CLI entry point (`pin <file|url|--paste|-|doctor|init|tui|mcp>`), local authenticated HTTP server (`127.0.0.1:<ephemeral>?t=<token>`), `--stay`/`--watch` SSE bridge (`GET /events`, `POST /agent`, `POST /ask`, `POST /answer`, `POST /share`, `GET /review`, `POST /context`, `POST /reload`, `POST /prefs`), `0600` `.pins/<name>.bridge.json`, and round lifecycle.
 - `lib/`: engine modules, decoupled from `ui.html` so core upgrades cherry-pick cleanly onto `main`.
   - `capture.js`: browser discovery (`PIN_CHROME_PATH` -> Chrome -> Edge -> Brave), warm persistent `createBrowserPool()`, a hard time limit on every capture (`PIN_CAPTURE_MS`, default 60s, error code `CAPTURE_STUCK` names the stage) and one retry on a fresh browser when starting it takes over 15s or opening a tab over 5s (`PIN_START_MS`, `PIN_TAB_MS`), smart `settle()`, in-page `extract()` (boxes with tag/cls/attrs/css/cssHash/component, password input redaction), 10-rule opt-in lint with actionable `fix` text and `lintRules` filtering, `--live` persistent capture, `renderPdf()` (`pdf.py`).
   - `diff.js`: pure. `roundHash`, semantic `carry` (`text -> data-testid -> #id -> aria-label -> fuzzy Jaccard -> tag+cls -> neighbors`), `pixOf`/`pixChanged`, `buildLedger`/`settleLedger` (preserving `keepBroken`), `unrequestedChanges`, `anchorOf`, `pinRect`.
   - `format.js`: `formatNotesMd` (strict `<= 1.5 KB` per pin including `extraTargets`, plus queued context path/notes), `validateReplies`, `appendDesignRule`.
+  - `mcp.js`: `pin mcp`, a zero-dependency MCP server on stdin/stdout (one JSON-RPC message per line). Five tools: `pin_open` (starts or reuses a detached `--stay` session and waits for its bridge file), `pin_notes` (latest `notes.md` plus paths; `wait_seconds` waits for a round with no `replies.json`), `pin_notify`, `pin_ask`, `pin_reload`. A thin adapter over the bridge file and the local routes. It holds no state and never builds a shell command: the target reaches `pin.js` as one argv item, a file as an absolute path.
+  - Runtime telemetry (`watchRuntime` in `capture.js`): console errors, uncaught exceptions, failed requests and HTTP >= 400 answers during `capture()` and `openUse()`, the last 50, repeats counted. `redact()` and `cleanUrl()` blank secrets, and no headers are stored. `save()` writes `runtime.json` only when there are events, and `formatNotesMd` adds a two-line section only then.
+  - Pin context: `extract()` also returns `view` (width, colour scheme, theme) and per box `tokens` (the CSS variables its matching rules read, from an index of the page's rules, at most 40ms) and, in `component`, the React dev source (`_debugSource` file:line on React <= 18, the file from `_debugStack` on React 19).
+  - `facts.js` `verdict()` and `roundResults()`: the review queue's result words on the server, so `POST /reload` tells the agent how the round landed. `verdictOf` in `ui.html` is the same rule plus the reviewer's own `OK`: keep the two in step.
   - `suggest.js`: pure page-aware suggestion engine (broken Keeps, lint clusters, dark-canvas skin tip, CLI workflows).
   - `config.js`: layered `~/.pin-quiver/config.json` + repo `pin.config.json`, `initConfig`, and isolated JS lint plugin runner (untrusted target-dir plugins blocked by default unless `--plugins` is passed).
   - `tui.mjs`: 60fps `@json-render/tui` + Vercel Labs `tui` terminal mission control (`pin tui [file] [--spec]`) and headless test renderer (`renderHeadless`).
@@ -92,11 +96,47 @@ Source: `taste/hex-composio` and the user's Composio refs. Every UI change in `u
 - 2026-12-12 · Claude Opus 5.5 · At the user's yes: a lit mark opens the review queue on click, so the mark acts on the state it shows. A grey mark, or a click while the queue is open, still opens round history. `bench/motion.js` checks that a lit mark opens the queue. Rollback: `git revert HEAD`.
 - 2026-12-12 · Claude Opus 5.5 · Two ideas from the agent-inbox posts, at the user's go. (1) The review file now carries the queue's evidence for last round's pins: before and after crops (drawn in the file from its own page pictures, so no extra bytes) and the measured facts. (2) The agent can write a reply as `{reply, changes}` with before -> after values, and the queue and the file check each one against the page (`lib/facts.js`). A claim the page contradicts reads `MEASURED <value>` in red and keeps that pin out of `Shift+A`. The fact code moved from `ui.html` to `lib/facts.js` so both surfaces share it. The 1.5 KB test had measured the pin block plus the sections after it; it now measures the pin block only. Rollback: `git revert HEAD`.
 
+- 2026-12-12 · Claude Fable 5.2 · V1.0.5a engine and agent side, from Julian's spec (`V1.0.5_DEVELOPER_SPEC.md`) and the GAMP check of 2026-12-11. Engine fixes with a test each: the radar flags deleted boxes (`kind: 'deleted'`), notes cut on whole characters, every pin field sized so no block passes 1.5 KB, no fake headings from notes, PNG header guard, and `carry` finds a rewritten wide element by its tag. `bench/launch-qa.js` checks what Send posts (it fails on all 4 recorded Send mutations), and CI runs it. Then `pin mcp`, runtime telemetry, and the View, Tokens and React source lines. Not touched, by the agreed split: the draft and `--stay` lifetime bugs in `pin.js` and `ui.html` (GAMP findings 1, 2, 3, 6 and the failed `/save`). `RADAR` in `ui.html` has no label for `deleted` yet, so the tag reads "deleted" in lower case.
+- 2026-12-13 · Claude Opus 5.5 · At the user's word: fixed the 5 open bugs on `v1.0.5a-engine-mcp`. (1) and (2): the server keeps the pins it just sent and leaves only those out of the draft, until the next round loads (it used to compare the whole draft, so one new pin brought the sent ones back, and the same pin dropped again next round was thrown away). (3): a change still in the tab's 300ms draft timer is sent on `pagehide`. (6): under `--stay`, `/bye` never stops the server, because the agent still needs it. (8): `/save` refuses a pin on a page that does not exist (400), and a save that fails removes its round folder. The checks moved from `bench/open-bugs.js` into `bench/run.js` (3) and `bench/launch-qa.js` (2), and the file is gone. Rollback: `git revert HEAD`.
+
 ## VERIFY
 - `npm ci --dry-run` -> exits 0 (lockfile in sync).
 - `node pin.js doctor --json` -> exits 0 with browser, 2 skins, and TUI status.
-- `npm test` (`node bench/run.js`) -> `44 passed, 0 failed, 0 skipped` in about 11s, exit 0.
+- `npm test` (`node bench/run.js`) -> `59 passed, 0 failed, 0 skipped` in about 12s, exit 0.
 - `npm run perf` (`node bench/perf.js`) -> prints cold vs warm capture, PNG decode, `pixOf`, and 200-box radar timings.
-- `npm run qa` (`node bench/launch-qa.js`) -> `7/7 passed, 0 failed` (5 personas + reduced-motion + secret preflight).
+- `npm run qa` (`node bench/launch-qa.js`) -> `10/10 passed, 0 failed` (5 personas + Send payload + 2 draft checks + reduced-motion + secret preflight).
 - `npm run motion` (`node bench/motion.js`) -> `12/12 passed, 0 failed` in about 70s.
 - `ui.html` opened from disk (no `?t=`) -> Demo Mode on Round 2 with zero console errors.
+
+## V1 LAUNCH
+v1 ships as an npm CLI (`npx <name> <target>`) that opens the local review UI in the user's own browser, a Claude Code plugin with an MCP server for the agent side, and a static website. It is not a hosted web app: it needs the user's dev server, files, browser and agent CLI, and nothing leaves their machine. A desktop app waits until users ask for one. Tick an item only when its check was run and read.
+
+Name (blocks everything that has the name in it)
+- [ ] Choose the final name. "Pin Quiver" is a working name only.
+- [ ] Get the npm name, the domain and the GitHub repo name for it.
+- [ ] Rename: `package.json` name and `bin`, README, `brand/` wordmark (outline from Mona Sans, `wdth` 125, `wght` 800), CLI banner, review file header, page title.
+
+Engine
+- [x] The 5 open bugs from the old `bench/open-bugs.js` are fixed (2026-12-13, branch `fix-open-bugs`).
+- [ ] Merge `v1.0.5a-engine-mcp` and its bug fixes into `maahir`, then `main`, with every VERIFY check green.
+- [ ] Lower `engines.node` to `>=20`. On 2026-12-13, `pin doctor` and `npm test` (59/59, with the TUI test) passed on Node 20.20 and 22.24. The `>=24` comes from the declared engines of `@json-render/tui` and `tui`, not from our code. Check `pin tui` by hand on Node 20 before you change it.
+- [ ] CI runs Node 20, 22 and 24 on macOS, Linux and Windows.
+- [ ] A real `claude -p` round, end to end, from `npx` on a clean machine with no clone of this repo.
+
+Package
+- [ ] Add `files` to `package.json`. Today `npm pack` ships 67 files (626 kB), with `bench/`, `docs/img/`, `.claude/`, `.github/` and `CLAUDE.md`. Ship `pin.js`, `lib/`, `ui.html`, `fonts/`, `skins/`, `brand/`, `macros.json`, `examples/`, README, LICENSE.
+- [ ] README pictures use absolute GitHub URLs, so they show on npmjs.com when `docs/img/` is not in the package.
+- [ ] `npm pack --dry-run` lists only those files. `npx <name> doctor` passes on a clean machine.
+- [ ] Version `1.0.0` and its CHANGELOG entry.
+
+Agent side
+- [ ] A Claude Code plugin with the `pin-review-loop` skill and the `pin mcp` server config.
+- [ ] One page of MCP setup for other agents.
+
+Website
+- [ ] A static landing page: the install line, a short demo video, and Demo Mode embedded (it runs with no server).
+- [ ] The same one sentence on the site, README, npm and GitHub, so search and answer engines learn the name ("<name> is a visual review loop for AI coding agents").
+
+Release
+- [ ] Security review of the full diff since `0.3.0`, and `secret-preflight` on the package.
+- [ ] Publish with npm 2FA and `--provenance`. CAUTION: an npm publish can be undone for 72 hours only.
