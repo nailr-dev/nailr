@@ -762,7 +762,7 @@ test('pin.js server: closing one of two tabs keeps it running, closing the last 
   fs.copyFileSync(path.join(root, 'examples', 'report.html'), f);
   const s = await new Promise((resolve, reject) => {
     const p = spawn(process.execPath, [path.join(root, 'pin.js'), f, '--no-open'], { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, PIN_BYE_MS: '300' } });
-    let out = '', err = ''; const t = setTimeout(() => { p.kill(); reject(new Error('timeout: ' + out + err)); }, 15000);
+    let out = '', err = ''; const t = setTimeout(() => { p.kill(); reject(new Error('timeout: ' + out + err)); }, 90000);   // same limit as startPin: a cold browser on a Windows runner is slow
     p.stderr.on('data', c => err += c);
     p.stdout.on('data', c => { out += c; const m = out.match(/http:\/\/127\.0\.0\.1:(\d+)\/\?t=([a-f0-9]+)/); if (m) { clearTimeout(t); resolve({ p, port: +m[1], token: m[2] }); } });
   });
@@ -818,7 +818,7 @@ test('pin.js --stay bridge: --notify streams steps/files/suggest and --reload ho
     // Share past its time limit (PIN_SHARE_MS=1) still answers, with the pictures as PNG.
     const t0 = Date.now(), sh = json(await call(s, 'POST', '/share', {}));
     assert.ok(Date.now() - t0 < 5000 && sh.rounds === 1);
-    const review = fs.readFileSync(path.resolve(sh.path.startsWith('/') ? sh.path : path.join(process.cwd(), sh.path)), 'utf8');
+    const review = fs.readFileSync(path.resolve(process.cwd(), sh.path), 'utf8');
     assert.ok(review.includes('data:image/png;base64,') && !review.includes('data:image/webp'));
   } finally { s.p.kill('SIGTERM'); fs.rmSync(d, { recursive: true, force: true }); }
 }, 'browser', true);
