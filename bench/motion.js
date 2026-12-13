@@ -235,10 +235,12 @@ const settled = pg => pg.waitForFunction(() => !document.querySelector('#status 
       await pg.keyboard.press('Escape'); await sleep(350);
       assert.ok(!(await pg.isVisible('#rq')), 'Esc does not close the queue');
       assert.ok(await pg.evaluate(() => document.querySelector('#file').classList.contains('lit')), 'the mark is not lit while 2 results wait');
-      await pg.click('#mark'); await pg.waitForSelector('#rq.on');
-      assert.ok(!(await pg.isVisible('#hist.on')), 'a lit mark opened round history instead of the queue');
-      await pg.keyboard.press('Escape'); await sleep(350);
-      await pg.keyboard.press('h'); await pg.waitForSelector('#hist.on'); await sleep(500);
+      assert.equal(await pg.textContent('#rv-count'), '02', 'the Review button does not count the 2 open results');
+      await pg.click('#t-review'); await pg.waitForSelector('#rq.on');
+      await pg.click('#t-review'); await sleep(350);
+      assert.ok(!(await pg.isVisible('#rq')), 'the Review button does not close the queue');
+      await pg.click('#mark'); await pg.waitForSelector('#hist.on'); await sleep(500);
+      assert.ok(!(await pg.isVisible('#rq')), 'a lit mark opened the queue, not round history');
       assert.deepEqual(await offScale(pg, '#hist'), [], 'gaps off the spacing scale in round history');
       await pg.keyboard.press('h'); await sleep(400);
       return `${q.h}, ${q.facts.slice(0, 60)}`;
