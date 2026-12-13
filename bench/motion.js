@@ -5,12 +5,109 @@
 const assert = require('assert/strict'), fs = require('fs'), path = require('path'), os = require('os');
 const { spawn, execFileSync } = require('child_process');
 const C = require('../lib/capture');
+const { languageLint, selfTest } = require('./lint-lang');
+
+// Surfaces that follow design/LANGUAGE.md. Phase 3 adds each one here as it moves to the parts; the lint then holds it.
+const MIGRATED_SURFACES = ['#status'];
+// Surfaces that are only there in one state. Each opens its states, lints them, and closes again.
+const MIGRATED_STATES = {
+  // The note card: an earlier-round pin's card, then a new pin's composer.
+  async '#pop'(pg, lint) {
+    const out = [];
+    await pg.evaluate(() => select(old[0], false)); await pg.waitForSelector('#pop.on.lang'); await pg.waitForFunction(() => !document.querySelector('#pop.ps'));
+    out.push(...(await lint('#pop')).map(e => 'card ' + e));
+    await pg.keyboard.press('Escape'); await pg.waitForFunction(() => document.querySelector('#pop').hidden);
+    const b = await pg.locator('#paper').boundingBox(); await pg.mouse.click(b.x + b.width * .3, b.y + b.width * .09);
+    await pg.waitForSelector('#pop.on.lang #p-tabs:not([hidden])'); await pg.fill('#pop textarea', 'Shorter intro'); await pg.waitForFunction(() => !document.querySelector('#pop.ps'));
+    out.push(...(await lint('#pop')).map(e => 'composer ' + e));
+    await pg.evaluate(() => { remove(current); }); await pg.waitForFunction(() => document.querySelector('#pop').hidden);
+    return out;
+  },
+  // The notes list, with earlier-round rows and one new pin, on every tab.
+  async '#pop.list'(pg, lint) {
+    const out = [], b = await pg.locator('#paper').boundingBox();
+    await pg.mouse.click(b.x + b.width * .3, b.y + b.width * .09); await pg.waitForSelector('#pop.on #p-tabs:not([hidden])');
+    await pg.fill('#pop textarea', 'Shorter intro'); await pg.keyboard.press('Escape'); await pg.waitForFunction(() => document.querySelector('#pop').hidden);
+    await pg.mouse.move(2, 2); await pg.keyboard.press('n'); await pg.waitForSelector('#pop.on.list.lang');
+    await pg.waitForFunction(() => !document.querySelector('#pop.ps') && document.querySelector('#p-body .rw') && !document.querySelector('#p-body').getAnimations({ subtree: true }).length);
+    out.push(...(await lint('#pop')).map(e => 'list ' + e));
+    for (const f of ['todo', 'new']) {
+      if (!(await pg.$(`#p-tabs [data-f="${f}"]`))) { out.push(`list: no ${f} tab`); continue; }
+      await pg.click(`#p-tabs [data-f="${f}"]`); await pg.mouse.move(2, 2);
+      await pg.waitForFunction(() => !document.querySelector('#p-body').getAnimations({ subtree: true }).length);
+      out.push(...(await lint('#pop')).map(e => `list ${f} ` + e));
+    }
+    await pg.keyboard.press('Escape'); await pg.waitForFunction(() => document.querySelector('#pop').hidden);
+    await pg.evaluate(() => { remove(pins[pins.length - 1]); listFilter = 'all'; }); await pg.waitForFunction(() => document.querySelector('#pop').hidden);
+    return out;
+  },
+  // The review view. Demo Mode keeps it shut (demo results carry no evidence), so this gives each earlier pin evidence
+  // cut from the demo pictures, opens the view past the gate, and lints an open result, a pin that failed, and an accepted one.
+  async '#rq'(pg, lint) {
+    const out = [];
+    await pg.evaluate(() => {
+      old.forEach((o, i) => { const r = { page: o.page, x: o.x - .04, y: o.y - .01, w: .2, h: .05 };
+        o.ev = { was: r, now: r, facts: [['Colour', '#888888', '#222222'], ['Padding', '8px', '12px']],
+          claims: [{ prop: 'color', was: '#888888', now: '#222222', ok: i !== 1, seenNow: '#333333' }, { prop: 'font-weight', now: '600', ok: null }] }; });
+      toggleQueue(true); rqDraw(true);
+    });
+    await pg.waitForSelector('#rq.on.lang');
+    const settle = () => pg.waitForFunction(() => !document.querySelector('#rq-side.ps') && !document.querySelector('#rq').getAnimations({ subtree: true }).some(a => a.effect.getTiming().iterations !== Infinity));
+    await settle(); out.push(...(await lint('#rq')).map(e => 'open ' + e));
+    await pg.evaluate(() => { rqStep(1); }); await settle(); out.push(...(await lint('#rq')).map(e => 'next ' + e));
+    await pg.evaluate(() => { rqCur.state = 'ok'; rqDraw(false); }); await settle(); out.push(...(await lint('#rq')).map(e => 'accepted ' + e));
+    if (!(await pg.$('#rq .wipe .fr'))) out.push('review: the element has no frame in the wipe');
+    await pg.evaluate(() => { old.forEach(o => { o.state = null; delete o.ev; }); rqCur = null; toggleQueue(false); });
+    await pg.waitForFunction(() => document.querySelector('#rq').hidden);
+    return out;
+  },
+  // The agent panel, docked on the left under the companion. On a wide window the page makes room.
+  async '#agent'(pg, lint) {
+    await pg.evaluate(() => toggleAgent(true)); await pg.waitForSelector('#agent.on.lang');
+    await pg.waitForFunction(() => !document.querySelector('#agent.ps') && !document.querySelector('#agent').getAnimations({ subtree: true }).some(a => a.effect.getTiming().iterations !== Infinity));
+    const out = (await lint('#agent')).map(e => 'agent ' + e);
+    await pg.keyboard.press('Escape'); await pg.waitForFunction(() => document.querySelector('#agent').hidden && !document.querySelector('#stage').style.transform);
+    return out;
+  },
+  // The review file panel, docked on the right under Share.
+  async '#share'(pg, lint) {
+    await pg.evaluate(() => toggleShare(true)); await pg.waitForSelector('#share.on.lang');
+    await pg.waitForFunction(() => !document.querySelector('#share.ps') && !document.querySelector('#share').getAnimations({ subtree: true }).some(a => a.effect.getTiming().iterations !== Infinity));
+    const out = (await lint('#share')).map(e => 'share ' + e);
+    await pg.keyboard.press('Escape'); await pg.waitForFunction(() => document.querySelector('#share').hidden && !document.querySelector('#stage').style.transform);
+    return out;
+  },
+  // The shortcuts sheet over the scrim.
+  async '#keys'(pg, lint) {
+    await pg.evaluate(() => toggleKeys(true)); await pg.waitForSelector('#keys.on.lang');
+    await pg.waitForFunction(() => !document.querySelector('#keys.ps') && !document.querySelector('#keys').getAnimations({ subtree: true }).length);
+    const out = (await lint('#keys')).map(e => 'keys ' + e);
+    await pg.keyboard.press('Escape'); await pg.waitForFunction(() => document.querySelector('#keys').hidden);
+    return out;
+  },
+  // Round history, with one new pin in this round and the earlier round's results. On a wide window the page makes room.
+  async '#hist'(pg, lint) {
+    const out = [], b = await pg.locator('#paper').boundingBox();
+    await pg.mouse.click(b.x + b.width * .3, b.y + b.width * .09); await pg.waitForSelector('#pop.on #p-tabs:not([hidden])');
+    await pg.fill('#pop textarea', 'Shorter intro'); await pg.keyboard.press('Escape'); await pg.waitForFunction(() => document.querySelector('#pop').hidden);
+    await pg.mouse.move(2, 2); await pg.keyboard.press('h'); await pg.waitForSelector('#hist.on.lang');
+    await pg.waitForFunction(() => !document.querySelector('#hist.ps') && document.querySelector('#h-body .rw') && !document.querySelector('#hist').getAnimations({ subtree: true }).some(a => a.effect.getTiming().iterations !== Infinity));   // open cells breathe forever
+    out.push(...(await lint('#hist')).map(e => 'history ' + e));
+    if (await pg.evaluate(() => innerWidth > 760)) {
+      const gap = await pg.evaluate(() => document.querySelector('#paper').getBoundingClientRect().left - document.querySelector('#hist').getBoundingClientRect().right);
+      if (gap < 8) out.push(`history: the page sits under the panel (${Math.round(gap)}px)`);
+    }
+    await pg.keyboard.press('Escape'); await pg.waitForFunction(() => !document.querySelector('#hist.on') && !document.querySelector('#stage').style.transform);
+    await pg.evaluate(() => { remove(pins[pins.length - 1]); }); await pg.waitForFunction(() => document.querySelector('#pop').hidden);
+    return out;
+  },
+};
 
 const root = path.join(__dirname, '..'), pinJs = path.join(root, 'pin.js');
 const framesDir = (process.argv.find(a => a.startsWith('--frames=')) || '').slice(9);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-// The status line decodes in over about a second. Wait until it reads as plain text.
-const settled = pg => pg.waitForFunction(() => !document.querySelector('#status [data-dec]'), null, { timeout: 5000 });
+// A new status line gets one 900ms light pass. Wait until it has settled.
+const settled = pg => pg.waitForFunction(() => !document.querySelector('#status .ps'), null, { timeout: 5000 });
 
 (async () => {
   const results = [], errs = [];
@@ -60,12 +157,21 @@ const settled = pg => pg.waitForFunction(() => !document.querySelector('#status 
   const sample = async (pg, name, ms, probe, gap = 70) => { const out = [], t0 = Date.now(); while (Date.now() - t0 < ms) { out.push({ lit: await lit(pg), ...(probe ? await pg.evaluate(probe) : {}) }); if (out.length % 4 === 1) await shot(pg, name); await sleep(gap); } return out; };
   const open = async (browser, url, opts = {}) => {
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 860 }, ...opts }), pg = await ctx.newPage();
+    // Long tasks (over 50ms) are kept from the first byte, for the frame budget check.
+    await ctx.addInitScript(() => { window.__long = []; new PerformanceObserver(l => { for (const e of l.getEntries()) window.__long.push({ t: e.startTime, d: Math.round(e.duration) }); }).observe({ type: 'longtask', buffered: true }); });
     pg.on('pageerror', e => errs.push(e.message)); pg.on('console', m => { if (m.type() === 'error') errs.push(m.text() + ' ' + (m.location()?.url || '').replace(/\?t=\w+/, '')); });
     await pg.goto(url, { waitUntil: 'networkidle' }); await pg.waitForSelector('#paper.in');
     return pg;
   };
   const pinAt = async (pg, fx, fy, note, gaps = false) => { const b = await pg.locator('#paper').boundingBox(); await pg.mouse.click(b.x + b.width * fx, b.y + b.width * fy); await pg.waitForSelector('#pop.on'); await pg.fill('#pop textarea', note); if (gaps) gapsSeen.push(...(await offScale(pg, '#pop')).map(g => 'composer ' + g)); await pg.keyboard.press('Escape'); await sleep(150); };
-  const gapsSeen = [];
+  const gapsSeen = [], moments = {};
+  // A moment's window in the page's own clock. The round lands in a reloaded tab, so each window keeps its long tasks when it closes.
+  const lap = async (pg, k) => {
+    const t = await pg.evaluate(() => performance.now());
+    if (!moments[k]) { moments[k] = { a: t }; return; }
+    const { a } = moments[k]; moments[k].z = t;
+    moments[k].over = (await pg.evaluate(() => window.__long)).filter(e => e.t + e.d > a && e.t < t).map(e => `${k}: ${e.d}ms at +${Math.round(e.t - a)}ms`);
+  };
 
   let srv = await start(), browser;
   try {
@@ -75,8 +181,16 @@ const settled = pg => pg.waitForFunction(() => !document.querySelector('#status 
     await check('Cables and hover · each target plugs into its own port on the card, a light runs inside, a hovered note lights its spots', async () => {
       const cp = await open(browser, srv.url), b = await cp.locator('#paper').boundingBox();
       await settled(cp);
-      const stH = await cp.evaluate(() => document.querySelector('#status').outerHTML); assert.match(stH, /st-pass/, 'the status line did not get its light pass: ' + stH);
-      await cp.mouse.click(b.x + b.width * .15, b.y + b.width * .05); await cp.waitForSelector('#pop.on'); await cp.fill('#pop textarea', 'Same fix on all three');
+      // A new status line ("Fix noted") gets one light pass: a sheen on the text's ::after, transform and opacity only,
+      // 900ms on the language curve. Then it is still. The line comes back to its rest text 1400ms after the pin.
+      await cp.mouse.click(b.x + b.width * .15, b.y + b.width * .05); await cp.waitForSelector('#pop.on');
+      const ps = await cp.evaluate(() => { const l = document.querySelector('#status .st-line'), a = l?.getAnimations({ subtree: true }).find(x => x.effect.pseudoElement === '::after'), t = a?.effect.getTiming();
+        return { text: l?.textContent, on: !!l?.classList.contains('ps'), dur: t?.duration, ease: t?.easing, props: a ? [...new Set(a.effect.getKeyframes().flatMap(k => Object.keys(k).filter(p => !['offset', 'easing', 'composite', 'computedOffset'].includes(p))))].sort().join() : '' }; });
+      assert.equal(ps.text, 'Fix noted'); assert.ok(ps.on, 'the new status line got no light pass');
+      assert.equal(ps.dur, 900); assert.equal(ps.ease, 'cubic-bezier(0.23, 1, 0.32, 1)'); assert.equal(ps.props, 'opacity,transform', 'the pass animates more than transform and opacity: ' + ps.props);
+      await sleep(1050);
+      assert.deepEqual(await cp.evaluate(() => [document.querySelector('#status .ps')?.className || '', document.querySelector('#status').getAnimations({ subtree: true }).length]), ['', 0], 'the status line did not settle after its pass');
+      await cp.fill('#pop textarea', 'Same fix on all three');
       await cp.keyboard.down('Shift'); await cp.mouse.click(b.x + b.width * .35, b.y + b.width * .32); await cp.mouse.click(b.x + b.width * .12, b.y + b.width * .53); await cp.keyboard.up('Shift');
       await sleep(500); await shot(cp, 'cables');
       const w = await cp.evaluate(() => {
@@ -90,7 +204,7 @@ const settled = pg => pg.waitForFunction(() => !document.querySelector('#status 
       assert.equal(w.strips, 3, `expected one cable per target (3), saw ${w.strips}`); assert.equal(w.ports, 3); assert.ok(w.onEdge, 'a port is not on the card edge'); assert.equal(w.distinct, 3, 'two ports stack');
       assert.equal(w.ends, 3); assert.equal(w.pulses, 6, 'the light inside the cables does not run'); assert.equal(w.width, '6px'); assert.equal(w.dither, 0, 'the dotted trail is back');
       await cp.keyboard.press('Escape'); await sleep(200); await cp.click('#t-notes'); await cp.waitForSelector('#pop.on.list');
-      await cp.hover('#p-body .row'); await sleep(500); await shot(cp, 'hover-lit');
+      await cp.hover('#p-body .rw'); await sleep(500); await shot(cp, 'hover-lit');
       const lit = await cp.evaluate(() => ({ n: document.querySelectorAll('.wash.lit').length, inset: getComputedStyle(document.querySelector('.wash.lit'), '::before').boxShadow }));
       assert.equal(lit.n, 3, `a hovered note with 3 targets lit ${lit.n} spots`); assert.match(lit.inset, /255, 255, 255/, 'the lit spot has no white inset line');
       await cp.mouse.move(5, 500); await sleep(200);
@@ -119,7 +233,7 @@ const settled = pg => pg.waitForFunction(() => !document.querySelector('#status 
 
     await check('Send · badges fly to the companion, then the card docks and the page makes room', async () => {
       await pinAt(pg, .3, .09, 'Shorter intro', true); await pinAt(pg, .4, .3, 'Calm this bar'); await pinAt(pg, .6, .52, 'Why is this empty?');
-      await pg.click('#send');
+      await lap(pg, 'send'); await pg.click('#send');
       const f = await sample(pg, 'send', 1300, () => ({ flown: document.querySelectorAll('.pin.flown').length }));
       assert.ok(f.filter(x => x.lit > 20).length >= 4, `the flight drew on only ${f.filter(x => x.lit > 20).length} of ${f.length} sampled frames`);
       assert.ok(Math.max(...f.map(x => x.flown)) >= 2, 'badges did not leave the page during the flight');
@@ -130,14 +244,15 @@ const settled = pg => pg.waitForFunction(() => !document.querySelector('#status 
       assert.match(g.tf, /translateX/, 'the page did not move aside');
       assert.ok(g.page >= g.card, `the card (right edge ${g.card}) covers the page (left edge ${g.page})`);
       assert.ok(g.scrim, 'the docked card must not dim the page');
+      await lap(pg, 'send');
       return `${f.filter(x => x.lit > 20).length}/${f.length} frames drew beams`;
     });
 
     await check('Working · steps arrive as slabs, the named pin is lit, pulses run, cells fill', async () => {
-      notify('Reading 3 pins', '--phase=reading');
+      await lap(pg, 'working'); notify('Reading 3 pins', '--phase=reading');
       const r = await sample(pg, 'read', 1000);
       assert.ok(r.some(x => x.lit > 5), 'no pulse visited the pins while the agent was reading');
-      const before = await pg.evaluate(() => document.querySelectorAll('.rc-loop .mat s.on').length);
+      const before = await pg.evaluate(() => document.querySelectorAll('.rc-loop .cells s.on').length);
       notify('Calmed the bar', '--phase=editing', '--pin=2', '--file=report.html:+3:-1');
       await sleep(150);
       const st = await pg.evaluate(() => ({ slabs: document.querySelectorAll('.fl-row:not(.old) .fl-slab').length, live: [...document.querySelectorAll('.pin.live')].map(n => n.textContent), washLive: document.querySelectorAll('.wash.live').length,
@@ -147,11 +262,13 @@ const settled = pg => pg.waitForFunction(() => !document.querySelector('#status 
       assert.equal(st.washLive, 1); assert.equal(st.phase, 'Editing'); assert.equal(st.beam, '62%'); assert.equal(st.pins, '1/3'); assert.equal(st.lines, '+3 −1');
       const e = await sample(pg, 'edit', 900);
       assert.ok(e.filter(x => x.lit > 5).length >= 3, 'no pulses ran to the pin under edit');
-      const after = await pg.evaluate(() => document.querySelectorAll('.rc-loop .mat s.on').length);
+      const after = await pg.evaluate(() => document.querySelectorAll('.rc-loop .cells s.on').length);
       assert.ok(after > before, `progress cells did not fill (${before} -> ${after})`);
       notify('Checking the page', '--phase=checking'); await sleep(300);
       assert.equal(await pg.evaluate(() => document.querySelectorAll('.pin.live').length), 0, 'a pin stayed lit after the agent moved on');
+      await lap(pg, 'working');
       assert.deepEqual([...gapsSeen, ...await offScale(pg, '#receipt')], [], 'gaps off the spacing scale in the composer or the waiting card');
+      assert.deepEqual(await languageLint(pg, '#receipt'), [], 'the live waiting card breaks the language');
       return `cells ${before} -> ${after}`;
     });
 
@@ -160,7 +277,7 @@ const settled = pg => pg.waitForFunction(() => !document.querySelector('#status 
       let out = ''; ask.stdout.on('data', c => out += c); const done = new Promise(r => ask.on('exit', r));
       await pg.waitForSelector('#rc-ask.on'); await sleep(500); await settled(pg); await shot(pg, 'ask');
       const st = await pg.evaluate(() => ({ asks: [...document.querySelectorAll('.pin.asks')].map(n => n.textContent), wash: document.querySelectorAll('.wash.asks').length, phase: document.querySelector('#rc-phase').textContent,
-        q: document.querySelector('.ask-q').textContent, ch: [...document.querySelectorAll('.ask-ch button')].map(b => b.textContent), cell: document.querySelectorAll('.rc-loop .mat s.q').length, status: document.querySelector('#status').textContent }));
+        q: document.querySelector('.ask-q').textContent, ch: [...document.querySelectorAll('.ask-ch button')].map(b => b.textContent), cell: document.querySelectorAll('.rc-loop .cells s.q').length, status: document.querySelector('#status').textContent }));
       assert.deepEqual(st.asks, ['02']); assert.equal(st.wash, 1); assert.equal(st.phase, 'Asking'); assert.equal(st.cell, 1);
       assert.equal(st.q, 'Keep this blue, or use the brand cobalt?'); assert.deepEqual(st.ch, ['Keep this blue', 'Brand cobalt']); assert.match(st.status, /Asks: Keep this blue/);
       const w = await sample(pg, 'ask-wait', 500);
@@ -182,7 +299,7 @@ const settled = pg => pg.waitForFunction(() => !document.querySelector('#status 
       await pg.waitForSelector('#rc-ask.on'); await pg.reload({ waitUntil: 'networkidle' }); await pg.waitForSelector('#ask-host:not([hidden]) #rc-ask.on'); await sleep(600); await shot(pg, 'ask-after-reload');
       const clear = await pg.evaluate(() => document.querySelector('#paper').getBoundingClientRect().left - document.querySelector('#ask-host').getBoundingClientRect().right);
       assert.ok(clear >= 16, `the page sits under the question (${Math.round(clear)}px)`);
-      assert.equal(await pg.textContent('#ask-host .ask-q'), 'Still there?'); assert.match(await pg.textContent('#ask-host .h-kv'), /Pin: 02/);
+      assert.equal(await pg.textContent('#ask-host .ask-q'), 'Still there?'); assert.match(await pg.textContent('#ask-host .ro'), /Pin:\s*02/);
       await pg.click('#ask-host .ask-ch button'); assert.equal(await done3, 0); assert.equal(out3.trim(), 'Yes');
       await sleep(450); assert.ok(await pg.$eval('#ask-host', n => n.hidden), 'the question frame stayed open after the answer');
       const t0 = Date.now(), late = execFileSync(process.execPath, [pinJs, '--ask', file, 'Anyone?', '--timeout=1'], { cwd: tmp, env }).toString();
@@ -196,14 +313,14 @@ const settled = pg => pg.waitForFunction(() => !document.querySelector('#status 
       fs.writeFileSync(path.join(run, 'replies.json'), JSON.stringify({ 1: { reply: 'Shortened the intro.', changes: { text: 'In short' } }, 2: { reply: 'Calmed the bar.', changes: { color: ['#ff0000', '#123456'] } }, 3: 'It has no data for Q1.' }));
       notify('Done', '--phase=done');
       execFileSync(process.execPath, [pinJs, '--reload', file], { cwd: tmp, env });
-      await pg.waitForSelector('#paper.landing', { timeout: 10000 });
+      await pg.waitForSelector('#paper.landing', { timeout: 10000 }); await lap(pg, 'land');
       const f = await sample(pg, 'land', 2300, () => ({ ly: parseFloat(document.querySelector('.vel')?.style.getPropertyValue('--ly')) || 0, hit: document.querySelectorAll('.wash.old.hit, .pin.old.hit').length }));
       const ly = f.map(x => x.ly);
       assert.ok(Math.max(...ly) > 300, `the sweep line reached only ${Math.max(...ly)}px`);
       assert.ok(ly.every((v, i) => !i || v >= ly[i - 1] || v === 0), 'the sweep line went backwards');
       assert.ok(f.filter(x => x.lit > 500).length >= 5, 'the sweep beams were not drawn');
       assert.ok(Math.max(...f.map(x => x.hit)) >= 2, 'frames were not drawn as the sweep passed');
-      await pg.waitForFunction(() => !document.querySelector('#paper').classList.contains('landing'), null, { timeout: 8000 }); await sleep(200); await shot(pg, 'landed');
+      await pg.waitForFunction(() => !document.querySelector('#paper').classList.contains('landing'), null, { timeout: 8000 }); await lap(pg, 'land'); await sleep(200); await shot(pg, 'landed');
       const g = await pg.evaluate(() => ({ round: document.querySelector('#round').textContent, badges: [...document.querySelectorAll('.pin.old')].map(n => n.textContent), status: document.querySelector('#status').textContent,
         over: [...document.querySelectorAll('.pin.old')].some(b => { const r = b.getBoundingClientRect(); return [...document.querySelectorAll('.wash.old')].some(w => { const q = w.getBoundingClientRect(); return r.left < q.right - 1 && r.right > q.left + 1 && r.top < q.bottom - 1 && r.bottom > q.top + 1; }); }) }));
       assert.equal(g.round, 'R2'); assert.equal(g.badges.length, 3);
@@ -213,36 +330,47 @@ const settled = pg => pg.waitForFunction(() => !document.querySelector('#status 
       assert.match(g.status, /Round 2/);
       return g.badges.join(' ');
     });
+    await check('Frame budget · no long task over 50ms during Send, Working and Round lands', async () => {
+      const done = Object.entries(moments).filter(([, m]) => m.over);
+      assert.equal(done.length, 3, 'a moment did not finish: ' + Object.keys(moments).join(', '));
+      assert.deepEqual(done.flatMap(([, m]) => m.over), [], 'long tasks during the moments');
+      return done.map(([k, m]) => `${k} ${Math.round(m.z - m.a)}ms`).join(', ') + ', 0 long tasks';
+    });
+
     await check('Review view · its own screen with evidence; decided results stay listed and can be undone; V shows one on the page', async () => {
       await sleep(400);
       assert.ok(!(await pg.isVisible('#rq')), 'the review view opened by itself over the round that just landed');
       assert.equal(await pg.textContent('#rv-count'), '03', 'the Review button does not count the 3 open results');
       await pg.keyboard.press('q'); await pg.waitForSelector('#rq.on'); await sleep(500); await shot(pg, 'queue');
-      const q = await pg.evaluate(() => ({ h: document.querySelector('#rq-h').firstChild.textContent, all: document.querySelector('#rq-all').textContent, card: !!document.querySelector('.rq-card'),
-        crops: [...document.querySelectorAll('.rq-wipe img')].filter(i => i.complete && i.naturalWidth).length, facts: document.querySelector('.rq-facts').textContent, claim: [...document.querySelectorAll('.rq-card .rq-facts .tag')].map(t => t.textContent),
-        shrunk: getComputedStyle(document.querySelector('#stage')).transform, wipe: document.querySelector('.rq-wipe').getBoundingClientRect().width }));
+      const q = await pg.evaluate(() => ({ h: document.querySelector('#rq-h').firstChild.textContent, all: document.querySelector('#rq-all span').textContent, card: !!document.querySelector('#rq .card'),
+        crops: [...document.querySelectorAll('#rq .wipe img')].filter(i => i.complete && i.naturalWidth).length, facts: document.querySelector('#rq .card .facts').textContent, claim: [...document.querySelectorAll('#rq .card .claims .tag')].map(t => t.textContent),
+        shrunk: getComputedStyle(document.querySelector('#stage')).transform, wipe: document.querySelector('#rq .wipe').getBoundingClientRect().width }));
       assert.equal(q.h, '3 open'); assert.equal(q.all, 'Accept 1 fixed'); assert.ok(q.card, 'no open card');
       assert.ok(q.crops >= 1, 'the card shows no picture of the element'); assert.ok(q.wipe >= 240, `the picture is only ${Math.round(q.wipe)}px wide`);
       assert.equal(q.shrunk, 'none', 'the page shrank behind the review view');
       assert.deepEqual(await offScale(pg, '#rq'), [], 'gaps off the spacing scale in the review view');
+      await pg.waitForFunction(() => !document.querySelector('#rq-side.ps') && !document.querySelector('#rq-list').getAnimations({ subtree: true }).length);
+      assert.deepEqual(await languageLint(pg, '#rq'), [], 'the review view breaks the language on real evidence');
       assert.deepEqual(q.claim, ['MATCHES'], 'the agent\'s text claim on R1·1 was not checked against the page');
       await pg.keyboard.press('j'); await sleep(200);
-      const c2 = await pg.evaluate(() => [...document.querySelectorAll('.rq-card .rq-facts .tag')].map(t => t.textContent));
+      const c2 = await pg.evaluate(() => [...document.querySelectorAll('#rq .card .claims .tag')].map(t => t.textContent));
       assert.ok(c2.length === 1 && /^MEASURED #[0-9a-f]{6}$/.test(c2[0]), 'a colour the page does not have was not flagged: ' + c2);
-      assert.notEqual(await pg.evaluate(() => document.querySelector('.rq-card .rq-n').textContent), 'R1·1', 'J did not move to the next result');
+      assert.notEqual(await pg.evaluate(() => document.querySelector('#rq .card .bd').textContent), 'R1·1', 'J did not move to the next result');
       await pg.keyboard.press('Shift+A'); await sleep(600); await settled(pg); await shot(pg, 'accepted');
       const a = await pg.evaluate(() => ({ ok: [...document.querySelectorAll('.pin.old.ok')].map(n => Math.round(n.getBoundingClientRect().width)), open: document.querySelectorAll('.pin.old:not(.ok)').length,
-        h: document.querySelector('#rq-h').firstChild.textContent, done: [...document.querySelectorAll('.rq-row')].filter(r => /ACCEPTED/.test(r.textContent)).length, cells: document.querySelectorAll('.rq-cells s.on').length }));
+        h: document.querySelector('#rq-h').firstChild.textContent, done: [...document.querySelectorAll('#rq .rw')].filter(r => /ACCEPTED/.test(r.textContent)).length, cells: document.querySelectorAll('#rq-h .cells s.on').length }));
       assert.ok(a.ok.length === 1 && a.ok[0] >= 7 && a.ok[0] <= 9, `accepted squares: ${a.ok}`); assert.equal(a.open, 2);
       assert.equal(a.h, '2 open'); assert.equal(a.done, 1, 'the accepted result is not listed under Decided'); assert.equal(a.cells, 1);
-      await pg.click('.rq-row:has-text("ACCEPTED")'); await sleep(200);
-      assert.match(await pg.textContent('.rq-card'), /Undo/, 'a decided result does not open with Undo');
+      await pg.click('#rq .rw:has-text("ACCEPTED")'); await sleep(200);
+      assert.match(await pg.textContent('#rq .card'), /Undo/, 'a decided result does not open with Undo');
+      assert.deepEqual(await languageLint(pg, '#rq'), [], 'the review view breaks the language on a decided result');
       await pg.keyboard.press('u'); await sleep(200);
       assert.equal(await pg.evaluate(() => document.querySelector('#rq-h').firstChild.textContent), '3 open', 'U did not open the result again');
       await pg.keyboard.press('Shift+A'); await sleep(400);
       assert.equal(await pg.evaluate(() => document.querySelector('#rq-h').firstChild.textContent), '2 open', 'Shift+A after an undo did not accept again');
       await pg.keyboard.press('v'); await sleep(450);
       assert.ok(!(await pg.isVisible('#rq')) && await pg.isVisible('#pop'), 'V did not show the result on the page');
+      assert.deepEqual(await languageLint(pg, '#pop'), [], 'the note card shown by V breaks the language');
       await pg.keyboard.press('v'); await pg.waitForSelector('#rq.on'); await sleep(250);
       assert.equal(await pg.evaluate(() => document.querySelector('#rq-h').firstChild.textContent), '2 open', 'showing an accepted result on the page opened it again');
       await pg.keyboard.press('Escape'); await sleep(350);
@@ -325,7 +453,7 @@ const settled = pg => pg.waitForFunction(() => !document.querySelector('#status 
       assert.deepEqual(await offScale(pg, '#top, #agent'), [], 'gaps off the spacing scale');
       await pg.keyboard.press('Escape'); await sleep(300); await pg.keyboard.press('n'); await pg.waitForSelector('#pop.on'); await sleep(400);
       assert.deepEqual(await offScale(pg, '#pop'), [], 'gaps off the spacing scale in the notes card');
-      assert.equal(new Set(await pg.$$eval('.fchip', n => n.map(c => Math.round(c.getBoundingClientRect().top)))).size <= 1, true, 'the filter chips wrap');
+      assert.equal(new Set(await pg.$$eval('#p-tabs button', n => n.map(c => Math.round(c.getBoundingClientRect().top)))).size <= 1, true, 'the filter tabs wrap');
       await pg.keyboard.press('Escape'); await sleep(300);
       await pinAt(pg, .2, .045, 'Shorter headline');
       assert.match(await pg.textContent('#send'), /Send 1\s*CLAUDE CODE/);
@@ -385,6 +513,55 @@ const settled = pg => pg.waitForFunction(() => !document.querySelector('#status 
       assert.ok(f.every(x => !x.lit && !x.flown), 'beams were drawn with reduced motion on');
       await pg.waitForSelector('#receipt.on');
       await pg.context().close();
+    });
+
+    await check('Language lint · the parts pass on Obsidian, Paper and a phone, each rule catches its breach, migrated surfaces pass', async () => {
+      const demo = 'file://' + path.join(root, 'ui.html'), notes = [];
+      for (const [label, opts, skin] of [['Obsidian 1440', {}, 'default'], ['Paper 1440', {}, 'alabaster'], ['Obsidian 390', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }, 'default']]) {
+        const lp = await open(browser, demo, opts);
+        if (skin !== 'default') { await lp.evaluate(s => useSkin(s), skin); await lp.waitForFunction(() => document.documentElement.classList.contains('light') && document.querySelector('#skin').sheet); }
+        const t = await selfTest(lp);
+        assert.deepEqual(t.good, [], `${label}: the compliant surface breaks the language`);
+        assert.deepEqual(t.missed, [], `${label}: a breach was not caught`);
+        await settled(lp);
+        assert.deepEqual(await languageLint(lp, MIGRATED_SURFACES.join(', ')), [], `${label}: a migrated surface breaks the language`);
+        for (const [k, open] of Object.entries(MIGRATED_STATES)) assert.deepEqual(await open(lp, r => languageLint(lp, r)), [], `${label}: ${k} breaks the language`);
+        notes.push(`${label} ${t.rules}/${t.rules} caught`);
+        await lp.context().close();
+      }
+      return `${notes.join(', ')}; ${MIGRATED_SURFACES.length + Object.keys(MIGRATED_STATES).length} migrated surfaces`;
+    });
+
+    await check('Language motion · pass, stagger and rail run on compositor and the shared loop, and snap with reduced motion', async () => {
+      const demo = 'file://' + path.join(root, 'ui.html'), runs = {};
+      for (const reduced of [false, true]) {
+        const lp = await open(browser, demo, reduced ? { reducedMotion: 'reduce' } : {});
+        runs[reduced ? 'still' : 'live'] = await lp.evaluate(async () => {
+          const box = document.createElement('section');
+          box.className = 'pn lang'; box.style.cssText = 'position:fixed;left:8px;top:56px;width:320px;height:240px;z-index:9999';
+          box.innerHTML = `<div class="pn-b">${'<div class="rw"><span class="bd">01</span><span>FIX</span><span class="tag">OPEN</span></div>'.repeat(12)}</div>`;
+          document.body.append(box);
+          const body = box.querySelector('.pn-b'), r = Lang.rail(body);
+          Lang.pass(box); Lang.stagger(body);
+          const anims = document.getAnimations().filter(a => a.constructor === Animation && box.contains(a.effect.target)).length, ps = box.classList.contains('ps');
+          const order = [...body.children].map(n => n.style.getPropertyValue('--i')).join('');
+          body.scrollTop = 200; await new Promise(z => setTimeout(z, 120));
+          const shown = r.classList.contains('show') && !r.classList.contains('idle'), lit = r.querySelectorAll('s.on').length, first = r.firstElementChild.classList.contains('on');
+          await new Promise(z => setTimeout(z, 1000));
+          const out = { anims, ps, order, shown, lit, first, idle: r.classList.contains('idle') };
+          box.remove(); return out;
+        });
+        await lp.context().close();
+      }
+      const { live, still } = runs;
+      assert.equal(live.anims, 13, `expected 1 pass + 12 row entries, got ${live.anims}`); assert.ok(live.ps, 'the pass did not start');
+      assert.equal(still.anims, 0, 'reduced motion queued animations'); assert.ok(!still.ps, 'reduced motion ran the pass');
+      for (const [k, r] of Object.entries(runs)) {
+        assert.equal(r.order, '01234567891011', `${k}: --i was not set in order`);
+        assert.ok(r.shown && r.lit > 0 && !r.first, `${k}: the rail did not show the scrolled slice (${JSON.stringify(r)})`);
+        assert.ok(r.idle, `${k}: the rail did not dim after scrolling stopped`);
+      }
+      return `live ${live.anims} animations, still 0; rail lit ${live.lit} cells`;
     });
 
     await check('Console · zero errors across every moment', async () => { assert.deepEqual(errs, []); });
