@@ -213,34 +213,47 @@ const settled = pg => pg.waitForFunction(() => !document.querySelector('#status 
       assert.match(g.status, /Round 2/);
       return g.badges.join(' ');
     });
-    await check('Review queue · results wait on the right with evidence; Shift+A accepts what measured as fixed, the rest stays open', async () => {
-      await pg.waitForSelector('#rq.on'); await sleep(500); await shot(pg, 'queue');
-      const q = await pg.evaluate(() => ({ h: document.querySelector('#rq-h').textContent, all: document.querySelector('#rq-all').textContent, card: !!document.querySelector('.rq-card'),
-        crops: [...document.querySelectorAll('.rq-crop img')].filter(i => i.complete && i.naturalWidth).length, facts: document.querySelector('.rq-facts').textContent, claim: [...document.querySelectorAll('.rq-card .rq-facts .tag')].map(t => t.textContent),
-        panel: document.querySelector('#rq').getBoundingClientRect().left, page: document.querySelector('#paper').getBoundingClientRect().right }));
-      assert.equal(q.h, '3 results to review'); assert.equal(q.all, 'Accept 1 fixed'); assert.ok(q.card, 'no open card');
-      assert.ok(q.crops >= 1, 'the card shows no picture of the element'); assert.ok(q.page <= q.panel + 1, `the queue (left ${q.panel}) covers the page (right ${q.page})`);
-      assert.deepEqual(await offScale(pg, '#rq'), [], 'gaps off the spacing scale in the review queue');
+    await check('Review view · its own screen with evidence; decided results stay listed and can be undone; V shows one on the page', async () => {
+      await sleep(400);
+      assert.ok(!(await pg.isVisible('#rq')), 'the review view opened by itself over the round that just landed');
+      assert.equal(await pg.textContent('#rv-count'), '03', 'the Review button does not count the 3 open results');
+      await pg.keyboard.press('q'); await pg.waitForSelector('#rq.on'); await sleep(500); await shot(pg, 'queue');
+      const q = await pg.evaluate(() => ({ h: document.querySelector('#rq-h').firstChild.textContent, all: document.querySelector('#rq-all').textContent, card: !!document.querySelector('.rq-card'),
+        crops: [...document.querySelectorAll('.rq-wipe img')].filter(i => i.complete && i.naturalWidth).length, facts: document.querySelector('.rq-facts').textContent, claim: [...document.querySelectorAll('.rq-card .rq-facts .tag')].map(t => t.textContent),
+        shrunk: getComputedStyle(document.querySelector('#stage')).transform, wipe: document.querySelector('.rq-wipe').getBoundingClientRect().width }));
+      assert.equal(q.h, '3 open'); assert.equal(q.all, 'Accept 1 fixed'); assert.ok(q.card, 'no open card');
+      assert.ok(q.crops >= 1, 'the card shows no picture of the element'); assert.ok(q.wipe >= 240, `the picture is only ${Math.round(q.wipe)}px wide`);
+      assert.equal(q.shrunk, 'none', 'the page shrank behind the review view');
+      assert.deepEqual(await offScale(pg, '#rq'), [], 'gaps off the spacing scale in the review view');
       assert.deepEqual(q.claim, ['MATCHES'], 'the agent\'s text claim on R1·1 was not checked against the page');
       await pg.keyboard.press('j'); await sleep(200);
       const c2 = await pg.evaluate(() => [...document.querySelectorAll('.rq-card .rq-facts .tag')].map(t => t.textContent));
       assert.ok(c2.length === 1 && /^MEASURED #[0-9a-f]{6}$/.test(c2[0]), 'a colour the page does not have was not flagged: ' + c2);
-      assert.notEqual(await pg.evaluate(() => document.querySelector('.rq-card .rq-n').textContent), 'R1·1', 'J did not skip to the next result');
+      assert.notEqual(await pg.evaluate(() => document.querySelector('.rq-card .rq-n').textContent), 'R1·1', 'J did not move to the next result');
       await pg.keyboard.press('Shift+A'); await sleep(600); await settled(pg); await shot(pg, 'accepted');
       const a = await pg.evaluate(() => ({ ok: [...document.querySelectorAll('.pin.old.ok')].map(n => Math.round(n.getBoundingClientRect().width)), open: document.querySelectorAll('.pin.old:not(.ok)').length,
-        h: document.querySelector('#rq-h').textContent, done: document.querySelectorAll('.rq-row.done').length, cells: document.querySelectorAll('.rq-cells s.on').length,
-        far: (() => { const q = document.querySelector('.pin.old.ok').getBoundingClientRect(), w = document.querySelector('.wash.ok').getBoundingClientRect(); return Math.hypot(q.left + q.width / 2 - w.left, q.top + q.height / 2 - w.top); })() }));
-      assert.ok(a.ok.length === 1 && a.ok[0] >= 7 && a.ok[0] <= 9, `accepted squares: ${a.ok}`); assert.ok(a.far < 3, `the accepted square is ${Math.round(a.far)}px from its element's corner`); assert.equal(a.open, 2);
-      assert.equal(a.h, '2 results to review'); assert.equal(a.done, 1, 'the accepted result is not struck through'); assert.equal(a.cells, 1);
+        h: document.querySelector('#rq-h').firstChild.textContent, done: [...document.querySelectorAll('.rq-row')].filter(r => /ACCEPTED/.test(r.textContent)).length, cells: document.querySelectorAll('.rq-cells s.on').length }));
+      assert.ok(a.ok.length === 1 && a.ok[0] >= 7 && a.ok[0] <= 9, `accepted squares: ${a.ok}`); assert.equal(a.open, 2);
+      assert.equal(a.h, '2 open'); assert.equal(a.done, 1, 'the accepted result is not listed under Decided'); assert.equal(a.cells, 1);
+      await pg.click('.rq-row:has-text("ACCEPTED")'); await sleep(200);
+      assert.match(await pg.textContent('.rq-card'), /Undo/, 'a decided result does not open with Undo');
+      await pg.keyboard.press('u'); await sleep(200);
+      assert.equal(await pg.evaluate(() => document.querySelector('#rq-h').firstChild.textContent), '3 open', 'U did not open the result again');
+      await pg.keyboard.press('Shift+A'); await sleep(400);
+      assert.equal(await pg.evaluate(() => document.querySelector('#rq-h').firstChild.textContent), '2 open', 'Shift+A after an undo did not accept again');
+      await pg.keyboard.press('v'); await sleep(450);
+      assert.ok(!(await pg.isVisible('#rq')) && await pg.isVisible('#pop'), 'V did not show the result on the page');
+      await pg.keyboard.press('v'); await pg.waitForSelector('#rq.on'); await sleep(250);
+      assert.equal(await pg.evaluate(() => document.querySelector('#rq-h').firstChild.textContent), '2 open', 'showing an accepted result on the page opened it again');
       await pg.keyboard.press('Escape'); await sleep(350);
-      assert.ok(!(await pg.isVisible('#rq')), 'Esc does not close the queue');
+      assert.ok(!(await pg.isVisible('#rq')), 'Esc does not close the review view');
       assert.ok(await pg.evaluate(() => document.querySelector('#file').classList.contains('lit')), 'the mark is not lit while 2 results wait');
       assert.equal(await pg.textContent('#rv-count'), '02', 'the Review button does not count the 2 open results');
       await pg.click('#t-review'); await pg.waitForSelector('#rq.on');
       await pg.click('#t-review'); await sleep(350);
-      assert.ok(!(await pg.isVisible('#rq')), 'the Review button does not close the queue');
+      assert.ok(!(await pg.isVisible('#rq')), 'the Review button does not close the review view');
       await pg.click('#mark'); await pg.waitForSelector('#hist.on'); await sleep(500);
-      assert.ok(!(await pg.isVisible('#rq')), 'a lit mark opened the queue, not round history');
+      assert.ok(!(await pg.isVisible('#rq')), 'a lit mark opened the review view, not round history');
       assert.deepEqual(await offScale(pg, '#hist'), [], 'gaps off the spacing scale in round history');
       await pg.keyboard.press('h'); await sleep(400);
       return `${q.h}, ${q.facts.slice(0, 60)}`;

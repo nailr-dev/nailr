@@ -7,6 +7,10 @@ const C = require('../lib/capture');
 
 const root = path.join(__dirname, '..');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+// An isolated HOME, so a persona that switches the theme or saves prefs never writes the user's own ~/.nailr.
+const home = fs.mkdtempSync(path.join(os.tmpdir(), 'nailr-qa-home-'));
+const env = { ...process.env, HOME: home, USERPROFILE: home };
+process.on('exit', () => { try { fs.rmSync(home, { recursive: true, force: true }); } catch {} });
 
 const req = (port, p, opts = {}) => new Promise((resolve, reject) => {
   const r = http.request({ host: '127.0.0.1', port, path: p, method: opts.method || 'GET', headers: opts.headers || {} }, res => {
@@ -19,7 +23,7 @@ const req = (port, p, opts = {}) => new Promise((resolve, reject) => {
 
 async function startStay(file) {
   return new Promise((resolve, reject) => {
-    const p = spawn(process.execPath, [path.join(root, 'pin.js'), file, '--stay', '--lint', '--no-open'], { cwd: root, stdio: ['ignore', 'pipe', 'pipe'] });
+    const p = spawn(process.execPath, [path.join(root, 'pin.js'), file, '--stay', '--lint', '--no-open'], { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'] });
     let out = '', err = '';
     const t = setTimeout(() => { p.kill(); reject(new Error('startStay timeout: ' + out + err)); }, 15000);
     p.stderr.on('data', c => err += c);
@@ -84,7 +88,7 @@ async function startStay(file) {
       await page.keyboard.press('Escape');
       await page.click('#send');
       await page.waitForSelector('#receipt.on');
-      execFileSync(process.execPath, [path.join(root, 'pin.js'), '--notify', target, 'Applying spacing fix', '--phase=editing', '--file=page.html:+6:-2']);
+      execFileSync(process.execPath, [path.join(root, 'pin.js'), '--notify', target, 'Applying spacing fix', '--phase=editing', '--file=page.html:+6:-2'], { env });
       await sleep(220);
       await page.click('#rc-close');
       await sleep(250);
@@ -215,7 +219,7 @@ async function startStay(file) {
       await page.waitForFunction(() => new Promise(r => { const a = document.querySelector('#receipt').getBoundingClientRect(); setTimeout(() => { const b = document.querySelector('#receipt').getBoundingClientRect(); r(a.top === b.top && a.height === b.height && a.left === b.left); }, 300); }), null, { timeout: 5000 });
       await page.fill('#rc-qin', xss);
       await page.press('#rc-qin', 'Enter');                                // Enter, not a click: the card can still be moving into place
-      execFileSync(process.execPath, [path.join(root, 'pin.js'), '--notify', target, xss, '--phase=editing', '--suggest=' + xss]);
+      execFileSync(process.execPath, [path.join(root, 'pin.js'), '--notify', target, xss, '--phase=editing', '--suggest=' + xss], { env });
       await sleep(250);
       await page.click('[data-tab="plug"]');
       await sleep(120);
