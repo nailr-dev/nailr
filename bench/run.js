@@ -478,7 +478,12 @@ test('agent: only allowlisted harnesses, checked model and effort, fixed argv wi
   assert.deepEqual(a, { harness: 'claude', auto: true, model: { claude: 'claude-haiku-5-5' }, effort: { claude: 'low' } });
   const [bin, argv] = A.command(a, 'PROMPT', '/x/pin.js');
   assert.equal(bin, 'claude');
-  assert.deepEqual(argv, ['-p', 'PROMPT', '--permission-mode', 'acceptEdits', '--allowedTools', 'Bash(node /x/pin.js:*)', '--model', 'claude-haiku-5-5', '--effort', 'low']);
+  assert.deepEqual(argv, ['-p', 'PROMPT', '--permission-mode', 'acceptEdits', '--allowedTools', 'Bash(node /x/pin.js --notify:*),Bash(node /x/pin.js --ask:*)', '--model', 'claude-haiku-5-5', '--effort', 'low']);
+  // The rule must not cover a plain run: `node pin.js page.html` loads the folder's config plugins, which the agent can write.
+  for (const rule of argv[4].split(',')) assert.match(rule, /^Bash\(node \/x\/pin\.js --(notify|ask):\*\)$/);
+  // Every command the prompt gives the agent is covered by one of the rules.
+  const told = A.prompt({ notes: '/n', pinJs: '/x/pin.js', target: '/t/a.html' }).match(/node \/x\/pin\.js --\w+/g);
+  assert.deepEqual([...new Set(told)], ['node /x/pin.js --notify', 'node /x/pin.js --ask']);
   assert.deepEqual(A.command(A.clean({ harness: 'codex' }), 'P', 'p')[1], ['exec', 'P', '--sandbox', 'workspace-write', '--skip-git-repo-check']);
   assert.deepEqual(A.command(A.clean({ harness: 'gemini' }), 'P', 'p')[1], ['-p', 'P', '--approval-mode', 'auto_edit']);
   assert.equal(A.command(A.clean({}), 'P', 'p'), null);
