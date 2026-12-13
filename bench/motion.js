@@ -376,6 +376,7 @@ const settled = pg => pg.waitForFunction(() => !document.querySelector('#status 
       await pg.keyboard.press('Escape'); await sleep(350);
       assert.ok(!(await pg.isVisible('#rq')), 'Esc does not close the review view');
       assert.ok(await pg.evaluate(() => document.querySelector('#file').classList.contains('lit')), 'the mark is not lit while 2 results wait');
+      assert.equal(await pg.evaluate(() => getComputedStyle(document.querySelector('#mark .lit')).clipPath), 'inset(0px)', 'the lit nail does not fill the shaft while results wait');
       assert.equal(await pg.textContent('#rv-count'), '02', 'the Review button does not count the 2 open results');
       await pg.click('#t-review'); await pg.waitForSelector('#rq.on');
       await pg.click('#t-review'); await sleep(350);
