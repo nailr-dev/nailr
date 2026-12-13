@@ -251,8 +251,10 @@ function lineOf(b) {
 
 const base = file ? path.dirname(file) : process.cwd();
 const name = (file ? path.basename(file) : target.replace(/^https?:\/\//, '')).replace(/[^\w.-]/g, '_');
-let sentKey = '';
-const draftKey = d => JSON.stringify([(d.pins || []).map(p => [p.page, p.kind, p.note, p.x, p.y]), d.overall || '']);
+// Pins of the round just sent, until the next round loads. They are never a draft: the tab still shows them after Send,
+// so a new pin dropped then would bring them back. A new round clears this, so the same pin dropped again is kept.
+let sent = { pins: new Set(), overall: '' };
+const pinKey = p => JSON.stringify([p.page, p.kind, p.note, p.x, p.y]);
 const store = path.join(base, '.pins'), draftFile = path.join(store, name + '.draft.json'), reviewFile = path.join(store, name + '.review.html'), refsDir = path.join(store, name + '.refs');
 const bridgeFile = path.join(store, name + '.bridge.json'), contextFile = path.join(store, name + '.context.md');
 const readJson = f => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; } };
@@ -372,9 +374,13 @@ const macros = () => {
     };
   };
 
-  function save({ pins, marked: sheets = [], overall = '', checked = {} }) {
+  // A save that fails leaves no round folder, so it does not use up a round number.
+  function save(d) {
     const round = rounds().length + 1, stamp = new Date().toISOString().replace(/[:.]/g, '-'), dir = path.join(store, `${name}-${stamp}`);
     fs.mkdirSync(dir, { recursive: true });
+    try { return writeRound(d, round, dir); } catch (e) { fs.rmSync(dir, { recursive: true, force: true }); throw e; }
+  }
+  function writeRound({ pins, marked: sheets = [], overall = '', checked = {} }, round, dir) {
     sheets.forEach((s, i) => s && fs.writeFileSync(`${dir}/marked-page-${i + 1}.png`, png(s)));
     pages.forEach((pg, i) => pg.type === 'image/png' && fs.writeFileSync(`${dir}/page-${i + 1}.png`, pg.data));   // unmarked, for next round's wipe
     const part = ext === '.pdf' || pages.length === 1 ? 'page' : 'part';
@@ -430,12 +436,12 @@ const macros = () => {
       carried,
     }));
     fs.rmSync(draftFile, { force: true });
-    sentKey = draftKey({ pins, overall });
+    sent = { pins: new Set(pins.map(pinKey)), overall };
     return { out: path.join(dir, 'notes.md'), md };
   }
 
   // Load the next round into the open tab. Used by --reload and when a started agent exits.
-  async function reloadRound() { endAsk('', 'timeout'); await loadState(); saved = false; broadcast({ type: 'reload', round: rounds().length + 1 }); }
+  async function reloadRound() { endAsk('', 'timeout'); await loadState(); saved = false; sent = { pins: new Set(), overall: '' }; broadcast({ type: 'reload', round: rounds().length + 1 }); }
   // "Start the agent on Send": run the chosen harness on this round's notes. Only with --stay, only from the allowlist in lib/agent.js.
   let agentChild = null;
   function startAgent(notes) {
@@ -557,11 +563,13 @@ const macros = () => {
     if (req.method !== 'POST') return file404();
     // The tab closed. If it doesn't come back (a reload does), stop, so a waiting agent isn't left hanging.
     // A tab says goodbye when it closes. Stop only when no other tab is still open: each open tab holds an events stream.
+    // Under --stay the agent still needs this server (--notify, --ask, --reload), so a closed tab does not end it.
+    if (u.pathname === '/bye' && stay) return send('text/plain', '');
     if (u.pathname === '/bye') { closing = setTimeout(() => { if (sseClients.size) return; if (!saved) console.log('The reviewer closed the page without sending pins. Nothing new to act on.'); process.exit(0); }, +process.env.PIN_BYE_MS || 4000); return send('text/plain', ''); }
     if (u.pathname === '/draft') return body(d => {
       // Pins that were just sent are not a draft. Without this, touching the page after Send brings them back as new pins next round.
-      if (sentKey && draftKey(d) === sentKey) fs.rmSync(draftFile, { force: true });
-      else if (d.pins.length || d.overall || Object.keys(d.ghosts || {}).length) { fs.mkdirSync(store, { recursive: true }); fs.writeFileSync(draftFile, JSON.stringify({ hash, ...d, pins: d.pins.map(p => ({ ...p, anchor: D.anchorOf(pages, p) })) })); }
+      d = { ...d, pins: (d.pins || []).filter(p => !sent.pins.has(pinKey(p))), overall: d.overall === sent.overall ? '' : d.overall };
+      if (d.pins.length || d.overall || Object.keys(d.ghosts || {}).length) { fs.mkdirSync(store, { recursive: true }); fs.writeFileSync(draftFile, JSON.stringify({ hash, ...d, pins: d.pins.map(p => ({ ...p, anchor: D.anchorOf(pages, p) })) })); }
       else fs.rmSync(draftFile, { force: true });
       send('application/json', '{}');
     });
@@ -678,6 +686,8 @@ const macros = () => {
       // An unknown kind would reach the agent as FIX and get changed. The tab only sends these three.
       const bad = (d.pins || []).find(p => !['fix', 'ask', 'keep'].includes(p?.kind));
       if (bad) { res.writeHead(400); return res.end(`Unknown pin kind "${String(bad?.kind).slice(0, 20)}". Use fix, ask or keep.`); }
+      const lost = (d.pins || []).find(p => !Number.isInteger(p.page) || !pages[p.page]);
+      if (lost) { res.writeHead(400); return res.end(`A pin is on page ${String(lost.page).slice(0, 10)}, but this target has ${pages.length}.`); }
       const { out, md } = save(d); saved = true;
       if (jsonOut) {
         console.log(JSON.stringify({
@@ -706,7 +716,7 @@ const macros = () => {
         broadcast({ type: 'agent', agentState });
         await loadState();
         if (hash !== prevHash || saved) {
-          saved = false;
+          saved = false; sent = { pins: new Set(), overall: '' };
           broadcast({ type: 'reload', round: rounds().length + 1 });
         }
       } while (watchDirty);

@@ -369,9 +369,9 @@ test('capture: a page that draws its content after load (a dev-server SPA) is re
 }, 'browser');
 
 // ---------- browser: the real server, two rounds ----------
-function startPin(file, extra = []) {
+function startPin(file, extra = [], env = {}) {
   return new Promise((resolve, reject) => {
-    const p = spawn(process.execPath, [path.join(root, 'pin.js'), file, '--no-open', '--wait', ...extra], { env: process.env });
+    const p = spawn(process.execPath, [path.join(root, 'pin.js'), file, '--no-open', '--wait', ...extra], { env: { ...process.env, ...env } });
     let out = '', err = '';
     p.stdout.on('data', d => { out += d; const m = /Pin here: (http:\/\/127\.0\.0\.1:(\d+)\/\?t=(\w+))/.exec(out); if (m && !p.ready) { p.ready = true; resolve({ p, url: m[1], port: +m[2], token: m[3], out: () => out }); } });
     p.stderr.on('data', d => { err += d; });
@@ -700,6 +700,43 @@ test('capture: warm browser pool reuses one instance and 10-rule audit respects 
     assert.ok(!rules2.has('heading-skip') && !rules2.has('tap-target'));
   } finally { await pool.close(); fs.rmSync(d, { recursive: true, force: true }); }
 }, 'browser');
+
+// From bench/open-bugs.js (Findings 2, 6 and 8 of the 2026-12-11 check), fixed 2026-12-13. Each fails on the old code.
+test('pin.js --stay: a sent pin is not a draft until the next round; dropped again after it, it is kept', async () => {
+  const d = tmpdir(), f = path.join(d, 'report.html'), draft = path.join(d, '.pins', 'report.html.draft.json');
+  fs.copyFileSync(fx('report.html'), f);
+  const s = await startPin(f, ['--stay']), pin = { page: 0, kind: 'fix', note: 'Make the heading bigger', x: 0.1, y: 0.05, w: 0, h: 0 };
+  const notes = () => (fs.existsSync(draft) ? JSON.parse(fs.readFileSync(draft, 'utf8')).pins.map(p => p.note) : []);
+  try {
+    assert.equal((await call(s, 'POST', '/save', { marked: [tinyPng], overall: '', checked: {}, pins: [{ ...pin, crop: tinyPng }] })).status, 200);
+    await call(s, 'POST', '/draft', { pins: [pin, { ...pin, note: 'NEW', x: 0.5 }], overall: '', ghosts: {} });
+    assert.deepEqual(notes(), ['NEW'], 'Finding 1: the sent pin came back as a draft');
+    await call(s, 'POST', '/reload', {});
+    await call(s, 'POST', '/draft', { pins: [pin], overall: '', ghosts: {} });
+    assert.deepEqual(notes(), [pin.note], 'Finding 2: the same pin dropped again next round was thrown away');
+  } finally { s.p.kill('SIGTERM'); fs.rmSync(d, { recursive: true, force: true }); }
+}, 'browser', true);
+
+test('pin.js --stay: closing the last tab does not end the session the agent still needs', async () => {
+  const d = tmpdir(), f = path.join(d, 'report.html');
+  fs.copyFileSync(fx('report.html'), f);
+  const s = await startPin(f, ['--stay'], { PIN_BYE_MS: '300' });
+  try { await call(s, 'POST', '/bye'); await new Promise(r => setTimeout(r, 1200)); assert.equal(s.p.exitCode, null, 'the --stay server exited after the tab closed'); }
+  finally { s.p.kill('SIGTERM'); fs.rmSync(d, { recursive: true, force: true }); }
+}, 'browser', true);
+
+test('pin.js server: a /save that fails leaves no round folder and does not use up a round number', async () => {
+  const d = tmpdir(), f = path.join(d, 'report.html'), store = path.join(d, '.pins');
+  fs.copyFileSync(fx('report.html'), f);
+  const s = await startPin(f, ['--stay']), rounds = () => (fs.existsSync(store) ? fs.readdirSync(store).filter(x => /^report\.html-\d/.test(x)).length : 0);
+  try {
+    const bad = await call(s, 'POST', '/save', { marked: [tinyPng], pins: [{ page: 5, kind: 'fix', note: 'x', x: 0.1, y: 0.1, w: 0, h: 0, crop: tinyPng }] });
+    assert.equal(bad.status, 400, 'a pin on a page that does not exist was accepted');
+    assert.equal(rounds(), 0, 'the failed save left a round folder');
+    const ok = json(await call(s, 'POST', '/save', { marked: [tinyPng], pins: [{ page: 0, kind: 'fix', note: 'real', x: 0.1, y: 0.1, w: 0, h: 0, crop: tinyPng }] }));
+    assert.equal(JSON.parse(fs.readFileSync(path.join(path.dirname(ok.path), 'pins.json'), 'utf8')).round, 1);
+  } finally { s.p.kill('SIGTERM'); fs.rmSync(d, { recursive: true, force: true }); }
+}, 'browser', true);
 
 test('pin.js server: closing one of two tabs keeps it running, closing the last one stops it', async () => {
   const d = tmpdir(), f = path.join(d, 'report.html');

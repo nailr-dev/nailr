@@ -97,13 +97,46 @@ Source: `taste/hex-composio` and the user's Composio refs. Every UI change in `u
 - 2026-12-12 · Claude Opus 5.5 · Two ideas from the agent-inbox posts, at the user's go. (1) The review file now carries the queue's evidence for last round's pins: before and after crops (drawn in the file from its own page pictures, so no extra bytes) and the measured facts. (2) The agent can write a reply as `{reply, changes}` with before -> after values, and the queue and the file check each one against the page (`lib/facts.js`). A claim the page contradicts reads `MEASURED <value>` in red and keeps that pin out of `Shift+A`. The fact code moved from `ui.html` to `lib/facts.js` so both surfaces share it. The 1.5 KB test had measured the pin block plus the sections after it; it now measures the pin block only. Rollback: `git revert HEAD`.
 
 - 2026-12-12 · Claude Fable 5.2 · V1.0.5a engine and agent side, from Julian's spec (`V1.0.5_DEVELOPER_SPEC.md`) and the GAMP check of 2026-12-11. Engine fixes with a test each: the radar flags deleted boxes (`kind: 'deleted'`), notes cut on whole characters, every pin field sized so no block passes 1.5 KB, no fake headings from notes, PNG header guard, and `carry` finds a rewritten wide element by its tag. `bench/launch-qa.js` checks what Send posts (it fails on all 4 recorded Send mutations), and CI runs it. Then `pin mcp`, runtime telemetry, and the View, Tokens and React source lines. Not touched, by the agreed split: the draft and `--stay` lifetime bugs in `pin.js` and `ui.html` (GAMP findings 1, 2, 3, 6 and the failed `/save`). `RADAR` in `ui.html` has no label for `deleted` yet, so the tag reads "deleted" in lower case.
+- 2026-12-13 · Claude Opus 5.5 · At the user's word: fixed the 5 open bugs on `v1.0.5a-engine-mcp`. (1) and (2): the server keeps the pins it just sent and leaves only those out of the draft, until the next round loads (it used to compare the whole draft, so one new pin brought the sent ones back, and the same pin dropped again next round was thrown away). (3): a change still in the tab's 300ms draft timer is sent on `pagehide`. (6): under `--stay`, `/bye` never stops the server, because the agent still needs it. (8): `/save` refuses a pin on a page that does not exist (400), and a save that fails removes its round folder. The checks moved from `bench/open-bugs.js` into `bench/run.js` (3) and `bench/launch-qa.js` (2), and the file is gone. Rollback: `git revert HEAD`.
 
 ## VERIFY
 - `npm ci --dry-run` -> exits 0 (lockfile in sync).
 - `node pin.js doctor --json` -> exits 0 with browser, 2 skins, and TUI status.
-- `npm test` (`node bench/run.js`) -> `56 passed, 0 failed, 0 skipped` in about 11s, exit 0.
+- `npm test` (`node bench/run.js`) -> `59 passed, 0 failed, 0 skipped` in about 12s, exit 0.
 - `npm run perf` (`node bench/perf.js`) -> prints cold vs warm capture, PNG decode, `pixOf`, and 200-box radar timings.
-- `npm run bugs` (`node bench/open-bugs.js`) -> lists the known open bugs (5 on 2026-12-12, all in `pin.js` / `ui.html`), each as a check that prints OPEN until it is fixed. When one prints FIXED, move it into `bench/run.js`.
-- `npm run qa` (`node bench/launch-qa.js`) -> `8/8 passed, 0 failed` (5 personas + Send payload + reduced-motion + secret preflight).
+- `npm run qa` (`node bench/launch-qa.js`) -> `10/10 passed, 0 failed` (5 personas + Send payload + 2 draft checks + reduced-motion + secret preflight).
 - `npm run motion` (`node bench/motion.js`) -> `12/12 passed, 0 failed` in about 70s.
 - `ui.html` opened from disk (no `?t=`) -> Demo Mode on Round 2 with zero console errors.
+
+## V1 LAUNCH
+v1 ships as an npm CLI (`npx <name> <target>`) that opens the local review UI in the user's own browser, a Claude Code plugin with an MCP server for the agent side, and a static website. It is not a hosted web app: it needs the user's dev server, files, browser and agent CLI, and nothing leaves their machine. A desktop app waits until users ask for one. Tick an item only when its check was run and read.
+
+Name (blocks everything that has the name in it)
+- [ ] Choose the final name. "Pin Quiver" is a working name only.
+- [ ] Get the npm name, the domain and the GitHub repo name for it.
+- [ ] Rename: `package.json` name and `bin`, README, `brand/` wordmark (outline from Mona Sans, `wdth` 125, `wght` 800), CLI banner, review file header, page title.
+
+Engine
+- [x] The 5 open bugs from the old `bench/open-bugs.js` are fixed (2026-12-13, branch `fix-open-bugs`).
+- [ ] Merge `v1.0.5a-engine-mcp` and its bug fixes into `maahir`, then `main`, with every VERIFY check green.
+- [ ] Lower `engines.node` to `>=20`. On 2026-12-13, `pin doctor` and `npm test` (59/59, with the TUI test) passed on Node 20.20 and 22.24. The `>=24` comes from the declared engines of `@json-render/tui` and `tui`, not from our code. Check `pin tui` by hand on Node 20 before you change it.
+- [ ] CI runs Node 20, 22 and 24 on macOS, Linux and Windows.
+- [ ] A real `claude -p` round, end to end, from `npx` on a clean machine with no clone of this repo.
+
+Package
+- [ ] Add `files` to `package.json`. Today `npm pack` ships 67 files (626 kB), with `bench/`, `docs/img/`, `.claude/`, `.github/` and `CLAUDE.md`. Ship `pin.js`, `lib/`, `ui.html`, `fonts/`, `skins/`, `brand/`, `macros.json`, `examples/`, README, LICENSE.
+- [ ] README pictures use absolute GitHub URLs, so they show on npmjs.com when `docs/img/` is not in the package.
+- [ ] `npm pack --dry-run` lists only those files. `npx <name> doctor` passes on a clean machine.
+- [ ] Version `1.0.0` and its CHANGELOG entry.
+
+Agent side
+- [ ] A Claude Code plugin with the `pin-review-loop` skill and the `pin mcp` server config.
+- [ ] One page of MCP setup for other agents.
+
+Website
+- [ ] A static landing page: the install line, a short demo video, and Demo Mode embedded (it runs with no server).
+- [ ] The same one sentence on the site, README, npm and GitHub, so search and answer engines learn the name ("<name> is a visual review loop for AI coding agents").
+
+Release
+- [ ] Security review of the full diff since `0.3.0`, and `secret-preflight` on the package.
+- [ ] Publish with npm 2FA and `--provenance`. CAUTION: an npm publish can be undone for 72 hours only.

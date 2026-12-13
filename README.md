@@ -192,7 +192,6 @@ module.exports = {
 npm test      # Deterministic unit, engine, config, plugin, TUI, and server tests
 npm run perf  # Cold vs warm capture, PNG decode, and diff throughput benchmarks
 npm run qa    # 5-persona headless browser Launch-QA, A11y, motion, security preflight, and a check of what Send really posts
-npm run bugs  # Known open bugs, each as a check that fails until it is fixed (a to-do list, not a gate)
 npm run motion  # Plays every moment (Send, working, a question, round lands, accept, share) and checks the frames
 ```
 
