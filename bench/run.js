@@ -481,7 +481,7 @@ test('agent: only allowlisted harnesses, checked model and effort, fixed argv wi
   assert.deepEqual(argv, ['-p', 'PROMPT', '--permission-mode', 'acceptEdits', '--allowedTools', 'Bash(node /x/pin.js --notify:*),Bash(node /x/pin.js --ask:*)', '--model', 'claude-haiku-5-5', '--effort', 'low']);
   // The rules allow `node pin.js --notify <anything>`, so pin.js itself refuses what would lead to a capture or write a config.
   const box = fs.mkdtempSync(path.join(os.tmpdir(), 'pin-bridge-'));
-  for (const extra of [['--notify', 'mcp'], ['--notify', 'init'], ['--ask', 'tui', 'q'], ['--notify', 'doctor'], ['--notify', '--reload', 'a.html'], ['--ask', 'a.html', 'q', '--reload']]) {
+  for (const extra of [['--notify', 'mcp'], ['--notify', 'init'], ['--ask', 'tui', 'q'], ['--notify', 'doctor'], ['--notify', '--reload', 'a.html'], ['--ask', 'a.html', 'q', '--reload'], ['--notifyX', 'a.html'], ['--ask=q', 'a.html']]) {
     const r = require('child_process').spawnSync(process.execPath, [path.join(root, 'pin.js'), ...extra], { cwd: box, input: '', encoding: 'utf8', timeout: 10000, env: { ...process.env, HOME: box } });
     assert.equal(r.status, 1, `${extra.join(' ')} must be refused, got ${r.status}: ${r.stdout}${r.stderr}`);
     assert.match(r.stderr, /only talk to an open --stay session/);
