@@ -623,16 +623,22 @@ test('paths: new names win; an old ~/.pin-quiver, .pins or pin.config.json is us
   assert.ok(fs.existsSync(path.join(d, '.pins')) && fs.existsSync(path.join(d, '.pin-quiver')));
 });
 
-test('mark: one 16x16 pixel map; the banner is off for pipes and --json; the review file carries the mark', () => {
+test('mark: one vector source for every surface; the 16x16 terminal map; the banner is off for pipes and --json', () => {
   const M = require('../lib/mark'), SH = require('../lib/share');
   assert.equal(M.MAP.rows.length, 16); M.MAP.rows.forEach(r => assert.match(r, /^[.ih0-9]{16}$/));
   assert.equal(M.banner(false), '');
   assert.equal(M.wantBanner({ isTTY: false }, false), false);
   assert.equal(M.wantBanner({ isTTY: true }, true), false);
-  assert.equal(M.banner(true).split('\n').length, 6);
-  const vb = `viewBox="0 ${M.TOP} 16 ${M.BOTTOM - M.TOP + 1}"`;
+  assert.equal(M.banner(true).split('\n').length, 5);
+  const vb = `viewBox="${M.VB}"`;
   assert.ok(SH.reviewHtml({ name: 'x', rounds: [] }).includes(`<span class="brand"><svg ${vb}`));
-  for (const f of ['ui.html', 'brand/mark-obsidian.svg']) assert.ok(fs.readFileSync(path.join(__dirname, '..', f), 'utf8').includes(vb), `${f} is out of date: run node brand/build.js`);
+  for (const f of ['ui.html', 'brand/mark-obsidian.svg', 'brand/mark-paper.svg', 'brand/lockup-obsidian.svg', 'brand/lockup-paper.svg'])
+    assert.ok(fs.readFileSync(path.join(__dirname, '..', f), 'utf8').includes(vb), `${f} is out of date: run node brand/build.js`);
+  const ui = fs.readFileSync(path.join(__dirname, '..', 'ui.html'), 'utf8');
+  assert.ok(ui.includes(M.live(18)), 'ui.html #mark is out of date: run node brand/build.js');
+  assert.ok(ui.includes(encodeURIComponent(M.favicon())), 'ui.html favicon is out of date: run node brand/build.js');
+  // gradient ids stay unique when the mark appears more than once in one document
+  assert.notEqual(M.svg(18, M.TONES.obsidian, 'a'), M.svg(18, M.TONES.obsidian, 'b'));
 });
 
 test('skins: all built-in skins define the exact same symmetric CSS custom property token set', () => {
