@@ -490,7 +490,8 @@ test('agent: only allowlisted harnesses, checked model and effort, fixed argv wi
   assert.equal(A.safePath('/x/pin.js'), true); assert.equal(A.safePath('/x y/pin.js'), false); assert.equal(A.safePath('/x;id/pin.js'), false);
   assert.equal(A.start(a, { notes: '/n', pinJs: '/x $(id)/pin.js', target: '/t', cwd: '.', logFile: '/dev/null' }), null, 'an unsafe pin.js path must not start an agent');
   // An install folder with a space: a wrapper with a safe path runs the real file with the same arguments.
-  const rd = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'pin-run-'))), odd = path.join(rd, "my $(id) code", 'pin.js');
+  // .native: on Windows CI the temp path is 8.3 (RUNNER~1), and ~ is not a safe path character.
+  const rd = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'pin-run-'))), odd = path.join(rd, "my $(id) code", 'pin.js');
   fs.mkdirSync(path.dirname(odd)); fs.writeFileSync(odd, 'console.log(JSON.stringify([__filename, process.argv.slice(2)]))');
   const run = A.runner(odd, path.join(rd, 'home'));
   assert.ok(A.safePath(run) && run !== odd, run); assert.equal(A.runner('/x/pin.js', rd), '/x/pin.js'); assert.equal(A.runner(odd, path.join(rd, 'no way'), path.join(rd, 'no tmp')), '');
@@ -796,7 +797,7 @@ test('pin.js --stay bridge: --notify streams steps/files/suggest and --reload ho
     assert.equal(nRes.status, 0);
     assert.equal(JSON.parse(nRes.stdout).ok, true);
     const bStat = fs.statSync(path.join(d, '.nailr', 'report.html.bridge.json'));
-    assert.equal(bStat.mode & 0o777, 0o600, 'bridge file must be 0600 owner-only');
+    if (process.platform !== 'win32') assert.equal(bStat.mode & 0o777, 0o600, 'bridge file must be 0600 owner-only');   // Windows has no POSIX modes: the file takes the folder's ACL
     const info1 = json(await call(s, 'GET', '/info'));
     assert.equal(info1.agentState.step, 'Adjusting header');
     assert.equal(info1.agentState.files[0].name, 'report.html');
@@ -900,7 +901,7 @@ test('nailr mcp: speaks the protocol, lists five tools, and fails closed without
     assert.ok((await c.tool('pin_open', { target: path.join(d, 'missing.html'), open: false })).isError);
     assert.ok((await c.tool('pin_open', { target: '' })).isError);
     assert.deepEqual(fs.readdirSync(d), ['page.html'], 'a failed call must not leave files behind');
-  } finally { c.p.kill(); fs.rmSync(d, { recursive: true, force: true }); }
+  } finally { c.p.kill(); if (c.p.exitCode === null) await new Promise(r => c.p.once('exit', r)); fs.rmSync(d, { recursive: true, force: true }); }   // Windows locks a running process's cwd
 });
 test('nailr mcp end to end: open, wait for Send, notes carry runtime errors + source line + tokens, ask, reload returns measured results', async () => {
   const d = tmpdir(), c = mcpClient(d);
