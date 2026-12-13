@@ -105,10 +105,12 @@ Source: `taste/hex-composio` and the user's Composio refs. Every UI change in `u
 
 - 2026-12-14 · Claude Opus 5.5 · New mark at the user's pick, after about 60 options over nine rounds: a lowercase n whose left stem is a nail. The user rejected the Pure Flush mark ("a sideways T"), an uppercase N with a nail leg, a head plate across the top ("looks like a T"), a round point ("a bullet") and the blue block. Option 7 won: a raised head with a short left overhang, a sharp point on the baseline, and a pale plane with an inset white line, from the HEX/Composio planes. The geometry moved from a pixel map to vectors in `lib/mark.js`; only the terminal banner stays pixel. Paper points in cobalt, because a white point vanished on light. Rollback: `git revert HEAD`.
 
+- 2026-12-14 · Gemini 4 Neon + Claude Opus 5.5 · Pre-launch security review of the full diff since `0.3.0` (`16136ee`) and a secret preflight of the package. Two medium findings, fixed with a test each. (1) `redact()` in `lib/capture.js` missed passwords sent as `user[password]=`, `user%5Bpassword%5D=`, a multipart part or a bracketed JSON key, so a failed login in USE wrote the password to `runtime.json`, which notes.md points the agent at. A key is now tried only from the start of its run of letters: a page that logged one long run of secret words held the server for about 18s, past the capture time limit. (2) The started Claude had `Bash(node <pin.js>:*)`, and a plain `node pin.js <file>` loads the plugins of the folder's `nailr.config.json`, which acceptEdits lets the agent write. The rule now covers only `--notify` and `--ask`, and `pin.js` refuses `--notify` or `--ask` with a subcommand or `--reload`, and any flag that only starts like them, because `--notify mcp` started an MCP server that can open a capture. Not tested with a real `claude -p` run. The package (35 files) and the git history hold no keys or personal paths. Low findings are in the PR, not fixed. Rollback: `git revert` the five fix commits on `launch-prep-security`.
+
 ## VERIFY
 - `npm ci --dry-run` -> exits 0 (lockfile in sync).
 - `node pin.js doctor --json` -> exits 0 with browser, 2 skins, and TUI status.
-- `npm test` (`node bench/run.js`) -> `60 passed, 0 failed, 0 skipped` in about 12s, exit 0.
+- `npm test` (`node bench/run.js`) -> `61 passed, 0 failed, 0 skipped` in about 30s, exit 0.
 - `npm run perf` (`node bench/perf.js`) -> prints cold vs warm capture, PNG decode, `pixOf`, and 200-box radar timings.
 - `npm run qa` (`node bench/launch-qa.js`) -> `10/10 passed, 0 failed` (5 personas + Send payload + 2 draft checks + reduced-motion + secret preflight).
 - `npm run motion` (`node bench/motion.js`) -> `12/12 passed, 0 failed` in about 70s.
@@ -146,5 +148,5 @@ Website
 - [ ] The same one sentence on the site, README, npm and GitHub, so search and answer engines learn the name ("<name> is a visual review loop for AI coding agents").
 
 Release
-- [ ] Security review of the full diff since `0.3.0`, and `secret-preflight` on the package.
+- [x] Security review of the full diff since `0.3.0`, and `secret-preflight` on the package (2026-12-14, branch `launch-prep-security`).
 - [ ] Publish with npm 2FA and `--provenance`, from the npm account Julian and the user agree on. CAUTION: an npm publish can be undone for 72 hours only.
