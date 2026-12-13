@@ -7,20 +7,28 @@ on:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    name: ${{ matrix.os }} / Node ${{ matrix.node }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        node: [20, 22, 24]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: ${{ matrix.node }}
+      - run: node --version
       - run: npm ci
       - run: node pin.js --help
       - run: node pin.js doctor --json
+      - run: node pin.js tui --spec
       - run: npm test
       - run: node bench/motion.js --frames=motion-frames
       - if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: motion-frames
+          name: motion-frames-${{ matrix.os }}-node-${{ matrix.node }}
           path: motion-frames/
           if-no-files-found: ignore
