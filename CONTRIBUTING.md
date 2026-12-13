@@ -1,4 +1,4 @@
-# Contributing to Pin Quiver
+# Contributing to Nailr
 
 Thanks for helping make visual review loops faster and sharper for humans and coding agents.
 

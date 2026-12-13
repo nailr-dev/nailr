@@ -58,7 +58,7 @@ test('carry: an alt-less picture is found by tag + class; no text means unchange
   assert.equal(c.via, 'style'); assert.equal(c.unchanged, null); assert.ok(Math.abs(c.y - 0.55) < 1e-9);
 });
 test('carry: a rewritten heading with no class or id is found by its tag, even when the pin sat in its middle', () => {
-  // Found by the pin mcp end-to-end test: the pin was carried to a neighbour, so its claims were "not measured".
+  // Found by the nailr mcp end-to-end test: the pin was carried to a neighbour, so its claims were "not measured".
   const h = (text, y) => box(text, 0.04, y, 0.92, 0.05, { tag: 'h1' }), para = y => box('Revenue grew 14% this quarter.', 0.04, y, 0.92, 0.03, { tag: 'p' });
   const pin = pinOn([page([h('Quarterly', 0.05), para(0.14)])], { page: 0, x: 0.5, y: 0.075, w: 0, h: 0 });
   const [c] = D.carry([pin], [page([h('Q3 results', 0.05), para(0.14)])]);
@@ -262,10 +262,10 @@ test('png: a file cut short anywhere returns null or a picture, never throws', (
 });
 test('appendDesignRule: creates DESIGN.md with a header, writes one clean line, skips duplicates', () => {
   const d = tmpdir(), f = path.join(d, 'DESIGN.md');
-  const r = { kind: 'keep', date: '2026-12-09', component: 'SettingsPage > SaveButton', note: 'Exactly this blue\nand radius', css: { font: '14px/600 Inter', color: '#ffffff', bg: '#2563eb', pad: '8px 16px' }, source: '.pins/app-1/pin-1.png' };
+  const r = { kind: 'keep', date: '2026-12-09', component: 'SettingsPage > SaveButton', note: 'Exactly this blue\nand radius', css: { font: '14px/600 Inter', color: '#ffffff', bg: '#2563eb', pad: '8px 16px' }, source: '.nailr/app-1/pin-1.png' };
   const a = F.appendDesignRule(f, r);
   assert.equal(a.added, true);
-  assert.equal(a.line, '- **[KEEP · 2026-12-09]** `SettingsPage > SaveButton`: Exactly this blue and radius. Style: 14px/600 Inter · #ffffff on #2563eb · pad 8px 16px. *(Source: `.pins/app-1/pin-1.png`)*');
+  assert.equal(a.line, '- **[KEEP · 2026-12-09]** `SettingsPage > SaveButton`: Exactly this blue and radius. Style: 14px/600 Inter · #ffffff on #2563eb · pad 8px 16px. *(Source: `.nailr/app-1/pin-1.png`)*');
   assert.equal(F.appendDesignRule(f, { ...r, date: '2026-12-10' }).added, false);
   F.appendDesignRule(f, { kind: 'fix', date: '2026-12-09', note: 'Never centre body text', element: { tag: 'p', cls: 'lead' } });
   const text = fs.readFileSync(f, 'utf8');
@@ -320,7 +320,7 @@ test('captureLive: persistent profile, Snap via Ctrl+Shift+S, viewport-relative 
     assert.equal(res.pages.length, 1); assert.equal(res.pages[0].w, 900);
     const boxes = res.pages[0].boxes;
     assert.ok(boxes.length > 3 && boxes.every(b => b.y + b.h > 0 && b.y < 1));
-    assert.ok(!boxes.some(b => /Snap for Pin Quiver/.test(b.text)));
+    assert.ok(!boxes.some(b => /Snap for Nailr/.test(b.text)));
     const h1 = boxes.find(b => b.tag === 'h1'); assert.ok(!h1 || h1.y < 0.1, 'scrolled page must give viewport-relative boxes');
     assert.ok(Array.isArray(res.lint));
     // A second window on the same profile must fail with the friendly message, not a stack trace.
@@ -422,8 +422,8 @@ test('pin.js server: security, /info, /ref, /rule, /save, then Round 2 with ledg
   } finally { s.p.kill(); }
   // Round 2: the agent restyled the button it was told to keep, and wrote one of two replies.
   fs.copyFileSync(fx('report-restyled.html'), f);
-  const dir1 = fs.readdirSync(path.join(d, '.pins')).find(n => /^report\.html-\d/.test(n));
-  fs.writeFileSync(path.join(d, '.pins', dir1, 'replies.json'), '{"1": "Made the heading 48px"}');
+  const dir1 = fs.readdirSync(path.join(d, '.nailr')).find(n => /^report\.html-\d/.test(n));
+  fs.writeFileSync(path.join(d, '.nailr', dir1, 'replies.json'), '{"1": "Made the heading 48px"}');
   const s2 = await startPin(f);
   try {
     const info = json(await call(s2, 'GET', '/info'));
@@ -495,7 +495,7 @@ test('agent: only allowlisted harnesses, checked model and effort, fixed argv wi
   const run = A.runner(odd, path.join(rd, 'home'));
   assert.ok(A.safePath(run) && run !== odd, run); assert.equal(A.runner('/x/pin.js', rd), '/x/pin.js'); assert.equal(A.runner(odd, path.join(rd, 'no way'), path.join(rd, 'no tmp')), '');
   if (process.getuid) {   // an unsafe home folder too: a private folder in the temp folder, never one that other users can write to
-    const mine = path.join(rd, `pin-quiver-${process.getuid()}`), run2 = A.runner(odd, path.join(rd, 'no way'), rd);
+    const mine = path.join(rd, `nailr-${process.getuid()}`), run2 = A.runner(odd, path.join(rd, 'no way'), rd);
     assert.equal(path.dirname(run2), mine); assert.equal(fs.statSync(mine).mode & 0o077, 0); assert.equal(fs.statSync(run2).mode & 0o077, 0);
     assert.deepEqual(JSON.parse(require('child_process').execFileSync(process.execPath, [run2, 'x']).toString()), [odd, ['x']]);
     fs.chmodSync(mine, 0o777); assert.equal(A.runner(odd, path.join(rd, 'no way'), rd), '', 'a temp folder that others can write to was used');
@@ -554,7 +554,7 @@ test('formatNotesMd: multi-target extraTargets emit cleanly and stay <= 1.5 KB',
   assert.ok(Buffer.byteLength(block, 'utf8') <= 1500);
   // Regression: attribute-heavy element + extraTargets must NEVER exceed 1500 bytes
   const heavyMd = F.formatNotesMd({
-    title: 'report.html', round: 1, overall: '', again: 'pin --reload report.html', repliesPath: 'replies.json',
+    title: 'report.html', round: 1, overall: '', again: 'nailr --reload report.html', repliesPath: 'replies.json',
     pins: [{
       n: 1, kind: 'fix', note: 'Keep this entire multi-target pin cleanly within the 1500 byte ceiling even when attributes are huge.',
       element: { tag: 'button', cls: 'btn btn-primary btn-large shadow-xl border-2 rounded-full', attrs: { id: 'x'.repeat(80), 'data-testid': 'y'.repeat(80), 'aria-label': 'z'.repeat(80), href: 'https://example.com/' + 'a'.repeat(80) }, css: { font: '14px/600 Inter', color: '#fff', bg: '#000', pad: '8px 16px' } },
@@ -587,7 +587,7 @@ test('suggest: prioritizes broken Keeps, lint clusters, dark-page skin tip, and 
   assert.ok(sugs.some(s => s.id === 'cli-mobile'));
 });
 
-test('config: layered pin.config.json, initConfig idempotency, and isolated custom JS lint plugins', () => {
+test('config: layered nailr.config.json, initConfig idempotency, and isolated custom JS lint plugins', () => {
   const d = tmpdir();
   try {
     const r1 = CFG.initConfig(d);
@@ -613,6 +613,16 @@ test('config: layered pin.config.json, initConfig idempotency, and isolated cust
   } finally { fs.rmSync(d, { recursive: true, force: true }); }
 });
 
+test('paths: new names win; an old ~/.pin-quiver, .pins or pin.config.json is used only when it is the only one; nothing moves', () => {
+  const P = require('../lib/paths'), d = tmpdir();
+  assert.equal(P.homeDir(d), path.join(d, '.nailr')); assert.equal(P.storeDir(d), path.join(d, '.nailr')); assert.equal(P.configFile(d), path.join(d, 'nailr.config.json'));
+  fs.mkdirSync(path.join(d, '.pin-quiver')); fs.mkdirSync(path.join(d, '.pins')); fs.writeFileSync(path.join(d, 'pin.config.json'), '{}');
+  assert.equal(P.homeDir(d), path.join(d, '.pin-quiver')); assert.equal(P.storeDir(d), path.join(d, '.pins')); assert.equal(P.configFile(d), path.join(d, 'pin.config.json'));
+  fs.mkdirSync(path.join(d, '.nailr')); fs.writeFileSync(path.join(d, 'nailr.config.json'), '{}');
+  assert.equal(P.homeDir(d), path.join(d, '.nailr')); assert.equal(P.storeDir(d), path.join(d, '.nailr')); assert.equal(P.configFile(d), path.join(d, 'nailr.config.json'));
+  assert.ok(fs.existsSync(path.join(d, '.pins')) && fs.existsSync(path.join(d, '.pin-quiver')));
+});
+
 test('mark: one 16x16 pixel map; the banner is off for pipes and --json; the review file carries the mark', () => {
   const M = require('../lib/mark'), SH = require('../lib/share');
   assert.equal(M.MAP.rows.length, 16); M.MAP.rows.forEach(r => assert.match(r, /^[.ih0-9]{16}$/));
@@ -620,7 +630,9 @@ test('mark: one 16x16 pixel map; the banner is off for pipes and --json; the rev
   assert.equal(M.wantBanner({ isTTY: false }, false), false);
   assert.equal(M.wantBanner({ isTTY: true }, true), false);
   assert.equal(M.banner(true).split('\n').length, 6);
-  assert.match(SH.reviewHtml({ name: 'x', rounds: [] }), /<span class="brand"><svg viewBox="0 2 16 12"/);
+  const vb = `viewBox="0 ${M.TOP} 16 ${M.BOTTOM - M.TOP + 1}"`;
+  assert.ok(SH.reviewHtml({ name: 'x', rounds: [] }).includes(`<span class="brand"><svg ${vb}`));
+  for (const f of ['ui.html', 'brand/mark-obsidian.svg']) assert.ok(fs.readFileSync(path.join(__dirname, '..', f), 'utf8').includes(vb), `${f} is out of date: run node brand/build.js`);
 });
 
 test('skins: all built-in skins define the exact same symmetric CSS custom property token set', () => {
@@ -633,7 +645,7 @@ test('skins: all built-in skins define the exact same symmetric CSS custom prope
   for (const f of files) assert.deepEqual(tokensOf(f), base, `token mismatch in skins/${f}`);
 });
 
-test('cli: pin doctor --json returns healthy diagnostics with both skins and TUI status', () => {
+test('cli: nailr doctor --json returns healthy diagnostics with both skins and TUI status', () => {
   const r = spawnSync(process.execPath, [path.join(root, 'pin.js'), 'doctor', '--json'], { encoding: 'utf8', timeout: 5000 });
   assert.equal(r.status, 0);
   const j = JSON.parse(r.stdout);
@@ -644,7 +656,7 @@ test('cli: pin doctor --json returns healthy diagnostics with both skins and TUI
 
 test('tui: @json-render/tui handles timestamps with -20, shows BROKEN KEEPS, and renders 80x24 screen', async () => {
   const { renderHeadless, loadWorkspaceData } = await import('../lib/tui.mjs');
-  const d = tmpdir(), f = path.join(d, 'demo.html'), st = path.join(d, '.pins');
+  const d = tmpdir(), f = path.join(d, 'demo.html'), st = path.join(d, '.nailr');
   fs.writeFileSync(f, '<h1>Hi</h1>');
   // Timestamps containing -20 in day, minute, second, and ms
   for (const [idx, ts] of ['2026-12-20T04-20-20-205Z', '2026-12-20T05-20-21-209Z'].entries()) {
@@ -703,7 +715,7 @@ test('capture: warm browser pool reuses one instance and 10-rule audit respects 
 
 // From bench/open-bugs.js (Findings 2, 6 and 8 of the 2026-12-11 check), fixed 2026-12-13. Each fails on the old code.
 test('pin.js --stay: a sent pin is not a draft until the next round; dropped again after it, it is kept', async () => {
-  const d = tmpdir(), f = path.join(d, 'report.html'), draft = path.join(d, '.pins', 'report.html.draft.json');
+  const d = tmpdir(), f = path.join(d, 'report.html'), draft = path.join(d, '.nailr', 'report.html.draft.json');
   fs.copyFileSync(fx('report.html'), f);
   const s = await startPin(f, ['--stay']), pin = { page: 0, kind: 'fix', note: 'Make the heading bigger', x: 0.1, y: 0.05, w: 0, h: 0 };
   const notes = () => (fs.existsSync(draft) ? JSON.parse(fs.readFileSync(draft, 'utf8')).pins.map(p => p.note) : []);
@@ -726,7 +738,7 @@ test('pin.js --stay: closing the last tab does not end the session the agent sti
 }, 'browser', true);
 
 test('pin.js server: a /save that fails leaves no round folder and does not use up a round number', async () => {
-  const d = tmpdir(), f = path.join(d, 'report.html'), store = path.join(d, '.pins');
+  const d = tmpdir(), f = path.join(d, 'report.html'), store = path.join(d, '.nailr');
   fs.copyFileSync(fx('report.html'), f);
   const s = await startPin(f, ['--stay']), rounds = () => (fs.existsSync(store) ? fs.readdirSync(store).filter(x => /^report\.html-\d/.test(x)).length : 0);
   try {
@@ -777,7 +789,7 @@ test('pin.js --stay bridge: --notify streams steps/files/suggest and --reload ho
     const nRes = spawnSync(process.execPath, [path.join(root, 'pin.js'), '--notify', f, 'Adjusting header', '--phase=editing', '--file=report.html:+12:-4', '--suggest=Try mobile audit', '--json'], { encoding: 'utf8', timeout: 8000 });
     assert.equal(nRes.status, 0);
     assert.equal(JSON.parse(nRes.stdout).ok, true);
-    const bStat = fs.statSync(path.join(d, '.pins', 'report.html.bridge.json'));
+    const bStat = fs.statSync(path.join(d, '.nailr', 'report.html.bridge.json'));
     assert.equal(bStat.mode & 0o777, 0o600, 'bridge file must be 0600 owner-only');
     const info1 = json(await call(s, 'GET', '/info'));
     assert.equal(info1.agentState.step, 'Adjusting header');
@@ -852,7 +864,7 @@ test('pinBlock: View and Tokens lines say the state and the design tokens; long 
   assert.ok(Buffer.byteLength(F.pinBlock({ n: 1, kind: 'fix', note: 'n'.repeat(3000), view: 'v'.repeat(900), element: { tag: 'a', tokens: big } })) <= 1500);
 });
 
-// A coding agent's side of `pin mcp`: one JSON-RPC message per line.
+// A coding agent's side of `nailr mcp`: one JSON-RPC message per line.
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 function mcpClient(cwd) {
   const p = spawn(process.execPath, [path.join(root, 'pin.js'), 'mcp'], { cwd, stdio: ['pipe', 'pipe', 'pipe'] }), waiting = new Map();
@@ -863,11 +875,11 @@ function mcpClient(cwd) {
   const tool = async (name, args) => { const m = await rpc('tools/call', { name, arguments: args }); return { text: m.result?.content?.[0]?.text || '', isError: !!m.result?.isError, raw: m }; };
   return { p, rpc, tool, send: m => p.stdin.write(JSON.stringify(m) + '\n') };
 }
-test('pin mcp: speaks the protocol, lists five tools, and fails closed without a session', async () => {
+test('nailr mcp: speaks the protocol, lists five tools, and fails closed without a session', async () => {
   const d = tmpdir(), c = mcpClient(d);
   try {
     const init = await c.rpc('initialize', { protocolVersion: '2024-11-05', capabilities: {}, clientInfo: { name: 'bench', version: '1' } });
-    assert.equal(init.result.protocolVersion, '2024-11-05'); assert.equal(init.result.serverInfo.name, 'pin-quiver'); assert.ok(init.result.capabilities.tools);
+    assert.equal(init.result.protocolVersion, '2024-11-05'); assert.equal(init.result.serverInfo.name, 'nailr'); assert.ok(init.result.capabilities.tools);
     assert.equal((await c.rpc('initialize', { protocolVersion: '2099-01-01' })).result.protocolVersion, MCP.VERSIONS[0], 'an unknown version gets the newest one this server speaks');
     c.send({ jsonrpc: '2.0', method: 'notifications/initialized' });
     const { tools } = (await c.rpc('tools/list')).result;
@@ -878,13 +890,13 @@ test('pin mcp: speaks the protocol, lists five tools, and fails closed without a
     assert.equal((await c.rpc('tools/call', { name: 'pin_delete_everything', arguments: {} })).error.code, -32602);
     const f = path.join(d, 'page.html'); fs.writeFileSync(f, '<h1>Hi</h1>');
     assert.match((await c.tool('pin_notes', { target: f })).text, /^No pins yet/);
-    for (const name of ['pin_notify', 'pin_ask', 'pin_reload']) { const r = await c.tool(name, { target: f, step: 's', question: 'q' }); assert.ok(r.isError && /No live Pin Quiver session/.test(r.text), name); }
+    for (const name of ['pin_notify', 'pin_ask', 'pin_reload']) { const r = await c.tool(name, { target: f, step: 's', question: 'q' }); assert.ok(r.isError && /No live Nailr session/.test(r.text), name); }
     assert.ok((await c.tool('pin_open', { target: path.join(d, 'missing.html'), open: false })).isError);
     assert.ok((await c.tool('pin_open', { target: '' })).isError);
     assert.deepEqual(fs.readdirSync(d), ['page.html'], 'a failed call must not leave files behind');
   } finally { c.p.kill(); fs.rmSync(d, { recursive: true, force: true }); }
 });
-test('pin mcp end to end: open, wait for Send, notes carry runtime errors + source line + tokens, ask, reload returns measured results', async () => {
+test('nailr mcp end to end: open, wait for Send, notes carry runtime errors + source line + tokens, ask, reload returns measured results', async () => {
   const d = tmpdir(), c = mcpClient(d);
   const bug = `<script>document.querySelector('h1')['__reactFiber$bench'] = { type: 'h1', _debugSource: { fileName: '/Users/dev/app/src/components/Hero.jsx', lineNumber: 12 }, return: { type: function Hero() {}, return: null } };
     document.querySelector('#lede')['__reactFiber$bench'] = { type: 'p', _debugStack: { stack: 'Error: react-stack-top-frame\\n    at exports.jsxDEV (http://localhost:5173/node_modules/.vite/deps/react_jsx-dev-runtime.js?v=1:250:12)\\n    at Lede (http://localhost:5173/src/components/Lede.jsx?t=1733:31:9)\\n    at react-stack-bottom-frame (http://localhost:5173/node_modules/.vite/deps/react-dom_client.js?v=1:17424:18)' }, return: { type: function Lede() {}, return: null } };
@@ -907,7 +919,7 @@ test('pin mcp end to end: open, wait for Send, notes carry runtime errors + sour
     await c.rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'bench', version: '1' } });
     const opened = await c.tool('pin_open', { target, open: false });
     assert.ok(!opened.isError && /round 1, session started/.test(opened.text), opened.text);
-    const br = JSON.parse(fs.readFileSync(path.join(d, '.pins', fs.readdirSync(path.join(d, '.pins')).find(f => f.endsWith('.bridge.json'))), 'utf8')), s = { port: br.port, token: br.token }; pid = br.pid;
+    const br = JSON.parse(fs.readFileSync(path.join(d, '.nailr', fs.readdirSync(path.join(d, '.nailr')).find(f => f.endsWith('.bridge.json'))), 'utf8')), s = { port: br.port, token: br.token }; pid = br.pid;
     assert.match((await c.tool('pin_open', { target, open: false })).text, /session reused/);
     assert.match((await c.tool('pin_notes', { target })).text, /^No pins yet/);
     // The agent waits; the reviewer pins the heading (FIX) and the paragraph (EXPLAIN) and presses Send.

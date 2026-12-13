@@ -192,7 +192,7 @@ const settled = pg => pg.waitForFunction(() => !document.querySelector('#status 
 
     await check('Round lands · beams sweep down, frames are drawn, badges carry a measured result', async () => {
       fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('<p id="p">', '<p id="p">In short: '));
-      const run = path.join(tmp, '.pins', fs.readdirSync(path.join(tmp, '.pins')).find(f => /^report\.html-/.test(f)));
+      const run = path.join(tmp, '.nailr', fs.readdirSync(path.join(tmp, '.nailr')).find(f => /^report\.html-/.test(f)));
       fs.writeFileSync(path.join(run, 'replies.json'), JSON.stringify({ 1: { reply: 'Shortened the intro.', changes: { text: 'In short' } }, 2: { reply: 'Calmed the bar.', changes: { color: ['#ff0000', '#123456'] } }, 3: 'It has no data for Q1.' }));
       notify('Done', '--phase=done');
       execFileSync(process.execPath, [pinJs, '--reload', file], { cwd: tmp, env });
@@ -255,7 +255,7 @@ const settled = pg => pg.waitForFunction(() => !document.querySelector('#status 
       await pg.waitForSelector('#sh-out b'); await pg.unroute('**/share*'); await shot(pg, 'share');
       assert.equal(await pg.textContent('#sh-lab'), 'Make again');
       assert.deepEqual(await offScale(pg, '#top, #share'), [], 'gaps off the spacing scale');
-      const f = path.join(tmp, '.pins', 'report.html.review.html'), html = fs.readFileSync(f, 'utf8');
+      const f = path.join(tmp, '.nailr', 'report.html.review.html'), html = fs.readFileSync(f, 'utf8');
       assert.match(await pg.textContent('#sh-out'), /report\.html\.review\.html\d+ KB1 round, 3 pins/);
       assert.ok(await pg.$$eval('#sh-out .sep', n => n.length) >= 2, 'the review file line has no square separators');
       assert.ok(!/(src|href)="https?:/.test(html) && /Content-Security-Policy/.test(html), 'the file must load nothing from the network');
@@ -287,7 +287,7 @@ const settled = pg => pg.waitForFunction(() => !document.querySelector('#status 
     });
 
     await check('Agent panel · harness, settings and rules are saved; Send starts the agent; the round loads when it exits', async () => {
-      srv.p.kill('SIGTERM'); await sleep(300); fs.rmSync(path.join(tmp, '.pins'), { recursive: true, force: true }); fs.copyFileSync(path.join(root, 'examples', 'report.html'), file);
+      srv.p.kill('SIGTERM'); await sleep(300); fs.rmSync(path.join(tmp, '.nailr'), { recursive: true, force: true }); fs.copyFileSync(path.join(root, 'examples', 'report.html'), file);
       srv = await start(); pg = await open(browser, srv.url);
       await pg.click('#orb'); await pg.waitForSelector('#agent.on'); await sleep(500);
       assert.deepEqual(await pg.$$eval('.ag-opt', n => n.map(x => x.disabled)), [false, await pg.$eval('.ag-opt[data-h="codex"]', n => n.disabled), await pg.$eval('.ag-opt[data-h="gemini"]', n => n.disabled), false]);
@@ -299,7 +299,7 @@ const settled = pg => pg.waitForFunction(() => !document.querySelector('#status 
       await sleep(1200); await pg.unroute('**/prefs*');
       await pg.fill('#ag-rin', 'Never change the numbers'); await pg.keyboard.press('Enter'); await sleep(200);
       await pg.fill('#ag-rin', 'Temp rule'); await pg.keyboard.press('Enter'); await sleep(200); await pg.click('.ag-rule[data-i="1"] .rm'); await sleep(300); await shot(pg, 'agent-panel');
-      assert.deepEqual(JSON.parse(fs.readFileSync(path.join(tmp, 'home', '.pin-quiver', 'prefs.json'), 'utf8')).agent, { harness: 'claude', auto: true, model: { claude: 'claude-haiku-5-5' }, effort: { claude: 'low' } });
+      assert.deepEqual(JSON.parse(fs.readFileSync(path.join(tmp, 'home', '.nailr', 'prefs.json'), 'utf8')).agent, { harness: 'claude', auto: true, model: { claude: 'claude-haiku-5-5' }, effort: { claude: 'low' } });
       assert.match(fs.readFileSync(path.join(tmp, 'DESIGN.md'), 'utf8'), /- Never change the numbers\n$/);
       assert.match(await pg.textContent('#ag-cmd'), /^claude -p .* --permission-mode acceptEdits .* --model claude-haiku-5-5 --effort low$/);
       // VISUAL RULE 9: a label and its value are 6px apart, and pairs are at least 16px apart.
@@ -317,13 +317,13 @@ const settled = pg => pg.waitForFunction(() => !document.querySelector('#status 
       await pg.click('#send'); await pg.waitForSelector('#receipt.on');
       await pg.waitForSelector('#paper.landing', { timeout: 15000 });
       await pg.waitForFunction(() => !document.querySelector('#paper').classList.contains('landing'), null, { timeout: 8000 });
-      const run = fs.readdirSync(path.join(tmp, '.pins')).find(f => /^report\.html-/.test(f)), log = fs.readFileSync(path.join(tmp, '.pins', 'report.html.agent.log'), 'utf8');
-      assert.match(fs.readFileSync(path.join(tmp, '.pins', run, 'notes.md'), 'utf8'), /## Standing rules from the reviewer[\s\S]*DESIGN\.md before you change anything\. It has 1 rule\./);
+      const run = fs.readdirSync(path.join(tmp, '.nailr')).find(f => /^report\.html-/.test(f)), log = fs.readFileSync(path.join(tmp, '.nailr', 'report.html.agent.log'), 'utf8');
+      assert.match(fs.readFileSync(path.join(tmp, '.nailr', run, 'notes.md'), 'utf8'), /## Standing rules from the reviewer[\s\S]*DESIGN\.md before you change anything\. It has 1 rule\./);
       assert.match(log, /^ARGV: -p Read .*notes\.md and act on each pin\..* --permission-mode acceptEdits --allowedTools Bash\(node .*pin\.js:\*\) --model claude-haiku-5-5 --effort low/);
       assert.deepEqual(await pg.$$eval('.pin.old', n => n.map(x => x.textContent)), ['R1·1FIXED']);
       await pg.context().close();
       // The saved skin applies in a new browser profile. Each run has a new port, so the tab starts with no saved skin of its own.
-      const pf = path.join(tmp, 'home', '.pin-quiver', 'prefs.json'); fs.writeFileSync(pf, JSON.stringify({ ...JSON.parse(fs.readFileSync(pf, 'utf8')), skin: 'alabaster' }));
+      const pf = path.join(tmp, 'home', '.nailr', 'prefs.json'); fs.writeFileSync(pf, JSON.stringify({ ...JSON.parse(fs.readFileSync(pf, 'utf8')), skin: 'alabaster' }));
       pg = await open(browser, srv.url); assert.ok(await pg.$eval('html', n => n.classList.contains('light')), 'the saved Paper skin did not apply'); await pg.context().close();
       return 'stand-in agent ran, round 2 loaded, saved skin applied';
     });
@@ -363,7 +363,7 @@ const settled = pg => pg.waitForFunction(() => !document.querySelector('#status 
     });
 
     await check('Reduced motion · no flight, no beams, the card still opens', async () => {
-      srv.p.kill('SIGTERM'); await sleep(300); fs.rmSync(path.join(tmp, '.pins'), { recursive: true, force: true }); fs.rmSync(path.join(tmp, 'home', '.pin-quiver'), { recursive: true, force: true });
+      srv.p.kill('SIGTERM'); await sleep(300); fs.rmSync(path.join(tmp, '.nailr'), { recursive: true, force: true }); fs.rmSync(path.join(tmp, 'home', '.nailr'), { recursive: true, force: true });
       srv = await start(); pg = await open(browser, srv.url, { reducedMotion: 'reduce' });
       await pinAt(pg, .3, .09, 'Shorter intro'); await pg.click('#send');
       const f = await sample(pg, 'still', 600, () => ({ flown: document.querySelectorAll('.pin.flown').length }));

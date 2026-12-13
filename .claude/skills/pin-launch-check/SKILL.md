@@ -1,9 +1,9 @@
 ---
 name: pin-launch-check
-description: Pre-release check for Pin Quiver. Runs the lockfile, unit, doctor, perf and 5-persona Launch-QA suites, reads the raw output, and gives a ship or hold verdict with the failing lines. Use before a push, a release, a "fresh version", or on "launch check", "is pin quiver ready", "run the QA". Light: no subagents. For a real first-time-user walk with browser personas, suggest the global launch-qa skill instead (heavy, ask first).
+description: Pre-release check for Nailr. Runs the lockfile, unit, doctor, perf and 5-persona Launch-QA suites, reads the raw output, and gives a ship or hold verdict with the failing lines. Use before a push, a release, a "fresh version", or on "launch check", "is pin quiver ready", "run the QA". Light: no subagents. For a real first-time-user walk with browser personas, suggest the global launch-qa skill instead (heavy, ask first).
 ---
 
-# Pin Quiver launch check
+# Nailr launch check
 
 Run this on the Claude side, never in a Neon thread. Neon's `neon-budget` hook blocks `npm run qa` and `perf` anyway.
 
