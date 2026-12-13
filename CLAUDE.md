@@ -130,8 +130,8 @@ Engine
 Package
 - [x] Add `files` to `package.json` (2026-12-13: 35 files, 288 kB). Today `npm pack` ships 67 files (626 kB), with `bench/`, `docs/img/`, `.claude/`, `.github/` and `CLAUDE.md`. Ship `pin.js`, `lib/`, `ui.html`, `fonts/`, `skins/`, `brand/`, `macros.json`, `examples/`, README, LICENSE.
 - [ ] README pictures use absolute GitHub URLs, so they show on npmjs.com when `docs/img/` is not in the package.
-- [ ] `npm pack --dry-run` lists only those files. `npx <name> doctor` passes on a clean machine.
-- [ ] Version `1.0.0` and its CHANGELOG entry.
+- [x] `npm pack --dry-run` lists only those files. `npx nailr doctor` passes from an empty folder with a clean `HOME` (2026-12-13, macOS). Not yet on Linux or Windows.
+- [x] Version `1.1.0` and its CHANGELOG entry (2026-12-13, the user's pick: it follows Julian's 1.0.5a/b numbering).
 
 Agent side
 - [ ] A Claude Code plugin with the `pin-review-loop` skill and the `pin mcp` server config.
@@ -143,4 +143,4 @@ Website
 
 Release
 - [ ] Security review of the full diff since `0.3.0`, and `secret-preflight` on the package.
-- [ ] Publish with npm 2FA and `--provenance`. CAUTION: an npm publish can be undone for 72 hours only.
+- [ ] Publish with npm 2FA and `--provenance`, from the npm account Julian and the user agree on. CAUTION: an npm publish can be undone for 72 hours only.
