@@ -27,7 +27,8 @@
   --ease:cubic-bezier(.23,1,.32,1); --ease-spring:cubic-bezier(.22,1.18,.36,1); --t-fast:120ms; --t-in:180ms; --t-delight:280ms;
   --bar:48px;
 }
-* { box-sizing:border-box; }
+* { box-sizing:border-box; scrollbar-width:none; }   /* no OS scrollbars inside the app: panels scroll by wheel, trackpad and keys */
+*::-webkit-scrollbar { display:none; }
 html, body { margin:0; height:100%; }
 body { font:450 13px/1.45 var(--sans); color:var(--ink); background:var(--desk); -webkit-font-smoothing:antialiased; overflow:hidden; transition:background var(--t-in) var(--ease), color var(--t-in) var(--ease); }
 button { font:inherit; color:inherit; background:none; border:0; padding:0; cursor:pointer; }
@@ -1131,6 +1132,7 @@ function toggleHist(on = !histOpen) {
   $('#file').setAttribute('aria-expanded', histOpen);
   if (histOpen) renderHist();
   $('#hist').classList.toggle('on', histOpen);
+  renderAcc();
 }
 function fmtDate(s) {
   if (!s) return '';
@@ -1619,7 +1621,7 @@ function markLit(on) {       // the top-bar mark: lit only while measured result
 function renderAcc() {        // controls() calls this on every change
   const open = old.filter(o => !o.state), done = old.filter(o => o.state);
   if (!old.length) rqWant = false;
-  const want = rqWant && !rqAway && !sent && !sending && !landing && !shareOpen && !agentOpen && !using && !demo && !(mode && live(current));
+  const want = rqWant && !rqAway && !sent && !sending && !landing && !shareOpen && !agentOpen && !using && !demo && !mode && !histOpen;   // one surface at a time: notes, a card or history steps the view aside
   toggleQueue(want);
   markLit(open.length > 0 && !landing);
   $('#t-review').hidden = !open.length || demo; $('#rv-count').textContent = two(open.length); $('#t-review').setAttribute('aria-expanded', rqOpen || rqAway);
@@ -1635,7 +1637,7 @@ function renderAcc() {        // controls() calls this on every change
   if ($('#rq-main').dataset.k !== card) { $('#rq-main').dataset.k = card; $('#rq-main').innerHTML = card; }
   $('#rq-all').hidden = !pass.length; $('#rq-all').textContent = `Accept ${pass.length} ${words.length === 1 ? words[0].toLowerCase() : 'passed'}`;
 }
-function openReview(on = !rqWant) { rqWant = on; rqAway = false; if (on && mode) closePop(true); renderAcc(); }
+function openReview(on = !rqWant) { rqWant = on; rqAway = false; if (on && histOpen) { histOpen = false; $('#hist').classList.remove('on'); $('#file').setAttribute('aria-expanded', false); } if (on && mode) closePop(true); renderAcc(); }
 function rqStep(d) {          // J / K walk the whole list, open results first, then decided ones
   const list = [...old.filter(o => !o.state), ...old.filter(o => o.state)], i = list.indexOf(rqCur);
   rqCur = list[(i + d + list.length) % list.length] || null; renderAcc();
