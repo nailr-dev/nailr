@@ -859,11 +859,13 @@ test('runtime: a password in a Rails, PHP, multipart or bracketed JSON login bod
     '------B\r\nContent-Disposition: form-data; name="email"\r\n\r\na@b.com\r\n------B\r\nContent-Disposition: form-data; name="user[password]"\r\n\r\nhunter2\r\n------B--',
     '{"user[password]":"hunter2","email":"a@b.com"}',
     'pwd=hunter2&name=bob',
+    `user[password_confirmation_${'x'.repeat(80)}]=hunter2&name=bob`,   // a key longer than any fixed bound
+    `name=bob&${'y'.repeat(200)}_token=hunter2`,
   ];
   for (const b of bodies) { const out = C.redact(b); assert.ok(!out.includes('hunter2'), `hunter2 survived in ${JSON.stringify(out)}`); assert.ok(out.includes('a@b.com') || out.includes('a%40b.com') || out.includes('name=bob'), `ordinary fields are kept: ${out}`); }
   assert.equal(C.cleanUrl('http://localhost/login?pwd=hunter2&next=%2F'), 'http://localhost/login?pwd=redacted&next=%2F');
   // A page can log any text. One long run of secret words took 18s and blocked the server, the capture time limit included.
-  const t0 = performance.now(); C.redact('token'.repeat(1000)); C.redact('name="password'.repeat(300));
+  const t0 = performance.now(); C.redact('token'.repeat(1000)); C.redact('password'.repeat(1000) + '=x'); C.redact('name="password'.repeat(300));
   assert.ok(performance.now() - t0 < 1000, `redact took ${Math.round(performance.now() - t0)}ms on a run of secret words`);
 });
 test('results: each last-round pin gets the review queue\'s word, a contradicted claim is listed, drift is counted by kind', () => {
