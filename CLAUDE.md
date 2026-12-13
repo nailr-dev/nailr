@@ -105,6 +105,8 @@ Source: `taste/hex-composio` and the user's Composio refs. Every UI change in `u
 
 - 2026-12-14 · Claude Opus 5.5 · New mark at the user's pick, after about 60 options over nine rounds: a lowercase n whose left stem is a nail. The user rejected the Pure Flush mark ("a sideways T"), an uppercase N with a nail leg, a head plate across the top ("looks like a T"), a round point ("a bullet") and the blue block. Option 7 won: a raised head with a short left overhang, a sharp point on the baseline, and a pale plane with an inset white line, from the HEX/Composio planes. The geometry moved from a pixel map to vectors in `lib/mark.js`; only the terminal banner stays pixel. Paper points in cobalt, because a white point vanished on light. Rollback: `git revert HEAD`.
 
+- 2026-12-14 · Gemini 4 Neon + Claude Opus 5.5 · Launch prep items 3 to 5 (PR #7). `engines.node` went from `>=24` to `>=20`, because only the declared engines of `@json-render/tui` and `tui` asked for 24 and npm only warns on them. CI became a 3 OS x Node 20/22/24 matrix with `fail-fast: false`, so each cell shows its real status, and it now runs `tui --spec`. README pictures use raw GitHub URLs, because `docs/img/` is not in the npm package. The matrix found five test faults on Windows, all fixed in `bench/run.js` only: an 8.3 temp path (`RUNNER~1`), a cwd still locked by a child, a POSIX mode check, a `startsWith('/')` path check, and a 15s start limit. Still failing, not fixed: (1) Windows `captureLive` gets "Target page, context or browser has been closed" for a locked profile, not the `--fresh-profile` message (a `lib/capture.js` change, untested on Windows). (2) `bench/motion.js` Send samples too few lit frames on macOS runners. (3) Timing flakes in `closing one of two tabs` and in motion `Agent asks` and `Round lands` (`Your unsent notes are back.`) on Ubuntu, and `ECONNRESET` in the server test on Windows. Windows and macOS cells are `continue-on-error` and still show as failed jobs. Ubuntu stays blocking. Rollback: `git revert` the PR #7 merge commit.
+
 ## VERIFY
 - `npm ci --dry-run` -> exits 0 (lockfile in sync).
 - `node pin.js doctor --json` -> exits 0 with browser, 2 skins, and TUI status.
@@ -126,14 +128,14 @@ Name (blocks everything that has the name in it)
 
 Engine
 - [x] The 5 open bugs from the old `bench/open-bugs.js` are fixed (2026-12-13, branch `fix-open-bugs`).
-- [ ] Merge `v1.0.5a-engine-mcp` and its bug fixes into `maahir`, then `main`, with every VERIFY check green.
-- [ ] Lower `engines.node` to `>=20`. On 2026-12-13, `pin doctor` and `npm test` (59/59, with the TUI test) passed on Node 20.20 and 22.24. The `>=24` comes from the declared engines of `@json-render/tui` and `tui`, not from our code. Check `pin tui` by hand on Node 20 before you change it.
-- [ ] CI runs Node 20, 22 and 24 on macOS, Linux and Windows.
+- [x] Merge `v1.0.5a-engine-mcp` and its bug fixes into `maahir`, then `main`, with every VERIFY check green (2026-12-14: `maahir` is 0 commits ahead of `origin/main`).
+- [x] Lower `engines.node` to `>=20` (2026-12-14, PR #7: CI ran `npm ci`, `doctor --json`, `tui --spec` and `npm test` on Node 20.20.2 and 22.23.5; `npm ci` only warns `EBADENGINE`. Interactive `pin tui` on Node 20 was not run by hand). On 2026-12-13, `pin doctor` and `npm test` (59/59, with the TUI test) passed on Node 20.20 and 22.24. The `>=24` comes from the declared engines of `@json-render/tui` and `tui`, not from our code. Check `pin tui` by hand on Node 20 before you change it.
+- [x] CI runs Node 20, 22 and 24 on macOS, Linux and Windows (2026-12-14, PR #7). It is not green yet: see the DECISIONS entry of 2026-12-14 for the failing tests.
 - [ ] A real `claude -p` round, end to end, from `npx` on a clean machine with no clone of this repo.
 
 Package
 - [x] Add `files` to `package.json` (2026-12-13: 35 files, 288 kB). Today `npm pack` ships 67 files (626 kB), with `bench/`, `docs/img/`, `.claude/`, `.github/` and `CLAUDE.md`. Ship `pin.js`, `lib/`, `ui.html`, `fonts/`, `skins/`, `brand/`, `macros.json`, `examples/`, README, LICENSE.
-- [ ] README pictures use absolute GitHub URLs, so they show on npmjs.com when `docs/img/` is not in the package.
+- [ ] README pictures use absolute GitHub URLs, so they show on npmjs.com when `docs/img/` is not in the package. (2026-12-14, PR #7: the URLs point at `raw.githubusercontent.com/meeingtd/pin-quiver/main/`. Not checked: the repo is private, so they 404 outside it. Tick after the repo is public, and change them if it is renamed.)
 - [x] `npm pack --dry-run` lists only those files. `npx nailr doctor` passes from an empty folder with a clean `HOME` (2026-12-13, macOS). Not yet on Linux or Windows.
 - [x] Version `1.1.0` and its CHANGELOG entry (2026-12-13, the user's pick: it follows Julian's 1.0.5a/b numbering).
 
