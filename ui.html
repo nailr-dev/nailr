@@ -840,6 +840,7 @@ body.rq-on .pin-reply { display:none; }        /* the review queue shows the rep
       <button class="cell" id="t-wipe" style="--c:var(--cyan)" aria-pressed="false" title="Compare against last round (W · Hold Space to blink · X for diff)" hidden><i class="sq"></i>Wipe</button>
       <input class="cell wide" id="t-zoom" style="--c:var(--ink)" value="100%" inputmode="numeric" spellcheck="false" autocomplete="off" aria-label="Zoom percent" title="Zoom · Drag left or right, or click to type · Double-click for 100%">
       <button class="cell wide ico" id="t-keys" style="--c:var(--cyan)" aria-expanded="false" title="Keyboard shortcuts (?)">?</button>
+      <button class="cell" id="t-review" style="--c:var(--keep)" aria-expanded="false" title="Results to review (Q)" hidden><i class="sq"></i>Review <b id="rv-count">00</b></button>
       <button class="cell" id="t-share" style="--c:var(--cyan)" aria-expanded="false" title="Review file: one HTML file to share (E)"><i class="sq"></i>Share</button>
       <button class="cell" id="t-notes" style="--c:var(--ink)" aria-pressed="false" title="All notes (N)"><span class="mat" id="n-mx"><s></s></span>Notes <b id="n-count">00</b></button>
       <button class="btn" id="send" disabled>Send</button>
@@ -1154,10 +1155,7 @@ function renderHist() {
   }
   B.innerHTML = html;
 }
-$('#file').onclick = () => {          // a lit mark opens the review queue; otherwise the button opens round history
-  if ($('#file').classList.contains('lit') && !rqOpen) { rqShut = false; renderAcc(); if (rqOpen) return; }
-  toggleHist();
-};
+$('#file').onclick = () => toggleHist();   // one job: round history. The queue has its own button (#t-review).
 $('#h-close').onclick = () => toggleHist(false);
 $('#h-body').onclick = e => {
   const act = e.target.closest('[data-hact]');
@@ -1349,16 +1347,19 @@ function drawWires() {
   if (!active || !active.marker?.isConnected) { wireKey = ''; return; }
   const svg = wireSvgs[active.page], sheet = sheets[active.page];
   if (!svg || !sheet) return;
-  const sr = sheet.getBoundingClientRect(), mr = active.marker.getBoundingClientRect();
-  if (!sr.width || !sr.height) return;
-  const col = live(active) ? `var(--${active.kind})` : (active.keepBroken ? 'var(--alarm)' : 'var(--cyan)');
+  const sb = sheet.getBoundingClientRect(), mr = active.marker.getBoundingClientRect();
+  if (!sb.width || !sb.height) return;
+  // The cable layer draws in the sheet's own units. When a docked panel shrinks the page (makeRoom), screen
+  // pixels and sheet units differ by that scale, so every screen rect is divided by it.
+  const zk = sb.width / (sheet.offsetWidth || sb.width), sr = { left:sb.left, top:sb.top, width:sb.width / zk, height:sb.height / zk };
+  const col = active.keepBroken ? 'var(--alarm)' : `var(--${active.kind})`;
   svg.style.setProperty('--c', col);
   const grp = packOf(active), tgs = grp ? [grp] : [active, ...active.extra].map(t => spotAt(active.page, t) || t);
   const pts = tgs.map(b => ({ x:(b.x + (b.w || 0) / 2) * sr.width, y:(b.y + (b.h || 0) / 2) * sr.height }));
   const pop = $('#pop'), pr = pop.getBoundingClientRect();
-  let docked = active === current && live(active) && mode === 'pin' && !pop.hidden && !narrow.matches && pr.width > 0;
+  let docked = active === current && mode === 'pin' && !pop.hidden && !narrow.matches && pr.width > 0;
   if (grp && !docked) { wireKey = ''; return; }                          // a packed group wears its badge beside it: no cable needed
-  const box = { l: pr.left - sr.left, t: pr.top - sr.top, r: pr.right - sr.left, b: pr.bottom - sr.top };
+  const box = { l:(pr.left - sr.left) / zk, t:(pr.top - sr.top) / zk, r:(pr.right - sr.left) / zk, b:(pr.bottom - sr.top) / zk };
   const cen = { x: pts.reduce((a, p) => a + p.x, 0) / pts.length, y: pts.reduce((a, p) => a + p.y, 0) / pts.length };
   const q = { x: Math.min(box.r, Math.max(box.l, cen.x)), y: Math.min(box.b, Math.max(box.t, cen.y)) };
   if (docked && q.x === cen.x && q.y === cen.y) docked = false;          // targets sit under the card: fall back to the badge
@@ -1385,7 +1386,7 @@ function drawWires() {
                 : { x: mid(gc, box.l + 18 + half, box.r - 18 - half) + off, y: n.y > 0 ? box.b : box.t };
       port = `<rect class="w-port" x="${f(o.x - 3.5)}" y="${f(o.y - 3.5)}" width="7" height="7"/>`;
     } else {
-      o = { x: mr.left - sr.left + mr.width / 2, y: mr.top - sr.top + mr.height / 2 };
+      o = { x:(mr.left - sr.left + mr.width / 2) / zk, y:(mr.top - sr.top + mr.height / 2) / zk };
       const dx = t.x - o.x, dy = t.y - o.y, l = Math.hypot(dx, dy);
       if (l < 14) return;
       n = Math.abs(dx) > Math.abs(dy) ? { x:Math.sign(dx), y:0 } : { x:0, y:Math.sign(dy) };
@@ -1396,7 +1397,7 @@ function drawWires() {
       + `<path class="w-pulse" data-l="24" stroke-width="3.6" d="${k.d}"/><path class="w-pulse" data-l="12" stroke-width="3.6" d="${k.d}"/>`
       + `${port}<rect class="w-end" x="${f(e.x - 3.5)}" y="${f(e.y - 3.5)}" width="7" height="7"/><rect class="w-hole" x="${f(e.x - 1.5)}" y="${f(e.y - 1.5)}" width="3" height="3"/>`;
   });
-  const key = `${pins.indexOf(active)}:${active.kind}:${pts.length}:${docked}:${!!grp}`;
+  const key = `${live(active) ? pins.indexOf(active) : 'o' + old.indexOf(active)}:${active.kind}:${pts.length}:${docked}:${!!grp}`;
   svg.classList.toggle('still', key === wireKey);                        // redraws on scroll or drag must not replay the draw-in
   wireKey = key;
   svg.innerHTML = out;
@@ -1579,12 +1580,12 @@ function markLit(on) {       // the top-bar mark: lit only while measured result
   const f = $('#file'); if (f.classList.contains('lit') === on) return;
   f.classList.toggle('lit', on);
   if (on) { f.classList.add('fire'); setTimeout(() => f.classList.remove('fire'), 900); }
-  f.title = on ? 'Results wait: open the review queue (Q). Round history: H' : 'Round history (H)';
 }
 function renderAcc() {        // controls() calls this on every change
   const open = old.filter(o => !o.state), want = open.length > 0 && !sent && !sending && !landing && !rqShut && !shareOpen && !agentOpen && !using && !demo && !(mode && live(current));
   toggleQueue(want);
   markLit(open.length > 0 && !landing);
+  $('#t-review').hidden = !open.length || demo; $('#rv-count').textContent = two(open.length); $('#t-review').setAttribute('aria-expanded', rqOpen);
   if (!rqOpen) return;
   if (!rqCur || rqCur.state) rqCur = open[0];
   const list = rqList(), left = open.length, pass = passedPins(), words = [...new Set(pass.map(verdictOf))];
@@ -2165,6 +2166,7 @@ $('#t-radar').onclick = () => setRadar(!$('#paper').classList.contains('radar-on
 $('#t-lint').onclick = () => setLint(!$('#paper').classList.contains('lint-on'));
 $('#t-wipe').onclick = () => setWipe(!wipe);
 $('#t-notes').onclick = () => openList();
+$('#t-review').onclick = () => { rqShut = rqOpen; renderAcc(); };
 $('#t-keys').onclick = () => toggleKeys();
 $('#k-close').onclick = () => toggleKeys(false);
 $('#top').addEventListener('click', e => { const b = e.detail && e.target.closest('button'); if (b) b.blur(); });
