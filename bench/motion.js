@@ -341,7 +341,7 @@ const settled = pg => pg.waitForFunction(() => !document.querySelector('#status 
       return 'answer printed to the agent';
     });
 
-    await check('Round lands · beams sweep down, frames are drawn, badges carry a measured result', async () => {
+    await check('Round lands · the sweep line runs down, frames are drawn, badges carry a measured result', async () => {
       fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('<p id="p">', '<p id="p">In short: '));
       const run = path.join(tmp, '.nailr', fs.readdirSync(path.join(tmp, '.nailr')).find(f => /^report\.html-/.test(f)));
       fs.writeFileSync(path.join(run, 'replies.json'), JSON.stringify({ 1: { reply: 'Shortened the intro.', changes: { text: 'In short' } }, 2: { reply: 'Calmed the bar.', changes: { color: ['#ff0000', '#123456'] } }, 3: 'It has no data for Q1.' }));
@@ -352,7 +352,9 @@ const settled = pg => pg.waitForFunction(() => !document.querySelector('#status 
       const ly = f.map(x => x.ly);
       assert.ok(Math.max(...ly) > 300, `the sweep line reached only ${Math.max(...ly)}px`);
       assert.ok(ly.every((v, i) => !i || v >= ly[i - 1] || v === 0), 'the sweep line went backwards');
-      assert.ok(f.filter(x => x.lit > 500).length >= 5, 'the sweep beams were not drawn');
+      // The sweep is one 1px line at half resolution (about 450 to 700 lit cells), drawn for 750ms: a slow runner may draw only a few frames of it.
+      const drawn = f.filter(x => x.lit > 100).length;
+      assert.ok(drawn >= 3, `the sweep line was drawn on ${drawn} of ${f.length} frames (lit: ${f.map(x => x.lit).slice(0, 40).join(' ')})`);
       assert.ok(Math.max(...f.map(x => x.hit)) >= 2, 'frames were not drawn as the sweep passed');
       await pg.waitForFunction(() => !document.querySelector('#paper').classList.contains('landing'), null, { timeout: 8000 }); await lap(pg, 'land'); await sleep(200); await shot(pg, 'landed');
       const g = await pg.evaluate(() => ({ round: document.querySelector('#round').textContent, badges: [...document.querySelectorAll('.pin.old')].map(n => n.textContent), status: document.querySelector('#status').textContent,
