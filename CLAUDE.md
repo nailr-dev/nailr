@@ -34,6 +34,7 @@
   - Step rows in the live card are tracked by their text (`flowSeen` is a Set), so a new step always gets its slab.
   - Badges never cover the pinned element. `badgeSpot` tries six spots around the box and takes the one that covers the least of the other elements (`coverOf`).
 - `bench/`: `motion.js` (plays the three moments, an agent question, the review queue, the review file, the late landing, the agent panel with a stand-in `claude`, and reduced motion on the real server, and samples frames; `--frames=<dir>` saves PNGs), `run.js` (43 deterministic unit/engine/config/plugin/TUI/server tests), `perf.js` (cold vs warm capture, PNG decode, and radar throughput benchmarks), `launch-qa.js` (5-persona automated Playwright QA, WCAG a11y, reduced-motion, XSS/auth/traversal security, and secret preflight).
+- `site/`: the static landing page. `index.html` is the only page; `build.js` copies `ui.html` (as `demo/index.html`), `fonts/`, `skins/`, three `brand/` files and `docs/img/` into it (gitignored), so `site/` deploys as one folder and Demo Mode on the site is always this commit's `ui.html`. The demo iframe loads only on a click, and the theme switch writes `pq.skin`, so the demo opens in the page's theme. Not in the npm package.
 - `README.md`, `LICENSE` (MIT), `CONTRIBUTING.md`, `.github/workflows/ci.yml`: open-source docs, contributor guide, and CI.
 
 ## CONSTRAINTS
@@ -104,6 +105,7 @@ Source: `taste/hex-composio` and the user's Composio refs. Every UI change in `u
 - 2026-12-14 · Claude Opus 5.5 · The user said the review queue was hard to read, could not go back to older results, did not match the UI and made the app slower. From a prototype with three options (in place, tray, review view), the user picked the review view plus a "Show on page" step. The queue is now its own screen: no page shrink and no redraw of the scaled page, one large before/after wipe, decided results stay in the list with Undo, `V` shows the result on the page. Removed: the dashed carry box (now a button), struck-through rows, the floating `Esc`. Found on the way: at 390px the top bar was 519px wide, so Send was off screen on a phone (before this change too). On a phone the bar now drops the file name, the beam strip, Wipe and the notes cells, and Review and Notes show only their square and count. Also found: `bench/launch-qa.js` ran its server with the user's real HOME, so a persona that switched the theme wrote `alabaster` into the user's own prefs. It now runs in a throwaway HOME, like `bench/motion.js`. Not done: the review view in Demo Mode, because demo results carry no evidence. Rollback: `git revert HEAD`.
 
 - 2026-12-14 · Claude Opus 5.5 · New mark at the user's pick, after about 60 options over nine rounds: a lowercase n whose left stem is a nail. The user rejected the Pure Flush mark ("a sideways T"), an uppercase N with a nail leg, a head plate across the top ("looks like a T"), a round point ("a bullet") and the blue block. Option 7 won: a raised head with a short left overhang, a sharp point on the baseline, and a pale plane with an inset white line, from the HEX/Composio planes. The geometry moved from a pixel map to vectors in `lib/mark.js`; only the terminal banner stays pixel. Paper points in cobalt, because a white point vanished on light. Rollback: `git revert HEAD`.
+- 2026-12-14 · Gemini 4 Neon + Claude Opus 5.5 · The V1 landing page, in `site/`. It is built from Nailr's own parts and tokens (the two skins, the two fonts, plain-text actions, recess fields with a hairline), because the site has to look like the tool it sells. The headline is the one sentence, so the page states what Nailr is before anything else. Demo Mode runs the real `ui.html` in an iframe, but only after a click: it plays the round landing and takes the keyboard, and the reader acts first. Build copies are gitignored, so `ui.html` stays the only source and the site cannot drift from it. No rough options round ran, because the brief named the parts. The README and `package.json` now open with the same sentence. Rollback: `git revert HEAD`.
 
 ## VERIFY
 - `npm ci --dry-run` -> exits 0 (lockfile in sync).
@@ -114,6 +116,7 @@ Source: `taste/hex-composio` and the user's Composio refs. Every UI change in `u
 - `npm run motion` (`node bench/motion.js`) -> `12/12 passed, 0 failed` in about 70s.
 - `ui.html` opened from disk (no `?t=`) -> Demo Mode on Round 2 with zero console errors.
 - `npm pack`, then `npx --package=<tgz> nailr doctor` from an empty folder with a clean `HOME` -> exits 0 with the TUI ready. A `/save` from that install writes `.nailr/<name>-<date>/notes.md`.
+- `node site/build.js`, then serve `site/` -> the page and `demo/` load with zero console errors, no overflow at 390px, and Copy and the theme switch work.
 - `node brand/build.js` -> changes no file (every copy of the mark matches `lib/mark.js`). `npm test` checks the viewBox in `ui.html`, the mark and lockup SVGs, and that `#mark` and the favicon in `ui.html` match `live()` and `favicon()`.
 
 ## V1 LAUNCH
@@ -142,8 +145,8 @@ Agent side
 - [ ] One page of MCP setup for other agents.
 
 Website
-- [ ] A static landing page: the install line, a short demo video, and Demo Mode embedded (it runs with no server).
-- [ ] The same one sentence on the site, README, npm and GitHub, so search and answer engines learn the name ("<name> is a visual review loop for AI coding agents").
+- [x] A static landing page: the install line, a short demo video, and Demo Mode embedded (it runs with no server). (2026-12-14, `site/`: Demo Mode is live in the page, the video slot is a marked comment in `site/index.html` until a video exists. Checked in headless Chromium at 1440 and 390.)
+- [ ] The same one sentence on the site, README, npm and GitHub, so search and answer engines learn the name ("<name> is a visual review loop for AI coding agents"). Site, README and `package.json` done 2026-12-14. GitHub's About text still reads otherwise: `gh repo edit nailr-dev/nailr --description "Nailr is a visual review loop for AI coding agents."` (needs repo admin).
 
 Release
 - [ ] Security review of the full diff since `0.3.0`, and `secret-preflight` on the package.

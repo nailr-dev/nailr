@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nailr: a visual review loop for AI coding agents</title>
+<meta name="description" content="Nailr is a visual review loop for AI coding agents.">
+<meta property="og:title" content="Nailr">
+<meta property="og:description" content="Nailr is a visual review loop for AI coding agents.">
+<link rel="icon" type="image/svg+xml" href="brand/favicon.svg">
+<!-- Theme tokens are Nailr's own skins, copied by site/build.js. Paper is chosen before first paint. -->
+<link id="skin" rel="stylesheet" href="demo/skins/default.css">
+<script>try { if (localStorage.getItem('pq.skin') === 'alabaster') { document.getElementById('skin').href = 'demo/skins/alabaster.css'; document.documentElement.classList.add('light'); } } catch {}</script>
+<style>
+@font-face { font-family:"Hubot Sans"; font-weight:400 700; font-display:swap; src:url(demo/fonts/hubot-sans-latin-var.woff2) format("woff2"); }
+@font-face { font-family:"Geist Mono"; font-weight:400 600; font-display:swap; src:url(demo/fonts/geist-mono-latin-var.woff2) format("woff2"); }
+:root { --ease:cubic-bezier(.23,1,.32,1); --sans:"Hubot Sans", system-ui, sans-serif; --mono:"Geist Mono", ui-monospace, monospace; color-scheme:dark; }
+:root.light { color-scheme:light; }
+* { box-sizing:border-box; }
+html { background:var(--paper); scrollbar-width:none; }
+html::-webkit-scrollbar { display:none; }
+body { margin:0; background:var(--paper); color:var(--ink); font:450 15px/1.55 var(--sans); -webkit-font-smoothing:antialiased; }
+a { color:inherit; }
+code, .cmd { font-family:var(--mono); }
+:focus-visible { outline:1px solid var(--cyan); outline-offset:2px; }
+
+.wrap { width:100%; max-width:1216px; margin:0 auto; padding:0 24px; }
+header .wrap { height:72px; display:flex; align-items:center; gap:24px; }
+.lockup { display:block; height:28px; width:auto; }
+.lockup.p, .light .lockup.o { display:none; }
+.light .lockup.p { display:block; }
+header nav { margin-left:auto; display:flex; align-items:center; gap:24px; }
+
+/* Actions are plain text, as in the workbench: one weight, cyan on hover. */
+.act { appearance:none; background:none; border:0; padding:0; margin:0; color:var(--ink-2); font:600 12.5px/1 var(--sans); text-decoration:none; cursor:pointer; display:inline-flex; align-items:center; gap:8px; transition:color 200ms var(--ease); }
+.act:hover { color:var(--cyan); }
+.act.done { color:var(--keep); }
+.sq { width:7px; height:7px; background:var(--paper); box-shadow:inset 0 0 0 1px var(--line); }
+
+main section { padding-top:96px; }
+.hero { padding-top:72px; max-width:880px; }
+h1 { font:600 48px/1.08 var(--sans); margin:0; letter-spacing:0; text-wrap:balance; }
+h2 { font:600 17px/1.25 var(--sans); margin:0; }
+h3 { font:600 17px/1.25 var(--sans); margin:0; }
+p { margin:0; }
+.deck { margin-top:24px; font-size:17px; line-height:1.5; color:var(--ink-2); max-width:640px; }
+.lead { margin-top:8px; color:var(--ink-2); max-width:640px; }
+.note { margin-top:12px; font-size:12.5px; color:var(--ink-3); }
+.note code { font-size:12.5px; color:var(--ink-2); }
+
+.cmds { margin-top:24px; display:grid; gap:4px; max-width:640px; }
+.cmd { display:flex; align-items:center; gap:16px; min-height:48px; padding:0 16px; background:var(--recess); box-shadow:inset 0 0 0 1px var(--hair); border-radius:2px; font-size:15px; }
+.cmd code { flex:1 1 auto; min-width:0; overflow-wrap:anywhere; }
+.cmd .for { font:450 12.5px/1 var(--sans); color:var(--ink-3); white-space:nowrap; }
+.cmd .act { flex:none; min-width:52px; justify-content:flex-end; }
+
+.head { display:flex; align-items:baseline; gap:24px; }
+.head .act { margin-left:auto; }
+
+/* The live demo: a still cover until the reader asks for it, so nothing moves or takes focus first. */
+.stage { position:relative; margin-top:24px; aspect-ratio:1440 / 860; min-height:560px; background:var(--desk); box-shadow:var(--sheet-shadow); overflow:hidden; }
+.stage iframe { position:absolute; inset:0; width:100%; height:100%; border:0; display:block; background:var(--desk); }
+.cover { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; padding:24px; text-align:center; background:var(--desk); }
+.cover .act { font-size:15px; color:var(--ink); }
+.cover .act:hover { color:var(--cyan); }
+.cover p { font-size:12.5px; color:var(--ink-3); max-width:360px; }
+
+.steps { margin-top:24px; display:grid; gap:48px; }
+.step { display:grid; grid-template-columns:minmax(0, 4fr) minmax(0, 8fr); gap:48px; align-items:start; margin:0; }
+.step figcaption p { margin-top:8px; color:var(--ink-2); }
+.step img { display:block; width:100%; height:auto; aspect-ratio:1440 / 860; box-shadow:var(--sheet-shadow); }
+
+footer { padding:96px 0 48px; font-size:12.5px; color:var(--ink-3); }
+footer .wrap { display:flex; flex-wrap:wrap; gap:8px 24px; }
+
+@media (max-width: 760px) {
+  header .wrap { height:64px; }
+  .lockup { height:24px; }
+  .hero { padding-top:48px; }
+  h1 { font-size:34px; }
+  main section { padding-top:72px; }
+  .cmd { font-size:12.5px; gap:12px; padding:12px; }
+  .cmd .for { display:none; }
+  .stage { aspect-ratio:auto; height:64svh; min-height:480px; }
+  .step { grid-template-columns:1fr; gap:16px; }
+  .steps { gap:48px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition:none !important; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <a href="./" aria-label="Nailr home">
+      <img class="lockup o" src="brand/lockup-obsidian.svg" alt="Nailr" width="105" height="28" loading="lazy">
+      <img class="lockup p" src="brand/lockup-paper.svg" alt="Nailr" width="105" height="28" loading="lazy">
+    </a>
+    <nav>
+      <button class="act" id="theme" type="button" aria-label="Switch theme"><span class="sq" id="theme-sq"></span><span id="theme-lab">Obsidian</span></button>
+      <a class="act" href="https://github.com/nailr-dev/nailr">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="hero">
+    <h1>Nailr is a visual review loop for AI coding agents.</h1>
+    <p class="deck">Point at what is wrong on a rendered page and write one short note. Your agent gets each note with its element, style and source, and the next round shows how every pin measured. It runs on your machine with your own browser and agent, and your app's source never needs a change.</p>
+    <div class="cmds">
+      <div class="cmd"><code>npx nailr http://localhost:3000</code><span class="for">A dev server</span><button class="act" type="button" data-copy="npx nailr http://localhost:3000">Copy</button></div>
+      <div class="cmd"><code>npx nailr page.html</code><span class="for">A file</span><button class="act" type="button" data-copy="npx nailr page.html">Copy</button></div>
+    </div>
+    <p class="note">You need Node and Chrome, Edge or Brave. <code>npx nailr doctor</code> checks both.</p>
+  </section>
+
+  <section id="demo" aria-labelledby="demo-h">
+    <div class="head">
+      <h2 id="demo-h">Try the workbench</h2>
+      <button class="act" id="full" type="button">Open full screen</button>
+    </div>
+    <p class="lead">This is Nailr's own review tab in Demo Mode on Round 2. It runs in your browser with no server, so click anywhere on the page to pin it.</p>
+    <div class="stage" id="stage">
+      <div class="cover" id="cover">
+        <button class="act" id="load" type="button">Load the demo</button>
+        <p>Keys go to the demo while you use it. Click outside it to give them back to this page.</p>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="loop-h">
+    <h2 id="loop-h">One round of the loop</h2>
+    <!-- Demo video slot. When a short video exists, put it in site/media/ and add this as the first item of .steps:
+         <figure class="step"><figcaption><h3>See one round</h3><p>One sentence on what the video shows.</p></figcaption>
+         <video src="media/demo.mp4" poster="img/cables.png" controls muted playsinline preload="none"></video></figure>
+         Give the video the same rule as .step img (width 100%, the sheet shadow). -->
+    <div class="steps">
+      <figure class="step">
+        <figcaption><h3>Pin what is wrong</h3><p>Click an element and write a Fix, Explain or Keep note. Shift+Click adds more targets to one note, and each one plugs into its own port on the card.</p></figcaption>
+        <img src="img/cables.png" alt="A Fix note with three targets, each cable on its own port of the note card" width="1440" height="860" loading="lazy">
+      </figure>
+      <figure class="step">
+        <figcaption><h3>The agent works where you can see it</h3><p>Press Send. The agent reads the notes, streams its steps into the tab, and lights only the pin it says it is working on.</p></figcaption>
+        <img src="img/working.png" alt="The working card docked under the agent companion while the page makes room" width="1440" height="860" loading="lazy">
+      </figure>
+      <figure class="step">
+        <figcaption><h3>The round lands with measured results</h3><p>Nailr captures the page again and measures every earlier pin as FIXED, ANSWERED, HELD, BROKEN or UNCHANGED. A Keep that changed is flagged, never accepted on its text alone.</p></figcaption>
+        <img src="img/round-lands.png" alt="The next round with a measured result on each earlier pin" width="1440" height="860" loading="lazy">
+      </figure>
+    </div>
+  </section>
+
+  <section aria-labelledby="mcp-h">
+    <h2 id="mcp-h">Connect your coding agent</h2>
+    <p class="lead"><code>nailr mcp</code> runs Nailr as an MCP server, so Claude Code, Cursor, Codex or any other MCP client runs the loop with tools. It has no extra dependencies.</p>
+    <div class="cmds">
+      <div class="cmd"><code>claude mcp add nailr -- npx -y nailr mcp</code><button class="act" type="button" data-copy="claude mcp add nailr -- npx -y nailr mcp">Copy</button></div>
+    </div>
+    <p class="note">The <code>.mcp.json</code> form, the five tools and the Claude Code skill are on <a href="https://github.com/nailr-dev/nailr">GitHub</a>.</p>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap"><span>Nailr is open source under the MIT licence.</span><a href="https://github.com/nailr-dev/nailr">github.com/nailr-dev/nailr</a></div>
+</footer>
+
+<script>
+const $ = s => document.querySelector(s);
+
+// Copy: the clipboard API needs a secure page; a hidden text field covers file:// and plain http.
+function copy(text) {
+  if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
+  const t = document.createElement('textarea');
+  t.value = text; t.setAttribute('readonly', ''); t.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+  document.body.append(t); t.select();
+  const ok = document.execCommand('copy'); t.remove();
+  return ok ? Promise.resolve() : Promise.reject(new Error('copy refused'));
+}
+for (const b of document.querySelectorAll('[data-copy]')) {
+  b.onclick = () => copy(b.dataset.copy).then(() => {
+    b.textContent = 'Copied'; b.classList.add('done');
+    clearTimeout(b.timer); b.timer = setTimeout(() => { b.textContent = 'Copy'; b.classList.remove('done'); }, 1600);
+  }, () => { b.textContent = 'Select it'; });
+}
+
+// Theme: the same two skins and the same storage key as the workbench, so the demo opens in the page's theme.
+const SKINS = { default: { label: 'Obsidian', next: 'alabaster', light: false }, alabaster: { label: 'Paper', next: 'default', light: true } };
+let skin = document.documentElement.classList.contains('light') ? 'alabaster' : 'default';
+function useSkin(name) {
+  skin = name;
+  $('#skin').href = `demo/skins/${name}.css`;
+  document.documentElement.classList.toggle('light', SKINS[name].light);
+  $('#theme-lab').textContent = SKINS[name].label;
+  $('#theme').setAttribute('aria-label', `Theme: ${SKINS[name].label}. Switch to ${SKINS[SKINS[name].next].label}`);
+  try { localStorage.setItem('pq.skin', name); } catch {}
+  try { frame?.contentWindow?.useSkin?.(name); } catch {}
+}
+$('#theme').onclick = () => useSkin(SKINS[skin].next);
+$('#theme-lab').textContent = SKINS[skin].label;
+
+// Demo Mode: loads only when asked, so nothing moves or takes the wheel before the reader acts.
+let frame = null;
+function loadDemo() {
+  if (frame) return frame;
+  frame = document.createElement('iframe');
+  frame.src = 'demo/';
+  frame.title = 'Nailr Demo Mode on Round 2';
+  frame.setAttribute('allowfullscreen', '');
+  frame.onload = () => { $('#cover').remove(); frame.focus({ preventScroll: true }); };
+  $('#stage').prepend(frame);
+  return frame;
+}
+$('#load').onclick = () => loadDemo();
+$('#full').onclick = () => {
+  const f = loadDemo();
+  if (document.fullscreenEnabled && f.requestFullscreen) f.requestFullscreen().catch(() => open('demo/', '_blank', 'noopener'));
+  else open('demo/', '_blank', 'noopener');
+};
+</script>
+</body>
+</html>
