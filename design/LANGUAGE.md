@@ -63,6 +63,17 @@ Both built-in skins (`skins/default.css` Obsidian and `skins/alabaster.css` Stud
 | `--shadow-pop` | Elevation shadow on floating panels |
 | `--sheet-shadow` | Edge ring and drop shadow on the reviewed page sheet |
 
+### Colour planes (B+, grainy and slightly glowy)
+Coloured light gets one material: a spectral gradient with a fine monochrome film grain on top. These tokens live in `ui.html` `:root`, not in `skins/*.css`, because both skins share them (Paper only swaps `--g-cta` on `html.light`).
+
+| Token | Job |
+| --- | --- |
+| `--grain-rich` | `feTurbulence` monochrome grain (128px tile, `overlay` blend) over every colour plane and the beam |
+| `--g-fix`, `--g-ask`, `--g-keep`, `--g-cyan`, `--g-drift`, `--g-alarm` | `122deg` kind gradient (deep, base, pale) for `.bd`. `--g` follows `--c` where the kind colour is set (`--checks` maps to `--g-ask`). |
+| `--g-cta` | `#send` gradient: cyan on Obsidian, dark ink (`#0B0E14 -> #1D4A6E`) on Paper |
+
+A plane has three layers: grain over gradient, a `1px` inner rim plus a soft inner top light, and one tight `12px` backlit bloom at `34%` of `--c` (Paper: `0 2px 8px` at `24%`). Matte surfaces (panels, rows, tags, text) never get the grain, the gradient or the bloom.
+
 ### Corners
 Three radii only. No `3px`, `4px`, `8px`, or `50%` circles.
 
@@ -105,8 +116,8 @@ Every surface in `ui.html` is built exclusively from these parts. Each part has 
 - **Don'ts:** Never wrap rows in rounded boxes or cards. Never use dashed borders between rows.
 
 ### Badge (`.bd`)
-- **Anatomy:** Pin identifier (`01`, `R1·1`), `10.5px` mono `600`, `--pin-ink` on `--c` (pin kind colour), `padding: 3px 4px`, `2px` radius.
-- **States:** Static on panels; on the page sheet, positioned outside the element (`badgeSpot`) so it never covers target pixels.
+- **Anatomy:** Pin identifier (`01`, `R1·1`), `10.5px` mono `600`, `#000` ink on both skins, `padding: 3px 4px`, `2px` radius. Fill is a B+ colour plane: `--grain-rich` over the kind gradient `--g` (default `--g-fix`), inner rim, `12px` bloom in `--c`.
+- **States:** Static on panels (the bloom is the plane's material, not a live state); on the page sheet, positioned outside the element (`badgeSpot`) so it never covers target pixels.
 - **Don'ts:** Never use a badge for non-pin counts or generic labels. Badges and `Send` are the only solid filled rectangles in the UI.
 
 ### Tag (`.tag`)
@@ -132,7 +143,7 @@ Every surface in `ui.html` is built exclusively from these parts. Each part has 
 ### Action (`.act`, `.acts`) and Primary CTA (`#send`)
 - **Anatomy:** `.act` is plain text (`12.5px` sans `600`, `align-items: baseline`, `gap: 12px`) with an optional `<kbd>` shortcut (`10.5px` mono `--ink-3`, aligned on the text baseline so keys never float). Grouped inside `.acts` (`gap: 24px` so sibling actions stay clearly separate from label-to-key pairs).
 - **States:** Default (`--ink`); `:hover` (`--cyan`); `.go` (`--keep` for Accept); `.fix` (`--fix` for Follow up / Re-pin); `.dim` (`--ink-3` for secondary/close/back).
-- **Primary CTA (`#send`):** The **only** filled button in the entire UI (`height: 30px`, `padding: 0 12px`, `2px` radius, `--cta-bg` fill, `--cta-ink` text, `12.5px` `600`).
+- **Primary CTA (`#send`):** The **only** filled button in the entire UI (`height: 30px`, `padding: 0 12px`, `2px` radius, `--cta-ink` text, `12.5px` `600`). While it can be pressed it is a B+ colour plane: `--grain-rich` over `--g-cta` (on `--cta-bg`), inner rim, `12px` cyan bloom. `:disabled`, `.sending` and `.sent` stay flat with no grain or bloom.
 - **Don'ts:** No second filled button anywhere (no filled `Undo`, `Follow up`, `Save`, or `Copy` buttons). No bordered pill buttons. No 5-button style soup in the composer.
 
 ### Text tabs (`.tabs`)
@@ -156,7 +167,7 @@ Every surface in `ui.html` is built exclusively from these parts. Each part has 
 - **Don'ts:** Never show registration nodes on more than one panel at once. Never use circular sockets or rounded corners.
 
 ### Beam (`.beam`) and cables
-- **Beam:** Flat horizontal slab (`1px` to `2px` tall for UI edges, Bayer-dithered pixel slabs on `#fx` for narrative moments), gradient `--mark-a -> --mark-b -> --mark-c` with a `--hot` white head.
+- **Beam:** Flat horizontal slab (`1px` to `2px` tall for UI edges, Bayer-dithered pixel slabs on `#fx` for narrative moments), gradient `--mark-a -> --mark-b -> --mark-c` with a `--hot` white head. The `.beam` slab carries the fine `--grain-rich` overlay (`overlay` blend), no bloom.
 - **Cables:** `6px` flat strips in the pin's kind colour `--c` with a subtle inner gradient and an inset white line on each edge. Plug into dedicated ports on open note cards and land on the facing side of the target.
 - **Don'ts:** Never vertical columns, never soft radial blobs, never dither scattered outside a shape.
 
@@ -213,7 +224,7 @@ One clean horizontal light beam travels left to right **once** (`900ms`, `--ease
 Check every surface against this list before it ships:
 - **No bounce** (no spring overshoot, no elastic keyframes).
 - **No idle jitter** on controls, icons, or badges.
-- **No glow on static things.** Light means live or selected only.
+- **No glow on static things.** Light means live or selected only. The one exception is the tight `12px` backlit bloom of a coloured light plane (`.bd`, pressable `#send`, lit `.cells s.on`). It never goes on a matte surface: panels, rows, tags, text.
 - **At most one moving thing per surface at rest** (for example, the breathing open cell or the live companion, never both competing with a looping shimmer).
 - **No gradient blobs** or soft radial "AI glow" halos.
 - **No tinted fills** on panels, cards, or tags.
@@ -247,7 +258,7 @@ Every surface and moment must hold 60fps, including under a `4x` CPU throttle:
 - A second filled button besides `#send`.
 - A typed ` · ` separator in text content.
 - A `dashed` border or a `50%` circle.
-- `box-shadow` glow on a static (non-live, non-selected) element.
+- `box-shadow` glow on a static (non-live, non-selected) element. Coloured light planes (`.bd`, `#send:not(:disabled)`) are exempt (`plane()` in `bench/lint-lang.js`); `.cells s.on` passes as live. Matte panels, divs and tags stay strictly glow-free.
 - A visible native OS scrollbar.
 - Clipped text on `#status` (`scrollWidth > clientWidth`).
 - A long task over `50ms` or frame-budget breach during the three moments.
