@@ -1,6 +1,6 @@
 ---
 name: pin-review-loop
-description: Run a visual review loop with Nailr from the coding agent's side. Opens the page for the human, reads their Fix / Explain / Keep pins from notes.md, makes the changes, streams progress to their open tab, writes replies.json, and reloads the next round. Use when the user says "pin it", "let me review it", "open it in pin quiver", "visual review", or after a UI change they should check by eye.
+description: Run a visual review loop with Nailr from the coding agent's side. Opens the page for the human, reads their Fix / Explain / Keep pins from notes.md, makes the changes, streams progress to their open tab, writes replies.json, and reloads the next round. Use when the user says "pin it", "let me review it", "open it in nailr", "visual review", or after a UI change they should check by eye.
 ---
 
 # Nailr review loop (agent side)

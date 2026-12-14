@@ -1,0 +1,14 @@
+{
+  "name": "nailr",
+  "owner": {
+    "name": "Nailr contributors"
+  },
+  "description": "Nailr: a visual review loop for AI coding agents.",
+  "plugins": [
+    {
+      "name": "nailr",
+      "source": "./plugin",
+      "description": "Visual review loop for AI coding agents: the pin-review-loop skill and the nailr MCP server."
+    }
+  ]
+}

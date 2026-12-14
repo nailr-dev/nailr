@@ -1,0 +1,13 @@
+{
+  "name": "nailr",
+  "version": "1.1.0",
+  "description": "Visual review loop for AI coding agents. The reviewer pins what is wrong on the rendered page; the agent gets each note with its element, style and source, fixes it, and reloads the next round.",
+  "author": { "name": "Nailr contributors" },
+  "homepage": "https://github.com/meeingtd/nailr",
+  "repository": "https://github.com/meeingtd/nailr",
+  "license": "MIT",
+  "keywords": ["visual-review", "ui-feedback", "design-review", "mcp"],
+  "mcpServers": {
+    "nailr": { "command": "npx", "args": ["-y", "nailr", "mcp"] }
+  }
+}

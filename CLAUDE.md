@@ -105,10 +105,12 @@ Source: `taste/hex-composio` and the user's Composio refs. Every UI change in `u
 
 - 2026-12-14 · Claude Opus 5.5 · New mark at the user's pick, after about 60 options over nine rounds: a lowercase n whose left stem is a nail. The user rejected the Pure Flush mark ("a sideways T"), an uppercase N with a nail leg, a head plate across the top ("looks like a T"), a round point ("a bullet") and the blue block. Option 7 won: a raised head with a short left overhang, a sharp point on the baseline, and a pale plane with an inset white line, from the HEX/Composio planes. The geometry moved from a pixel map to vectors in `lib/mark.js`; only the terminal banner stays pixel. Paper points in cobalt, because a white point vanished on light. Rollback: `git revert HEAD`.
 
+- 2026-12-14 · Gemini 4 Neon + Claude Opus 5.5 · Agent side of the V1 launch. The Claude Code plugin lives in `plugin/` (manifest with the `nailr` MCP server inline, and the `pin-review-loop` skill), and `.claude-plugin/marketplace.json` at the repo root lists it, so `claude plugin marketplace add meeingtd/nailr` works with no extra repo. The plugin is a subfolder so an install copies three files, not the repo. The MCP server is inline in `plugin.json`, not in a root `.mcp.json`, because a root `.mcp.json` would also start `npx nailr` for anyone who opens this repo in Claude Code. The skill has two copies (plugin and `.claude/skills/`) because symlinks break on Windows checkouts. `npm test` fails when they differ, and when `docs/mcp-setup.md` misses a tool. `claude plugin validate --strict` passes on both manifests. Not tested: a real marketplace install, because `nailr` is not on npm yet and the repo is not yet named `meeingtd/nailr`. Rollback: `git revert HEAD`.
+
 ## VERIFY
 - `npm ci --dry-run` -> exits 0 (lockfile in sync).
 - `node pin.js doctor --json` -> exits 0 with browser, 2 skins, and TUI status.
-- `npm test` (`node bench/run.js`) -> `60 passed, 0 failed, 0 skipped` in about 12s, exit 0.
+- `npm test` (`node bench/run.js`) -> `61 passed, 0 failed, 0 skipped` in about 15s, exit 0.
 - `npm run perf` (`node bench/perf.js`) -> prints cold vs warm capture, PNG decode, `pixOf`, and 200-box radar timings.
 - `npm run qa` (`node bench/launch-qa.js`) -> `10/10 passed, 0 failed` (5 personas + Send payload + 2 draft checks + reduced-motion + secret preflight).
 - `npm run motion` (`node bench/motion.js`) -> `12/12 passed, 0 failed` in about 70s.
@@ -138,8 +140,8 @@ Package
 - [x] Version `1.1.0` and its CHANGELOG entry (2026-12-13, the user's pick: it follows Julian's 1.0.5a/b numbering).
 
 Agent side
-- [ ] A Claude Code plugin with the `pin-review-loop` skill and the `pin mcp` server config.
-- [ ] One page of MCP setup for other agents.
+- [x] A Claude Code plugin with the `pin-review-loop` skill and the `nailr mcp` server config (2026-12-14, `plugin/`, listed by `.claude-plugin/marketplace.json`).
+- [x] One page of MCP setup for other agents (2026-12-14, `docs/mcp-setup.md`).
 
 Website
 - [ ] A static landing page: the install line, a short demo video, and Demo Mode embedded (it runs with no server).
