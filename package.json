@@ -1,7 +1,7 @@
 {
   "name": "nailr",
   "version": "1.1.0",
-  "description": "Point at what is wrong on a rendered page; your coding agent gets each note with its element, style and source. Visual review loop for AI coding agents.",
+  "description": "Nailr is a visual review loop for AI coding agents. Point at what is wrong on a rendered page, and your coding agent gets each note with its element, style and source.",
   "license": "MIT",
   "keywords": [
     "ai-agents",
