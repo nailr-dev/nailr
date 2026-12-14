@@ -5,27 +5,69 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Nailr: a visual review loop for AI coding agents</title>
 <meta name="description" content="Nailr is a visual review loop for AI coding agents.">
-<meta property="og:title" content="Nailr">
+<link rel="canonical" href="https://nailr.dev/">
+<!-- Google Search Console: prefer DNS TXT verification on nailr.dev, or paste meta tag here -->
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://nailr.dev/">
+<meta property="og:site_name" content="Nailr">
+<meta property="og:title" content="Nailr: a visual review loop for AI coding agents">
 <meta property="og:description" content="Nailr is a visual review loop for AI coding agents.">
+<meta property="og:image" content="https://nailr.dev/img/cables.png">
+<meta property="og:image:alt" content="Three targets on one Fix note in Nailr, each cable on its own port">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Nailr: a visual review loop for AI coding agents">
+<meta name="twitter:description" content="Nailr is a visual review loop for AI coding agents.">
+<meta name="twitter:image" content="https://nailr.dev/img/cables.png">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Nailr",
+  "url": "https://nailr.dev",
+  "applicationCategory": "DeveloperApplication",
+  "operatingSystem": "macOS, Linux, Windows",
+  "softwareVersion": "1.1.0",
+  "license": "https://opensource.org/licenses/MIT",
+  "codeRepository": "https://github.com/nailr-dev/nailr",
+  "description": "Nailr is a visual review loop for AI coding agents.",
+  "author": [{ "@type": "Person", "name": "Julian" }, { "@type": "Person", "name": "Maahir", "affiliation": { "@type": "Organization", "name": "Kagaz", "url": "https://kagaz.page" } }],
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+}
+</script>
 <link rel="icon" type="image/svg+xml" href="brand/favicon.svg">
+<link rel="prefetch" href="demo/">
 <!-- Theme tokens are Nailr's own skins, copied by site/build.js. Paper is chosen before first paint. -->
 <link id="skin" rel="stylesheet" href="demo/skins/default.css">
 <script>try { if (localStorage.getItem('pq.skin') === 'alabaster') { document.getElementById('skin').href = 'demo/skins/alabaster.css'; document.documentElement.classList.add('light'); } } catch {}</script>
 <style>
 @font-face { font-family:"Hubot Sans"; font-weight:400 700; font-display:swap; src:url(demo/fonts/hubot-sans-latin-var.woff2) format("woff2"); }
 @font-face { font-family:"Geist Mono"; font-weight:400 600; font-display:swap; src:url(demo/fonts/geist-mono-latin-var.woff2) format("woff2"); }
-:root { --ease:cubic-bezier(.23,1,.32,1); --sans:"Hubot Sans", system-ui, sans-serif; --mono:"Geist Mono", ui-monospace, monospace; color-scheme:dark; }
+/* Shared with ui.html: the one curve, the grain on coloured light, the Fix plane and the beam paint. */
+:root {
+  --ease:cubic-bezier(.23,1,.32,1); --sans:"Hubot Sans", system-ui, sans-serif; --mono:"Geist Mono", ui-monospace, monospace; color-scheme:dark;
+  --grain-rich:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='128'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='linear' slope='2.2' intercept='-0.6'/%3E%3CfeFuncG type='linear' slope='2.2' intercept='-0.6'/%3E%3CfeFuncB type='linear' slope='2.2' intercept='-0.6'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='128' height='128' filter='url(%23n)' opacity='0.30'/%3E%3C/svg%3E");
+  --g-fix:linear-gradient(122deg, #EB4E1A 0%, #FF783B 54%, #FFC099 100%);
+  --beam-grad:linear-gradient(90deg, var(--beam-a), var(--beam-b) 60%, var(--beam-c) 92%, var(--hot));
+}
 :root.light { color-scheme:light; }
 * { box-sizing:border-box; }
 html { background:var(--paper); scrollbar-width:none; }
 html::-webkit-scrollbar { display:none; }
 body { margin:0; background:var(--paper); color:var(--ink); font:450 15px/1.55 var(--sans); -webkit-font-smoothing:antialiased; }
 a { color:inherit; }
-code, .cmd { font-family:var(--mono); }
+code { font-family:var(--mono); }
 :focus-visible { outline:1px solid var(--cyan); outline-offset:2px; }
+p { margin:0; }
 
-.wrap { width:100%; max-width:1216px; margin:0 auto; padding:0 24px; }
-header .wrap { height:72px; display:flex; align-items:center; gap:24px; }
+/* The sheet: two hairline rails run the length of the page, each section starts on a hairline, and a
+   square node marks every place they cross. The page is ruled like a drawing sheet, never boxed into cards. */
+.wrap { width:100%; max-width:1264px; margin:0 auto; padding:0 24px; }
+.sheet { border-inline:1px solid var(--hair); }
+.band { position:relative; border-top:1px solid var(--hair); padding:96px 48px; }
+.band::before, .band::after { content:""; position:absolute; top:-3px; width:5px; height:5px; background:var(--line); }
+.band::before { left:-3px; } .band::after { right:-3px; }
+
+header .sheet { height:72px; display:flex; align-items:center; gap:24px; padding:0 48px; }
 .lockup { display:block; height:28px; width:auto; }
 .lockup.p, .light .lockup.o { display:none; }
 .light .lockup.p { display:block; }
@@ -37,134 +79,260 @@ header nav { margin-left:auto; display:flex; align-items:center; gap:24px; }
 .act.done { color:var(--keep); }
 .sq { width:7px; height:7px; background:var(--paper); box-shadow:inset 0 0 0 1px var(--line); }
 
-main section { padding-top:96px; }
-.hero { padding-top:72px; max-width:880px; }
-h1 { font:600 48px/1.08 var(--sans); margin:0; letter-spacing:0; text-wrap:balance; }
-h2 { font:600 17px/1.25 var(--sans); margin:0; }
+.t1 { font:600 56px/1.06 var(--sans); margin:0; letter-spacing:0; text-wrap:balance; }
+h2 { font:600 28px/1.15 var(--sans); margin:0; text-wrap:balance; }
 h3 { font:600 17px/1.25 var(--sans); margin:0; }
-p { margin:0; }
-.deck { margin-top:24px; font-size:17px; line-height:1.5; color:var(--ink-2); max-width:640px; }
-.lead { margin-top:8px; color:var(--ink-2); max-width:640px; }
+.lead { margin-top:12px; color:var(--ink-2); max-width:620px; }
 .note { margin-top:12px; font-size:12.5px; color:var(--ink-3); }
 .note code { font-size:12.5px; color:var(--ink-2); }
 
-.cmds { margin-top:24px; display:grid; gap:4px; max-width:640px; }
-.cmd { display:flex; align-items:center; gap:16px; min-height:48px; padding:0 16px; background:var(--recess); box-shadow:inset 0 0 0 1px var(--hair); border-radius:2px; font-size:15px; }
-.cmd code { flex:1 1 auto; min-width:0; overflow-wrap:anywhere; }
-.cmd .for { font:450 12.5px/1 var(--sans); color:var(--ink-3); white-space:nowrap; }
-.cmd .act { flex:none; min-width:52px; justify-content:flex-end; }
+/* Parts from design/LANGUAGE.md: badge plane, tag, readout, panel, frame and nodes, cells. */
+.bd { display:inline-block; padding:3px 4px; border-radius:2px; color:#000; font:600 10.5px/1 var(--mono); background-color:var(--fix);
+  background-image:var(--grain-rich), var(--g-fix); background-size:128px 128px, 100% 100%; background-blend-mode:overlay, normal;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.38), inset 0 1px 6px rgba(255,255,255,.22), 0 0 12px color-mix(in srgb, var(--fix) 34%, transparent); }
+.light .bd { box-shadow:inset 0 0 0 1px rgba(15,17,21,.18), inset 0 1px 4px rgba(255,255,255,.25), 0 2px 8px color-mix(in srgb, var(--fix) 24%, transparent); }
+.tag { display:inline-flex; align-items:center; height:18px; padding:0 5px; border-radius:2px; color:var(--ink-2); box-shadow:inset 0 0 0 1px var(--line); font:450 10.5px/1 var(--mono); transition:color 200ms var(--ease), box-shadow 200ms var(--ease); }
+.tag.ok { color:var(--keep); box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--keep) 55%, transparent); }
+.ro { display:flex; flex-wrap:wrap; align-items:baseline; gap:6px 16px; font:450 12.5px/1.25 var(--sans); color:var(--ink-3); }
+.ro > span { display:inline-flex; align-items:baseline; gap:6px; }
+.ro b { font:600 10.5px/1 var(--mono); color:var(--ink); }
+.reg { position:relative; box-shadow:0 0 0 1px var(--line); }
+.nd { position:absolute; width:5px; height:5px; background:var(--c, var(--line)); z-index:2; pointer-events:none; }
+.nd:nth-of-type(1) { left:-3px; top:-3px; } .nd:nth-of-type(2) { right:-3px; top:-3px; } .nd:nth-of-type(3) { left:-3px; bottom:-3px; } .nd:nth-of-type(4) { right:-3px; bottom:-3px; }
+.cells { display:inline-flex; gap:3px; }
+.cells s { width:7px; height:7px; background:var(--cell); box-shadow:inset 0 0 0 1px var(--hair); }
+.cells s.on { background:var(--cyan); box-shadow:0 0 6px color-mix(in srgb, var(--cyan) 55%, transparent); }
 
-.head { display:flex; align-items:baseline; gap:24px; }
-.head .act { margin-left:auto; }
+/* Hero: the page's own headline is pinned. Round 1 shows a slogan with a Fix note on it; the round lands,
+   the beams sweep down and the real headline is under them, measured FIXED. */
+.hero { display:grid; grid-template-columns:minmax(0, 7fr) minmax(0, 5fr); gap:96px; align-items:start; padding-top:120px; padding-bottom:96px; }
+.copy { min-width:0; }
+.target { position:relative; }
+.old { position:absolute; inset:-8px -8px -16px; padding:8px 8px 16px; background:var(--paper); color:var(--ink); pointer-events:none; }
+.hero .deck { margin-top:48px; font-size:17px; line-height:1.5; color:var(--ink-2); max-width:600px; }
+.cmds { margin-top:24px; display:grid; gap:4px; max-width:600px; }
+.cmd { display:grid; grid-template-columns:48px minmax(0, 1fr) auto; align-items:center; gap:16px; min-height:48px; padding:12px 16px; background:var(--recess); box-shadow:inset 0 0 0 1px var(--hair); border-radius:2px; }
+.cmd .for { font:450 10.5px/1 var(--mono); color:var(--ink-3); }
+.cmd code { font-size:13.5px; line-height:1.5; overflow-wrap:anywhere; }
+.cmd code span { display:block; }
+.cmd .act { justify-self:end; min-width:44px; justify-content:flex-end; }
 
-/* The live demo: a still cover until the reader asks for it, so nothing moves or takes focus first. */
-.stage { position:relative; margin-top:24px; aspect-ratio:1440 / 860; min-height:560px; background:var(--desk); box-shadow:var(--sheet-shadow); overflow:hidden; }
-.stage iframe { position:absolute; inset:0; width:100%; height:100%; border:0; display:block; background:var(--desk); }
-.cover { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; padding:24px; text-align:center; background:var(--desk); }
-.cover .act { font-size:15px; color:var(--ink); }
-.cover .act:hover { color:var(--cyan); }
-.cover p { font-size:12.5px; color:var(--ink-3); max-width:360px; }
+.rig { position:relative; display:flex; flex-direction:column; align-items:flex-start; padding-top:24px; }
+.buddy { display:block; width:192px; height:144px; image-rendering:pixelated; cursor:pointer; }
+.ground { width:100%; max-width:360px; height:2px; background:var(--grain-rich) 0 0 / 128px 128px, var(--beam-grad); background-blend-mode:overlay, normal; }
+.card { width:100%; max-width:360px; margin-top:24px; background:var(--raised); border-radius:6px; box-shadow:0 0 0 1px var(--line); }
+.card .h { display:flex; align-items:center; gap:8px; padding:12px 16px; border-bottom:1px solid var(--hair); font:600 15px/1.25 var(--sans); }
+.card .h .tag { margin-left:auto; }
+.card .b { padding:16px; display:grid; gap:12px; }
+.card .b p { font-size:12.5px; line-height:1.45; color:var(--ink); }
 
-.steps { margin-top:24px; display:grid; gap:48px; }
+.layer { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; overflow:visible; }
+#fx { image-rendering:pixelated; z-index:4; }
+.wires { z-index:3; }
+.wires path { fill:none; stroke-linecap:butt; }
+.wires .w-line { stroke-width:6; }
+.wires .w-edge { stroke:#fff; stroke-width:4.6; opacity:.4; }
+.wires .w-fill { stroke-width:3.6; }
+.wires .w-core { stroke:#fff; stroke-width:1.8; opacity:.16; }
+.wires .w-port { fill:var(--fix); } .wires .w-end { fill:#fff; }
+.light .wires .w-end { fill:var(--fix); }
+.pinfr { position:absolute; z-index:3; pointer-events:none; outline:1px solid var(--fix); --c:var(--fix); }
+.marker { position:absolute; z-index:5; display:inline-flex; align-items:center; gap:6px; }
+.marker em { font:600 10.5px/1 var(--mono); font-style:normal; color:var(--keep); }
+
+/* Demo: the real workbench, wider than the text column, ruled like the rest of the sheet. */
+.demo-h { display:flex; align-items:flex-end; gap:24px; }
+.demo-h .act { margin-left:auto; }
+.stage { --c:var(--line); position:relative; margin:48px -24px 0; height:clamp(560px, calc(100svh - 120px), 860px); background:var(--desk); }
+.stage.on { --c:var(--cyan); }
+.stage iframe { position:absolute; inset:0; width:100%; height:100%; border:0; display:block; background:var(--desk); opacity:0; transition:opacity 300ms var(--ease); }
+.stage.ready iframe { opacity:1; }
+.wait { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; gap:8px; color:var(--ink-3); font:450 10.5px/1 var(--mono); transition:opacity 200ms var(--ease); }
+.stage.ready .wait { opacity:0; pointer-events:none; }
+.wait .cells s { animation:scan 1.2s var(--ease) infinite; animation-delay:calc(var(--i) * 120ms); }
+@keyframes scan { 0%, 100% { background:var(--cell); } 30% { background:var(--cyan); } }
+.shield { position:absolute; inset:0; z-index:1; width:100%; height:100%; border:0; padding:0; margin:0; background:none; cursor:pointer; display:flex; align-items:flex-end; justify-content:center; padding-bottom:24px; }
+.shield span { display:inline-flex; align-items:center; gap:8px; height:30px; padding:0 12px; border-radius:2px; background:var(--raised); box-shadow:0 0 0 1px var(--line); color:var(--ink); font:600 12.5px/1 var(--sans); opacity:0; transform:translateY(6px); transition:opacity 200ms var(--ease), transform 200ms var(--ease); }
+.shield:hover span, .shield:focus-visible span { opacity:1; transform:none; }
+.shield kbd { font:450 10.5px/1 var(--mono); color:var(--ink-3); }
+.stage.on .shield { display:none; }
+
+/* The loop: one row per moment, each picture in a registration frame. */
+.steps { margin-top:48px; display:grid; gap:72px; }
 .step { display:grid; grid-template-columns:minmax(0, 4fr) minmax(0, 8fr); gap:48px; align-items:start; margin:0; }
+.step .cells { margin-bottom:16px; }
 .step figcaption p { margin-top:8px; color:var(--ink-2); }
-.step img { display:block; width:100%; height:auto; aspect-ratio:1440 / 860; box-shadow:var(--sheet-shadow); }
+.step .reg img { display:block; width:100%; height:auto; aspect-ratio:1440 / 860; }
 
-footer { padding:96px 0 48px; font-size:12.5px; color:var(--ink-3); }
-footer .wrap { display:flex; flex-wrap:wrap; gap:8px 24px; }
+/* Facts: hairline-ruled cells, one measured figure each. */
+.facts { margin-top:48px; display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:1px; background:var(--hair); box-shadow:0 0 0 1px var(--hair); }
+.fact { background:var(--paper); padding:24px; display:grid; align-content:start; gap:12px; }
+.fact .v { font:450 28px/1 var(--mono); color:var(--ink); }
+.fact .k { font:450 10.5px/1 var(--mono); color:var(--ink-2); }
+.fact p { font-size:12.5px; line-height:1.45; color:var(--ink-2); }
 
-@media (max-width: 760px) {
-  header .wrap { height:64px; }
-  .lockup { height:24px; }
-  .hero { padding-top:48px; }
-  h1 { font-size:34px; }
-  main section { padding-top:72px; }
-  .cmd { font-size:12.5px; gap:12px; padding:12px; }
-  .cmd .for { display:none; }
-  .stage { aspect-ratio:auto; height:64svh; min-height:480px; }
+footer .band { padding-top:48px; padding-bottom:48px; display:grid; grid-template-columns:minmax(0, 1fr) auto; gap:24px; align-items:start; font-size:12.5px; color:var(--ink-3); }
+footer .by { color:var(--ink); font-size:15px; }
+footer .links { display:flex; flex-wrap:wrap; gap:8px 24px; margin-top:12px; }
+footer .links a { text-decoration:none; color:var(--ink-2); transition:color 200ms var(--ease); }
+footer .links a:hover { color:var(--cyan); }
+footer .ro { justify-content:flex-end; }
+
+@media (max-width: 960px) {
+  .hero { grid-template-columns:1fr; gap:24px; }
+  .cmds { margin-top:0; }
+  .note { margin-top:-12px; }
+  .rig { flex-direction:row; align-items:flex-end; gap:16px; padding-top:0; order:-1; }
+  .rig .card { margin-top:0; flex:1 1 auto; }
+  .rig .buddy-box { order:2; }
+  .ground { display:none; }
+  .buddy { width:96px; height:72px; }
+  .copy { display:contents; }
+  .target { order:-2; }
+  .hero .deck { margin-top:0; }
   .step { grid-template-columns:1fr; gap:16px; }
-  .steps { gap:48px; }
+  .facts { grid-template-columns:repeat(2, minmax(0, 1fr)); }
 }
-@media (prefers-reduced-motion: reduce) { * { transition:none !important; } }
+@media (max-width: 640px) {
+  .wrap { padding:0 12px; }
+  header .sheet { height:64px; padding:0 16px; }
+  .lockup { height:24px; }
+  header nav .hide-s { display:none; }
+  .band { padding:72px 16px; }
+  .hero { padding-top:72px; padding-bottom:72px; }
+  .t1 { font-size:36px; }
+  h2 { font-size:24px; }
+  .cmd { grid-template-columns:minmax(0, 1fr) auto; gap:4px 12px; padding:12px; }
+  .cmd .for { grid-column:1 / -1; }
+  .cmd code { font-size:12.5px; }
+  .stage { margin:24px -16px 0; height:480px; }
+  .demo-h { flex-direction:column; align-items:flex-start; gap:12px; }
+  .demo-h .act { margin-left:0; }
+  .facts { grid-template-columns:1fr; }
+  footer .band { grid-template-columns:1fr; padding-top:48px; padding-bottom:48px; }
+  footer .ro { justify-content:flex-start; }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition:none !important; animation:none !important; } }
 </style>
 </head>
 <body>
 <header>
-  <div class="wrap">
+  <div class="wrap"><div class="sheet">
     <a href="./" aria-label="Nailr home">
-      <img class="lockup o" src="brand/lockup-obsidian.svg" alt="Nailr" width="105" height="28" loading="lazy">
-      <img class="lockup p" src="brand/lockup-paper.svg" alt="Nailr" width="105" height="28" loading="lazy">
+      <img class="lockup o" src="brand/lockup-obsidian.svg" alt="Nailr" width="105" height="28">
+      <img class="lockup p" src="brand/lockup-paper.svg" alt="Nailr" width="105" height="28">
     </a>
     <nav>
-      <button class="act" id="theme" type="button" aria-label="Switch theme"><span class="sq" id="theme-sq"></span><span id="theme-lab">Obsidian</span></button>
+      <a class="act hide-s" href="#demo">Demo</a>
+      <a class="act hide-s" href="#loop">How it works</a>
       <a class="act" href="https://github.com/nailr-dev/nailr">GitHub</a>
+      <button class="act" id="theme" type="button" aria-label="Switch theme"><span class="sq" id="theme-sq"></span><span id="theme-lab">Obsidian</span></button>
     </nav>
-  </div>
+  </div></div>
 </header>
 
 <main class="wrap">
-  <section class="hero">
-    <h1>Nailr is a visual review loop for AI coding agents.</h1>
-    <p class="deck">Point at what is wrong on a rendered page and write one short note. Your agent gets each note with its element, style and source, and the next round shows how every pin measured. It runs on your machine with your own browser and agent, and your app's source never needs a change.</p>
-    <div class="cmds">
-      <div class="cmd"><code>npx nailr http://localhost:3000</code><span class="for">A dev server</span><button class="act" type="button" data-copy="npx nailr http://localhost:3000">Copy</button></div>
-      <div class="cmd"><code>npx nailr page.html</code><span class="for">A file</span><button class="act" type="button" data-copy="npx nailr page.html">Copy</button></div>
-    </div>
-    <p class="note">You need Node and Chrome, Edge or Brave. <code>npx nailr doctor</code> checks both.</p>
-  </section>
-
-  <section id="demo" aria-labelledby="demo-h">
-    <div class="head">
-      <h2 id="demo-h">Try the workbench</h2>
-      <button class="act" id="full" type="button">Open full screen</button>
-    </div>
-    <p class="lead">This is Nailr's own review tab in Demo Mode on Round 2. It runs in your browser with no server, so click anywhere on the page to pin it.</p>
-    <div class="stage" id="stage">
-      <div class="cover" id="cover">
-        <button class="act" id="load" type="button">Load the demo</button>
-        <p>Keys go to the demo while you use it. Click outside it to give them back to this page.</p>
+  <div class="sheet">
+    <section class="band hero" id="hero">
+      <div class="copy">
+        <div class="target" id="target">
+          <h1 class="t1" id="h1">Nailr is a visual review loop for AI coding agents.</h1>
+          <div class="old" id="old" aria-hidden="true" hidden><p class="t1">Ship pixel-perfect UI ten times faster with AI.</p></div>
+        </div>
+        <p class="deck">Point at what is wrong on the rendered page and write one short note. Your agent gets each note with its element, style and source, and the next round shows how every pin measured. It runs on your machine with your own browser and agent, and your app's source never needs a change.</p>
+        <div class="cmds">
+          <div class="cmd"><span class="for">Run</span><code>npx nailr http://localhost:3000</code><button class="act" type="button" data-copy="npx nailr http://localhost:3000">Copy</button></div>
+          <div class="cmd"><span class="for">MCP</span><code>claude mcp add nailr -- npx -y nailr mcp</code><button class="act" type="button" data-copy="claude mcp add nailr -- npx -y nailr mcp">Copy</button></div>
+          <div class="cmd"><span class="for">Plugin</span><code><span>claude plugin marketplace add nailr-dev/nailr</span><span>claude plugin install nailr@nailr</span></code><button class="act" type="button" data-copy="claude plugin marketplace add nailr-dev/nailr&#10;claude plugin install nailr@nailr">Copy</button></div>
+        </div>
+        <p class="note">You need Node and Chrome, Edge or Brave. <code>npx nailr doctor</code> checks both.</p>
       </div>
-    </div>
-  </section>
+      <div class="rig" id="rig" aria-hidden="true">
+        <div class="buddy-box"><canvas class="buddy" id="buddy" width="64" height="48"></canvas><div class="ground"></div></div>
+        <div class="card" id="card">
+          <div class="h"><span class="bd">01</span><span>Fix</span><span class="tag" id="card-tag">OPEN</span></div>
+          <div class="b">
+            <p>This is a slogan. Say what Nailr is in one sentence.</p>
+            <div class="ro"><span>Element: <b>h1</b></span><span>Round: <b id="card-round">1</b></span></div>
+          </div>
+        </div>
+      </div>
+      <svg class="layer wires" id="wires" aria-hidden="true"></svg>
+      <div class="pinfr" id="pinfr" hidden><i class="nd"></i><i class="nd"></i><i class="nd"></i><i class="nd"></i></div>
+      <div class="marker" id="marker" hidden aria-hidden="true"><span class="bd" id="marker-bd">01</span><em id="marker-v"></em></div>
+      <canvas class="layer" id="fx" aria-hidden="true"></canvas>
+    </section>
 
-  <section aria-labelledby="loop-h">
-    <h2 id="loop-h">One round of the loop</h2>
-    <!-- Demo video slot. When a short video exists, put it in site/media/ and add this as the first item of .steps:
-         <figure class="step"><figcaption><h3>See one round</h3><p>One sentence on what the video shows.</p></figcaption>
-         <video src="media/demo.mp4" poster="img/cables.png" controls muted playsinline preload="none"></video></figure>
-         Give the video the same rule as .step img (width 100%, the sheet shadow). -->
-    <div class="steps">
-      <figure class="step">
-        <figcaption><h3>Pin what is wrong</h3><p>Click an element and write a Fix, Explain or Keep note. Shift+Click adds more targets to one note, and each one plugs into its own port on the card.</p></figcaption>
-        <img src="img/cables.png" alt="A Fix note with three targets, each cable on its own port of the note card" width="1440" height="860" loading="lazy">
-      </figure>
-      <figure class="step">
-        <figcaption><h3>The agent works where you can see it</h3><p>Press Send. The agent reads the notes, streams its steps into the tab, and lights only the pin it says it is working on.</p></figcaption>
-        <img src="img/working.png" alt="The working card docked under the agent companion while the page makes room" width="1440" height="860" loading="lazy">
-      </figure>
-      <figure class="step">
-        <figcaption><h3>The round lands with measured results</h3><p>Nailr captures the page again and measures every earlier pin as FIXED, ANSWERED, HELD, BROKEN or UNCHANGED. A Keep that changed is flagged, never accepted on its text alone.</p></figcaption>
-        <img src="img/round-lands.png" alt="The next round with a measured result on each earlier pin" width="1440" height="860" loading="lazy">
-      </figure>
-    </div>
-  </section>
+    <section class="band" id="demo" aria-labelledby="demo-h">
+      <div class="demo-h">
+        <div>
+          <h2 id="demo-h">Try the workbench</h2>
+          <p class="lead">This is Nailr's own review tab in Demo Mode, on Round 2 of a freight report. It runs in your browser with no server. Click the page to pin it, hold Space to blink between rounds, or open Notes.</p>
+        </div>
+        <button class="act" id="full" type="button">Open full screen</button>
+      </div>
+      <div class="stage reg" id="stage">
+        <i class="nd"></i><i class="nd"></i><i class="nd"></i><i class="nd"></i>
+        <div class="wait" id="wait"><span class="cells"><s style="--i:0"></s><s style="--i:1"></s><s style="--i:2"></s><s style="--i:3"></s><s style="--i:4"></s></span><span>Loading Demo Mode</span></div>
+        <button class="shield" id="shield" type="button" aria-label="Use the demo"><span>Click to use the demo<kbd>Keys go to the demo</kbd></span></button>
+      </div>
+    </section>
 
-  <section aria-labelledby="mcp-h">
-    <h2 id="mcp-h">Connect your coding agent</h2>
-    <p class="lead"><code>nailr mcp</code> runs Nailr as an MCP server, so Claude Code, Cursor, Codex or any other MCP client runs the loop with tools. It has no extra dependencies.</p>
-    <div class="cmds">
-      <div class="cmd"><code>claude mcp add nailr -- npx -y nailr mcp</code><button class="act" type="button" data-copy="claude mcp add nailr -- npx -y nailr mcp">Copy</button></div>
-    </div>
-    <p class="note">The <code>.mcp.json</code> form, the five tools and the Claude Code skill are on <a href="https://github.com/nailr-dev/nailr">GitHub</a>.</p>
-  </section>
+    <section class="band" id="loop" aria-labelledby="loop-h">
+      <h2 id="loop-h">One round of the loop</h2>
+      <!-- Demo video slot. When a short video exists, put it in site/media/ and add it as the first .step,
+           inside the same .reg frame as the pictures: <video src="media/demo.mp4" poster="img/cables.png" controls muted playsinline preload="none"></video> -->
+      <div class="steps">
+        <figure class="step">
+          <figcaption><span class="cells" aria-hidden="true"><s class="on"></s><s></s><s></s></span><h3>Pin what is wrong</h3><p>Click an element and write a Fix, Explain or Keep note. Shift+Click adds more targets to one note, and each one plugs into its own port on the card.</p></figcaption>
+          <div class="reg"><i class="nd"></i><i class="nd"></i><i class="nd"></i><i class="nd"></i><img src="img/cables.png" alt="A Fix note with three targets, each cable on its own port of the note card" width="1440" height="860" loading="lazy"></div>
+        </figure>
+        <figure class="step">
+          <figcaption><span class="cells" aria-hidden="true"><s class="on"></s><s class="on"></s><s></s></span><h3>The agent works where you can see it</h3><p>Press Send. The agent reads the notes, streams its steps into the tab, and lights only the pin it says it is working on.</p></figcaption>
+          <div class="reg"><i class="nd"></i><i class="nd"></i><i class="nd"></i><i class="nd"></i><img src="img/working.png" alt="The working card docked under the agent companion while the page makes room" width="1440" height="860" loading="lazy"></div>
+        </figure>
+        <figure class="step">
+          <figcaption><span class="cells" aria-hidden="true"><s class="on"></s><s class="on"></s><s class="on"></s></span><h3>The round lands with measured results</h3><p>Nailr captures the page again and measures every earlier pin as FIXED, ANSWERED, HELD, BROKEN or UNCHANGED. A Keep that changed is flagged, never accepted on its text alone.</p></figcaption>
+          <div class="reg"><i class="nd"></i><i class="nd"></i><i class="nd"></i><i class="nd"></i><img src="img/round-lands.png" alt="The next round with a measured result on each earlier pin" width="1440" height="860" loading="lazy"></div>
+        </figure>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="facts-h">
+      <h2 id="facts-h">It runs on your machine, next to the agent you already use</h2>
+      <div class="facts">
+        <div class="fact"><span class="v">0</span><span class="k">Edits to your app</span><p>Nailr reads the rendered page in its own browser. Your source, build and dev server stay as they are.</p></div>
+        <div class="fact"><span class="v">450ms</span><span class="k">Warm reload</span><p>A warm browser pool captures the next round of a 1,500-element page with lint in about 450ms, against about 950ms cold.</p></div>
+        <div class="fact"><span class="v">16×16</span><span class="k">Keep check</span><p>A Keep pin is compared against a 16×16 picture of its element, so a change is flagged even when the text is the same.</p></div>
+        <div class="fact"><span class="v">10</span><span class="k">Lint rules</span><p>Opt-in checks for layout and accessibility. Each finding comes with its fix written out, and one click turns it into a pin.</p></div>
+        <div class="fact"><span class="v">1 file</span><span class="k">Review file</span><p>Every round, pin, reply and result in one static HTML file with WebP pictures. It makes no network request, and you send it yourself.</p></div>
+        <div class="fact"><span class="v">5 tools</span><span class="k">nailr mcp</span><p>An MCP server with no dependencies for Claude Code, Cursor, Codex and other clients, plus a Claude Code plugin with the review skill.</p></div>
+      </div>
+    </section>
+  </div>
 </main>
 
 <footer>
-  <div class="wrap"><span>Nailr is open source under the MIT licence.</span><a href="https://github.com/nailr-dev/nailr">github.com/nailr-dev/nailr</a></div>
+  <div class="wrap"><div class="sheet"><div class="band">
+    <div>
+      <p class="by">Made by Julian, and Maahir at <a href="https://kagaz.page">Kagaz</a>.</p>
+      <div class="links">
+        <a href="mailto:maahir@nailr.dev">maahir@nailr.dev</a>
+        <a href="mailto:julianw@nailr.dev">julianw@nailr.dev</a>
+        <a href="https://github.com/nailr-dev/nailr">github.com/nailr-dev/nailr</a>
+      </div>
+    </div>
+    <div class="ro"><span>Version: <b>1.1.0</b></span><span>Licence: <b>MIT</b></span></div>
+  </div></div></div>
 </footer>
 
 <script>
 const $ = s => document.querySelector(s);
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+const isLight = () => document.documentElement.classList.contains('light');
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v)), cl01 = v => clamp(v, 0, 1);
+const mix = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+const easeIO = k => { k = cl01(k); return k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2; };
 
 // Copy: the clipboard API needs a secure page; a hidden text field covers file:// and plain http.
 function copy(text) {
@@ -182,39 +350,198 @@ for (const b of document.querySelectorAll('[data-copy]')) {
   }, () => { b.textContent = 'Select it'; });
 }
 
-// Theme: the same two skins and the same storage key as the workbench, so the demo opens in the page's theme.
-const SKINS = { default: { label: 'Obsidian', next: 'alabaster', light: false }, alabaster: { label: 'Paper', next: 'default', light: true } };
-let skin = document.documentElement.classList.contains('light') ? 'alabaster' : 'default';
-function useSkin(name) {
+// Theme: the same two skins and storage key as the workbench, both ways. The demo follows this page, and
+// a theme switched inside the demo (T) comes back through the storage event.
+const SKINS = { default: { label: 'Obsidian', next: 'alabaster', light: false, sw: '#050507' }, alabaster: { label: 'Paper', next: 'default', light: true, sw: '#F3F2EE' } };
+let skin = isLight() ? 'alabaster' : 'default', frame = null;
+function useSkin(name, fromDemo = false) {
+  if (!SKINS[name]) return;
   skin = name;
   $('#skin').href = `demo/skins/${name}.css`;
   document.documentElement.classList.toggle('light', SKINS[name].light);
-  $('#theme-lab').textContent = SKINS[name].label;
+  $('#theme-lab').textContent = SKINS[name].label; $('#theme-sq').style.background = SKINS[name].sw;
   $('#theme').setAttribute('aria-label', `Theme: ${SKINS[name].label}. Switch to ${SKINS[SKINS[name].next].label}`);
   try { localStorage.setItem('pq.skin', name); } catch {}
-  try { frame?.contentWindow?.useSkin?.(name); } catch {}
+  if (!fromDemo) try { frame?.contentWindow?.useSkin?.(name); } catch {}
+  Hero.redraw();
 }
 $('#theme').onclick = () => useSkin(SKINS[skin].next);
-$('#theme-lab').textContent = SKINS[skin].label;
+addEventListener('storage', e => { if (e.key === 'pq.skin' && e.newValue && e.newValue !== skin) useSkin(e.newValue, true); });
 
-// Demo Mode: loads only when asked, so nothing moves or takes the wheel before the reader acts.
-let frame = null;
+// Companion: the workbench's Bayer 8x8 creature (SignalStrip in ui.html), idle palette only. It sways,
+// blinks, leans to a nearby cursor, and takes the colour of the round that lands.
+const Buddy = (() => {
+  const cv = $('#buddy'), g = cv.getContext('2d'), W = cv.width, H = cv.height, img = g.createImageData(W, H), d = img.data;
+  const B8 = [0,32,8,40,2,34,10,42,48,16,56,24,50,18,58,26,12,44,4,36,14,46,6,38,60,28,52,20,62,30,54,22,
+    3,35,11,43,1,33,9,41,51,19,59,27,49,17,57,25,15,47,7,39,13,45,5,37,63,31,55,23,61,29,53,21].map(v => (v + .5) / 64);
+  let raf = 0, last = 0, clock = 0, tick = 0, lean = 0, leanV = 0, stretch = 1, stretchV = 0, gx = 0, gy = 0;
+  let blinkAt = 2200, blinkEnd = 0, mouse = null, kick = 0, kickRGB = null, look = null, lookEnd = 0, seen = true;
+  function render(blink) {
+    const light = isLight(), bgA = 0;
+    let cHi = light ? [0, 133, 199] : [236, 250, 255], cMid = light ? [40, 52, 72] : [84, 190, 226], cLow = light ? [15, 17, 21] : [26, 56, 120];
+    if (kickRGB) { cHi = mix(cHi, kickRGB, kick * .6); cMid = mix(cMid, kickRGB, kick); cLow = light ? cLow : mix(cLow, kickRGB, kick * .35); }
+    const cx = W / 2, ground = H - .5, bh = (H - 2.5) * stretch, bw = Math.min(W * .34, bh * .6) / Math.sqrt(stretch);
+    const offAt = tt => lean * Math.pow(tt, 1.4) * bw * .95;
+    const lx = .45 + gx * .5, ly = -.55 + gy * .3, lz = .7, ll = Math.hypot(lx, ly, lz);
+    const eT = .56, eyeY = Math.round(ground - bh * eT + gy * 1.2), eyeW = Math.max(1, Math.round(W / 16)), eyeH = blink ? 0 : Math.max(2, Math.round(H / 8));
+    const eC = cx + offAt(eT) + gx * 1.6, eS = Math.max(2, bw * .42), eL = Math.round(eC - eS - eyeW / 2), eR = Math.round(eC + eS - eyeW / 2);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const i = (y * W + x) * 4, h = ground - y; let c = null, al = bgA;
+      if (h >= 0 && h <= bh) {
+        const tt = h / bh, hw = bw * Math.sqrt(1 - Math.pow(tt, 2.6)) * (1 + .3 * (1 - tt)), u = (x + .5 - cx - offAt(tt)) / hw;
+        if (Math.abs(u) <= 1) {
+          const inEye = eyeH && y >= eyeY && y < eyeY + eyeH && ((x >= eL && x < eL + eyeW) || (x >= eR && x < eR + eyeW));
+          const face = y >= eyeY - 1 && y <= eyeY + eyeH && x >= eL - 1 && x <= eR + eyeW;
+          if (inEye) { c = light ? [243, 242, 238] : [5, 5, 7]; }
+          else {
+            const ux = u * .9, uy = (1 - tt * 2) * .7, uz = Math.sqrt(Math.max(0, 1 - ux * ux - uy * uy));
+            const ndl = Math.max(0, (ux * lx + uy * ly + uz * lz) / ll), swirl = Math.sin(ux * 3.4 + clock * 1.5 + Math.cos(uy * 3 - clock * 1.1)) * .5 + .5;
+            const lum = clamp(ndl * (.55 + swirl * .4) + .12, 0, .97), thr = B8[(y & 7) * 8 + (x & 7)], edge = Math.abs(u) > .8 || tt > .9;
+            if (face) c = cMid; else if (lum > thr) c = lum > .62 ? cHi : cMid; else c = edge && lum < thr * .55 ? null : cLow;
+          }
+          if (c) al = 255;
+        }
+      }
+      d[i] = c ? c[0] : 0; d[i + 1] = c ? c[1] : 0; d[i + 2] = c ? c[2] : 0; d[i + 3] = al;
+    }
+    g.putImageData(img, 0, 0);
+  }
+  function frame(now) {
+    raf = 0;
+    const dt = Math.min(64, now - (last || now)), f = dt / 16.7; last = now;
+    kick = Math.max(0, kick - dt / 1400);
+    clock += dt * .0016 * (.45 + kick * 1.2);
+    let tl = Math.sin(clock * .9) * .1, tgx = Math.sin(clock * .6) * .5, tgy = 0, near = false;
+    const o = cv.getBoundingClientRect(), ox = o.left + o.width / 2, oy = o.top + o.height / 2;
+    if (look && now < lookEnd) { const r = look.getBoundingClientRect(), dx = r.left + r.width / 2 - ox, dy = r.top + r.height / 2 - oy; tl = clamp(dx / 500, -1, 1) * .5; tgx = clamp(dx / 300, -1, 1); tgy = clamp(dy / 300, -1, 1); near = true; }
+    else if (mouse) {
+      const dx = mouse.x - ox, dy = mouse.y - oy, dist = Math.hypot(dx, dy);
+      if (dist < 420) { const pull = 1 - dist / 420; near = true; tl = clamp(dx / 160, -1, 1) * .75 * pull; tgx = clamp(dx / 80, -1, 1); tgy = clamp(dy / 80, -1, 1); }
+    }
+    leanV += ((tl - lean) * .1 - leanV * .17) * f; lean += leanV * f;
+    stretchV += ((1 + Math.sin(clock * 2) * .015 - stretch) * .16 - stretchV * .22) * f; stretch = clamp(stretch + stretchV * f, .7, 1.2);
+    gx += (tgx - gx) * .18 * f; gy += (tgy - gy) * .18 * f;
+    if (now > blinkAt) { blinkEnd = now + 130; blinkAt = now + 2400 + Math.random() * 3200; }
+    const calm = !kick && !near && Math.abs(leanV) < .003 && Math.abs(stretchV) < .003;
+    if (!calm || !(tick++ % 3)) render(now < blinkEnd);
+    if (!still.matches && seen && !document.hidden) raf = requestAnimationFrame(frame);
+  }
+  const wake = () => { if (!raf) { last = 0; raf = requestAnimationFrame(frame); } };
+  addEventListener('pointermove', e => { mouse = { x: e.clientX, y: e.clientY }; if (still.matches) wake(); }, { passive: true });
+  document.addEventListener('visibilitychange', wake);
+  new IntersectionObserver(([e]) => { seen = e.isIntersecting; if (seen) wake(); }).observe(cv);
+  cv.addEventListener('click', () => { if (!still.matches) stretchV += .1; wake(); });
+  wake();
+  return { gulp(rgb) { kick = 1; kickRGB = rgb; if (!still.matches) stretchV -= .12; wake(); }, lookAt(el, ms) { look = el; lookEnd = performance.now() + ms; wake(); }, wake };
+})();
+
+// Hero: the headline wears a Fix pin from round 1, with its cable docked to the note card. On load the
+// round lands once: beams sweep down, the slogan under them gives way to the real headline, and the pin
+// is measured FIXED. Reduced motion shows the end state.
+const Hero = (() => {
+  const hero = $('#hero'), target = $('#target'), h1 = $('#h1'), old = $('#old'), fr = $('#pinfr'), mk = $('#marker'), svg = $('#wires'), cv = $('#fx'), card = $('#card');
+  const B4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + .5) / 16);
+  let done = false, box = null;
+  const rel = r => { const h = hero.getBoundingClientRect(); return { l: r.left - h.left, t: r.top - h.top, r: r.right - h.left, b: r.bottom - h.top, w: r.width, h: r.height }; };
+  function textBox() {                                           // the tight box of the headline's lines, not its column
+    const rg = document.createRange(); rg.selectNodeContents(h1);
+    const rs = [...rg.getClientRects()].filter(r => r.width > 1);
+    const l = Math.min(...rs.map(r => r.left)), t = Math.min(...rs.map(r => r.top)), r = Math.max(...rs.map(r => r.right)), b = Math.max(...rs.map(r => r.bottom));
+    return rel({ left: l - 8, top: t - 4, right: r + 8, bottom: b + 4, width: r - l + 16, height: b - t + 8 });
+  }
+  function redraw() {
+    box = textBox();
+    Object.assign(fr.style, { left: box.l + 'px', top: box.t + 'px', width: box.w + 'px', height: box.h + 'px' });
+    fr.hidden = false; mk.hidden = false;
+    Object.assign(mk.style, { left: box.l + 'px', top: box.t - 22 - 4 + 'px' });
+    // The cable leaves the card side that faces the headline and lands on the facing side of the frame.
+    const c = rel(card.getBoundingClientRect()), below = c.t > box.b + 8;
+    const p = below ? { x: c.l + 32, y: c.t } : { x: c.l, y: c.t + 22 };
+    const e = below ? { x: clamp(p.x, box.l + 16, box.r - 16), y: box.b } : { x: box.r, y: clamp(p.y, box.t + 12, box.b - 12) };
+    const k = below ? Math.max(24, (p.y - e.y) * .5) : Math.max(24, (p.x - e.x) * .5);
+    const dP = below ? `M${p.x} ${p.y} C${p.x} ${p.y - k} ${e.x} ${e.y + k} ${e.x} ${e.y}` : `M${p.x} ${p.y} C${p.x - k} ${p.y} ${e.x + k} ${e.y} ${e.x} ${e.y}`;
+    const light = isLight(), a = light ? '#D94B14' : '#EB4E1A', b = light ? '#E9733E' : '#FFC099';
+    svg.innerHTML = `<defs><linearGradient id="wg" gradientUnits="userSpaceOnUse" x1="${p.x}" y1="${p.y}" x2="${e.x}" y2="${e.y}"><stop offset="0" stop-color="${a}"/><stop offset=".55" stop-color="#FF783B"/><stop offset="1" stop-color="${b}"/></linearGradient></defs>`
+      + `<path class="w-line" stroke="url(#wg)" d="${dP}"/><path class="w-edge" d="${dP}"/><path class="w-fill" stroke="url(#wg)" d="${dP}"/><path class="w-core" d="${dP}"/>`
+      + (below ? `<rect class="w-port" x="${p.x - 5}" y="${p.y - 3}" width="10" height="6"/>` : `<rect class="w-port" x="${p.x - 3}" y="${p.y - 5}" width="6" height="10"/>`)
+      + `<rect class="w-end" x="${e.x - 2.5}" y="${e.y - 2.5}" width="5" height="5"/>`;
+  }
+  function land(instant) {
+    done = true;
+    $('#marker-bd').textContent = 'R1·1'; $('#marker-v').textContent = 'FIXED';
+    $('#card-tag').textContent = 'FIXED'; $('#card-tag').classList.add('ok'); $('#card-round').textContent = '2';
+    old.hidden = true; old.style.clipPath = '';
+    if (!instant) { Buddy.gulp(isLight() ? [13, 138, 70] : [104, 255, 33]); Buddy.lookAt(fr, 1600); }
+  }
+  function sweep() {
+    old.hidden = false; old.style.clipPath = 'inset(0 0 0 0)';
+    const g = cv.getContext('2d'), t0 = performance.now() + 700, dur = 1300;
+    let img = null, W = 0, H = 0, hit = 0;
+    const hot = () => isLight() ? [15, 17, 21] : [240, 255, 252];
+    const spec = u => { const s = isLight() ? [[15, 17, 21], [0, 133, 199], [28, 60, 150]] : [[0, 245, 160], [0, 229, 255], [29, 107, 255]]; return u < .5 ? mix(s[0], s[1], u * 2) : mix(s[1], s[2], (u - .5) * 2); };
+    function step(now) {
+      const hr = hero.getBoundingClientRect();
+      if (cv.width !== Math.ceil(hr.width / 2) || cv.height !== Math.ceil(hr.height / 2)) { W = cv.width = Math.ceil(hr.width / 2); H = cv.height = Math.ceil(hr.height / 2); img = g.createImageData(W, H); }
+      const d = img.data; d.fill(0);
+      const px = (x, y, c, dens = 1) => { x |= 0; y |= 0; if (x < 0 || y < 0 || x >= W || y >= H || dens < B4[(y & 3) * 4 + (x & 3)]) return; const i = (y * W + x) * 4; d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; d[i + 3] = 255; };
+      const slab = (x0, x1, y0, y1, col, tail, hw) => { const n = Math.max(1, x1 - x0), hc = hot(); for (let x = Math.max(0, x0 | 0); x < Math.min(W, x1); x++) { let c = col((x - x0) / n); const hd = hw ? (x1 - x) / hw : 1; if (hd < 1) c = mix(hc, c, hd); const dens = Math.min(1, (x - x0 + 1) / tail); for (let y = y0 | 0; y < y1; y++) px(x, y, c, dens); } };
+      const k = (now - t0) / dur, y0 = Math.max(0, box.t - 72), y1 = box.b + 40, Y = y0 + easeIO(k) * (y1 - y0);
+      if (k > 0 && k < 1) {
+        const y = Y / 2, a = box.l / 2 - 12, b = Math.min(W, box.r / 2 + 48), n = b - a, t = now / 1000;
+        for (let i = 0; i < 4; i++) { const wd = [.94, .7, .84, .5][i], x0 = a + Math.sin(t * 5 + i * 1.9) * n * .06 + (1 - wd) * n * (i % 2); slab(x0, x0 + wd * n, y - 3 - i * 4, y + 1 - i * 4, u => spec(cl01(u + i * .12 - .1)), 14, 6); }
+        for (let x = a; x < b; x++) for (let r = 1; r < 9; r++) px(x, y + r, spec((x - a) / n), .7 - r * .085);
+        old.style.clipPath = `inset(${Math.max(0, Y - rel(target.getBoundingClientRect()).t)}px 0 0 0)`;
+        if (!hit && Y >= box.t) { hit = now; }
+      }
+      if (hit) { const q = now - hit, v = 'FIXED'; $('#marker-v').textContent = v.slice(0, Math.round(cl01((q - 520) / 350) * v.length)); if (q > 300 && $('#marker-bd').textContent !== 'R1·1') $('#marker-bd').textContent = 'R1·1'; }
+      g.putImageData(img, 0, 0);
+      if (k < 1 || (hit && now - hit < 900)) return requestAnimationFrame(step);
+      g.clearRect(0, 0, W, H); land(false);
+    }
+    requestAnimationFrame(step);
+  }
+  function start() {
+    redraw();
+    if (still.matches) return land(true);
+    sweep();
+  }
+  new ResizeObserver(() => { if (box) redraw(); }).observe(hero);
+  (document.fonts?.ready || Promise.resolve()).then(start);
+  return { redraw: () => { if (box) redraw(); }, get done() { return done; } };
+})();
+
+// Demo Mode: the workbench itself (ui.html with no ?t=), loaded as the section scrolls in so the round lands
+// while the reader looks at it. A clear shield sits on top until the reader clicks, so the page keeps the
+// wheel and the keys until then, and it comes back when the demo leaves the screen.
+const stage = $('#stage');
 function loadDemo() {
   if (frame) return frame;
   frame = document.createElement('iframe');
   frame.src = 'demo/';
   frame.title = 'Nailr Demo Mode on Round 2';
   frame.setAttribute('allowfullscreen', '');
-  frame.onload = () => { $('#cover').remove(); frame.focus({ preventScroll: true }); };
-  $('#stage').prepend(frame);
+  frame.setAttribute('tabindex', '-1');
+  frame.onload = () => stage.classList.add('ready');
+  stage.prepend(frame);
   return frame;
 }
-$('#load').onclick = () => loadDemo();
+function useDemo() {
+  loadDemo();
+  stage.classList.add('on'); frame.removeAttribute('tabindex');
+  frame.focus({ preventScroll: true });
+}
+$('#shield').onclick = useDemo;
+new IntersectionObserver(es => es.forEach(e => {
+  if (e.isIntersecting) loadDemo();
+  else if (stage.classList.contains('on')) { stage.classList.remove('on'); frame?.setAttribute('tabindex', '-1'); if (document.activeElement === frame) frame.blur(); }
+}), { threshold: 0.2 }).observe(stage);
 $('#full').onclick = () => {
   const f = loadDemo();
-  if (document.fullscreenEnabled && f.requestFullscreen) f.requestFullscreen().catch(() => open('demo/', '_blank', 'noopener'));
+  stage.classList.add('on'); f.removeAttribute('tabindex');
+  if (document.fullscreenEnabled && stage.requestFullscreen) stage.requestFullscreen().catch(() => open('demo/', '_blank', 'noopener'));
   else open('demo/', '_blank', 'noopener');
 };
+useSkin(skin, true);
 </script>
 </body>
 </html>

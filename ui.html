@@ -377,7 +377,7 @@ body.rq-on .pin-reply { display:none; }        /* the review queue shows the rep
 #pop.on.ghosted { opacity:.14; transition-duration:100ms; }
 #pop.on.shift-ghost { opacity:.16; pointer-events:none; transition-duration:90ms; }
 #pop.snap { transition:opacity var(--t-in) var(--ease); }
-#pop.list { width:416px; }
+#pop.list { width:432px; }   /* six filter tabs on one line, 16px apart */
 #pop.sized { max-height:none; }
 .grab { display:none; }
 
@@ -403,6 +403,10 @@ body.rq-on .pin-reply { display:none; }        /* the review queue shows the rep
 #pop.list #p-body { gap:0; padding:0; }
 #pop.list .sec + .rw { border-top:0; }
 #pop.list .rw { width:100%; text-align:left; }
+/* Six filter tabs can pass a phone's width: the row scrolls sideways. The hairline is an inset shadow so the scroll box does not clip the active beam. */
+#pop.list #p-tabs { flex:none; overflow-x:auto; overscroll-behavior-x:contain; border-bottom:0; box-shadow:inset 0 -1px 0 var(--hair); }
+#pop.list #p-tabs button { flex:none; }
+#pop.list #p-tabs button.on::after { bottom:0; }
 #pop.list .rw .note { color:var(--ink); overflow-wrap:anywhere; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; }
 #pop.list .rw .rep { display:flex; gap:6px; min-width:0; color:var(--ink-3); }
 #pop.list .rw .rep .t-mono { flex:none; line-height:1.45; }
@@ -574,6 +578,7 @@ body.rq-on .pin-reply { display:none; }        /* the review queue shows the rep
   #t-review, #t-notes { font-size:0; }          /* on a phone the squares and counts carry the meaning */
   #n-mx, #file #name, #orb #orb-lab, .bar-div { display:none; }    /* so Send stays on screen at 390px */
 }
+@media (max-width:600px) { #hist { right:16px; width:auto; } }   /* a phone: history takes the full width, so no strip of the page shows beside it */
 @media (max-width:600px) and (pointer:coarse) {
   #file { flex:1; max-width:none; }
   #pop, #pop.list { top:auto; left:6px; right:6px; bottom:calc(6px + var(--kb, 0px)); width:auto; max-height:min(72dvh, 520px); transform:translateY(24px); transform-origin:bottom center; }
@@ -1721,14 +1726,15 @@ function renderPop(openAnim = false) {
     // Header: title, one cell per note (lit when accepted, breathing while it waits for a check), plain-text actions.
     const shownAll = old.filter(o => o.state !== 're'), todo = old.filter(o => !o.state).length, allItems = [...shownAll, ...pins];
     const cells = allItems.map(x => `<s class="${live(x) ? '' : x.state === 'ok' ? 'on' : x.state ? '' : 'open'}"></s>`).join('');
-    H.innerHTML = `<h2 class="t-title">Notes</h2>${cells ? `<span class="cells" aria-hidden="true">${cells}</span>` : ''}<span class="acts"><button class="act dim" type="button" data-act="copymd" title="Copy notes as Markdown">Copy as text</button><button class="act dim" type="button" data-act="close" aria-label="Close (Esc)">Close<kbd>Esc</kbd></button></span>`;
-    // Filter tabs, each with its count.
-    const matchF = x => listFilter === 'todo' ? !live(x) && !x.state : listFilter === 'new' ? live(x) : true;
+    H.innerHTML = `<h2 class="t-title">Notes</h2>${cells ? `<span class="cells" aria-hidden="true">${cells}</span>` : ''}<span class="acts"><button class="act dim" type="button" data-act="copymd" title="Copy notes as Markdown">Copy Markdown</button><button class="act dim" type="button" data-act="close" aria-label="Close (Esc)">Close<kbd>Esc</kbd></button></span>`;
+    // Filter tabs, each with its count: by state, then by kind. A tab with nothing in it is left out.
+    const matchF = x => listFilter === 'todo' ? !live(x) && !x.state : listFilter === 'new' ? live(x) : WHAT[listFilter] ? x.kind === listFilter : true;
     const cnt = { all:allItems.length, todo, new:pins.length };
+    for (const k in WHAT) cnt[k] = allItems.filter(x => x.kind === k).length;
     if (!cnt[listFilter]) listFilter = 'all';
     T.hidden = allItems.length < 2; T.setAttribute('aria-label', 'Filter notes');
-    T.innerHTML = [['all', 'All'], ['todo', 'To check'], ['new', 'New']].filter(([k]) => k === 'all' || cnt[k])
-      .map(([k, lab]) => `<button type="button" class="${listFilter === k ? 'on' : ''}" data-act="filter" data-f="${k}" aria-pressed="${listFilter === k}">${lab}<b>${two(cnt[k])}</b></button>`).join('');
+    T.innerHTML = [['all', 'All'], ['todo', 'To check'], ['new', 'New'], ...Object.entries(WHAT)].filter(([k]) => k === 'all' || cnt[k])
+      .map(([k, lab]) => `<button type="button" class="${WHAT[k] ? k : ''}${listFilter === k ? ' on' : ''}" data-act="filter" data-f="${k}" aria-pressed="${listFilter === k}">${lab}<b>${two(cnt[k])}</b></button>`).join('');
     // Body: queued notes and staged rules, notices, then rows under their section label, then the overall note.
     const shown = shownAll.filter(matchF), liveShown = pins.filter(matchF);
     const tagOf = o => o.state === 'ok' ? '<span class="tag ok">ACCEPTED</span>' : o.keepBroken ? '<span class="tag bad">KEEP BROKEN</span>' : `<span class="tag">${o.kind === 'keep' ? 'HOLDING' : 'TO CHECK'}</span>`;
@@ -2467,23 +2473,37 @@ function mark(ctx, p, n, s, X, Y) {
 // PNG data URLs for /save. `toBlob` encodes off the main thread, so Send stays under the 50ms task budget (LANGUAGE.md §5).
 // A zero-size canvas (a page picture that never loaded) gives no blob: answer 'data:,' as `toDataURL` did.
 const png = c => !c.width || !c.height ? Promise.resolve('data:,') : new Promise((ok, no) => c.toBlob(b => { if (!b) return no(new Error('encode')); const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(b); }, 'image/png'));
+// One canvas per task, and each page picture decoded off the main thread first: `createImageBitmap` of the fetched file
+// decodes in the background (of the <img> it decodes in the task). Drawing the <img> decoded it inside `toBlob`, and one
+// task for every canvas held Send past the 50ms budget (LANGUAGE.md §5). Demo Mode cannot fetch from file://: the <img> then.
+const nextTask = () => new Promise(r => setTimeout(r));
 async function pictures() {
-  const marked = sheets.map((sheet, page) => {
-    if (!pins.some(p => p.page === page)) return null;
-    const img = sheet.querySelector('img'), k = Math.min(1, 2200 / img.naturalWidth, 8000 / img.naturalHeight);
+  const marked = [], crops = [], bmps = new Map();
+  const bmp = page => {
+    const img = sheets[page].querySelector('img');
+    if (!bmps.has(page)) bmps.set(page, fetch(img.currentSrc || img.src).then(r => r.ok ? r.blob() : Promise.reject()).then(b => createImageBitmap(b)).catch(() => img));
+    return bmps.get(page);
+  };
+  for (const [page, sheet] of sheets.entries()) {
+    if (!pins.some(p => p.page === page)) { marked.push(null); continue; }
+    const img = sheet.querySelector('img'), src = await bmp(page); await nextTask();
+    const k = Math.min(1, 2200 / img.naturalWidth, 8000 / img.naturalHeight);
     const c = canvas(img.naturalWidth * k, img.naturalHeight * k), ctx = c.getContext('2d'), s = Math.max(1, c.width / 1100);
-    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height); ctx.drawImage(img, 0, 0, c.width, c.height);
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height); ctx.drawImage(src, 0, 0, c.width, c.height);
     pins.forEach((p, i) => p.page === page && mark(ctx, p, i + 1, s, v => v * c.width, v => v * c.height));
-    return png(c);
-  });
-  const crops = pins.map((p, i) => {
+    marked.push(png(c));
+  }
+  for (const [i, p] of pins.entries()) {
+    const src = await bmp(p.page); await nextTask();
     const img = sheets[p.page].querySelector('img'), W = img.naturalWidth || 1100, H = img.naturalHeight || 800, r = cropOf(W, H, p);
     const c = canvas(r.w, r.h), ctx = c.getContext('2d');
-    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, r.w, r.h); ctx.drawImage(img, -r.left, -r.top, W, H);
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, r.w, r.h); ctx.drawImage(src, -r.left, -r.top, W, H);
     mark(ctx, p, i + 1, r.s, v => v * W - r.left, v => v * H - r.top);
-    return png(c);
-  });
-  return { marked: await Promise.all(marked), crops: await Promise.all(crops) };
+    crops.push(png(c));
+  }
+  const out = { marked: await Promise.all(marked), crops: await Promise.all(crops) };
+  for (const b of bmps.values()) (await b).close?.();
+  return out;
 }
 
 const asMarkdown = () => {
@@ -2524,6 +2544,7 @@ async function send() {
     controls(); link(); draw();
     let copied = false;
     if (!waiting) try { await navigator.clipboard.writeText(line); copied = true; } catch {}
+    await nextTask();   // the card in its own task, after the page is drawn: together they passed the 50ms budget
     receipt(path, line, copied);
   } catch {
     sending = false; down = true; flown.clear(); controls(); link(); draw();
@@ -3270,40 +3291,40 @@ const Demo = (() => {
     const text = (s, x, y, font, color, align = 'left') => { g.font = font; g.fillStyle = color; g.textAlign = align; g.fillText(s, x, y); const w = g.measureText(s).width; return align === 'right' ? x - w : x; };
     const box = (x, y, w, h, tag) => boxes.push(frac(x, y, w, h, tag));
     g.fillStyle = '#15171A'; g.beginPath(); g.roundRect(L, 46, 16, 4, 2); g.roundRect(L, 54, 10, 4, 2); g.fill();
-    text('Fernway', L + 24, 58, '600 15px Inter', '#15171A'); box(L, 42, 90, 22, 'header');
-    const hx = text('Q3 2026 freight report · Prepared 8 December 2026', R, 58, '400 12px Inter', '#7A7F86', 'right'); box(hx, 46, R - hx, 16, 'time');
-    ['Fernway moved 41,280 tonnes in Q3,', '8% more than in Q2.'].forEach((s, i) => { text(s, L, 140 + i * 42, '500 34px Inter', '#15171A'); g.font = '500 34px Inter'; box(L, 112 + i * 42, g.measureText(s).width, 40, 'h1'); });
-    ['Volume grew on the northern lanes while the cost per lane held flat.', 'September dipped while the Rotterdam lane was closed.'].forEach((s, i) => text(s, L, 230 + i * 24, '400 16px Inter', '#5A6068'));
+    text('Fernway', L + 24, 58, '600 15px Inter, "Helvetica Neue", Arial, sans-serif', '#15171A'); box(L, 42, 90, 22, 'header');
+    const hx = text('Q3 2026 freight report · Prepared 8 December 2026', R, 58, '400 12px Inter, "Helvetica Neue", Arial, sans-serif', '#7A7F86', 'right'); box(hx, 46, R - hx, 16, 'time');
+    ['Fernway moved 41,280 tonnes in Q3,', '8% more than in Q2.'].forEach((s, i) => { text(s, L, 140 + i * 42, '500 34px Inter, "Helvetica Neue", Arial, sans-serif', '#15171A'); g.font = '500 34px Inter, "Helvetica Neue", Arial, sans-serif'; box(L, 112 + i * 42, g.measureText(s).width, 40, 'h1'); });
+    ['Volume grew on the northern lanes while the cost per lane held flat.', 'September dipped while the Rotterdam lane was closed.'].forEach((s, i) => text(s, L, 230 + i * 24, '400 16px Inter, "Helvetica Neue", Arial, sans-serif', '#5A6068'));
     box(L, 212, 560, 50, 'p');
     g.fillStyle = '#ECEDEF'; g.fillRect(L, 290, R - L, 1); g.fillRect(L, 392, R - L, 1);
     [['Tonnes moved', '41,280'], ['On-time delivery', '96.4%'], ['Average lane cost', '€1,840'], ['Active lanes', '23']].forEach(([k, v], i) => {
       const x = L + i * 239, moved = !r1 && i === 1;
-      text(k, x, 322, '400 12px Inter', '#7A7F86');
-      text(v, x, moved ? 374 : 362, moved ? '500 32px Inter' : '500 28px Inter', moved ? '#1F8A4C' : '#15171A');
+      text(k, x, 322, '400 12px Inter, "Helvetica Neue", Arial, sans-serif', '#7A7F86');
+      text(v, x, moved ? 374 : 362, moved ? '500 32px Inter, "Helvetica Neue", Arial, sans-serif' : '500 28px Inter, "Helvetica Neue", Arial, sans-serif', moved ? '#1F8A4C' : '#15171A');
       box(x, 304, 210, 76, 'div');
     });
-    text('Tonnes moved per week', L, 446, '500 15px Inter', '#15171A'); box(L, 432, 180, 20, 'h2');
-    text('Q3 2026, all lanes', R, 446, '400 12px Inter', '#7A7F86', 'right');
+    text('Tonnes moved per week', L, 446, '500 15px Inter, "Helvetica Neue", Arial, sans-serif', '#15171A'); box(L, 432, 180, 20, 'h2');
+    text('Q3 2026, all lanes', R, 446, '400 12px Inter, "Helvetica Neue", Arial, sans-serif', '#7A7F86', 'right');
     const PL = L + 44, PT = 470, PB = 700, slot = (R - PL) / 13;
     for (let i = 0; i <= 4; i++) {
       const y = PB - i * 1000 / 4000 * (PB - PT);
       g.fillStyle = r1 ? '#C9CED6' : 'rgba(0,0,0,.07)'; g.fillRect(PL, y, R - PL, 1);
-      text((i * 1000).toLocaleString('en-US'), PL - 10, y + 4, `${r1 ? 600 : 400} 11px Inter`, r1 ? '#4B5563' : '#8A9099', 'right');
+      text((i * 1000).toLocaleString('en-US'), PL - 10, y + 4, `${r1 ? 600 : 400} 11px Inter, "Helvetica Neue", Arial, sans-serif`, r1 ? '#4B5563' : '#8A9099', 'right');
     }
     WEEKS.forEach((v, i) => {
       const bw = r1 ? 40 : 22, x = PL + i * slot + (slot - bw) / 2, h = v / 4000 * (PB - PT);
       g.fillStyle = r1 ? '#2F6FE4' : '#2F3A45'; g.beginPath(); g.roundRect(x, PB - h, bw, h, r1 ? 0 : 2); g.fill();
-      text('W' + (27 + i), PL + i * slot + slot / 2, 724, `${r1 ? 600 : 400} 11px Inter`, r1 ? '#4B5563' : '#8A9099', 'center');
+      text('W' + (27 + i), PL + i * slot + slot / 2, 724, `${r1 ? 600 : 400} 11px Inter, "Helvetica Neue", Arial, sans-serif`, r1 ? '#4B5563' : '#8A9099', 'center');
     });
     box(PL, PT - 4, R - PL, PB - PT + 30, 'svg');
-    if (!r1) { const s = 'Weeks 36 and 37 exclude the Rotterdam lane, closed from 2 to 10 September.'; text(s, L, 756, '400 12px Inter', '#A3A8AE'); g.font = '400 12px Inter'; box(L, 744, g.measureText(s).width, 16, 'small'); }
-    text('Busiest lanes', L, 812, '500 15px Inter', '#15171A'); box(L, 798, 110, 20, 'h2');
+    if (!r1) { const s = 'Weeks 36 and 37 exclude the Rotterdam lane, closed from 2 to 10 September.'; text(s, L, 756, '400 12px Inter, "Helvetica Neue", Arial, sans-serif', '#A3A8AE'); g.font = '400 12px Inter, "Helvetica Neue", Arial, sans-serif'; box(L, 744, g.measureText(s).width, 16, 'small'); }
+    text('Busiest lanes', L, 812, '500 15px Inter, "Helvetica Neue", Arial, sans-serif', '#15171A'); box(L, 798, 110, 20, 'h2');
     const cols = [L, 640, 820, R];
-    ['Lane', 'Tonnes', 'On time', 'Cost per trip'].forEach((s, i) => text(s, cols[i], 846, '600 12px Inter', '#6B7178', i ? 'right' : 'left'));
+    ['Lane', 'Tonnes', 'On time', 'Cost per trip'].forEach((s, i) => text(s, cols[i], 846, '600 12px Inter, "Helvetica Neue", Arial, sans-serif', '#6B7178', i ? 'right' : 'left'));
     box(L, 832, R - L, 20, 'thead'); g.fillStyle = '#ECEDEF'; g.fillRect(L, 858, R - L, 1);
     LANES.forEach((row, j) => {
       const y = 890 + j * 42;
-      row.forEach((s, i) => text(s, cols[i], y, '400 13.5px Inter', '#15171A', i ? 'right' : 'left'));
+      row.forEach((s, i) => text(s, cols[i], y, '400 13.5px Inter, "Helvetica Neue", Arial, sans-serif', '#15171A', i ? 'right' : 'left'));
       g.fillStyle = '#F3F3F4'; g.fillRect(L, y + 16, R - L, 1); box(L, y - 20, R - L, 36, 'tr');
     });
     return { c, url:c.toDataURL('image/png'), boxes };

@@ -378,6 +378,23 @@ test('capture: a page that draws its content after load (a dev-server SPA) is re
   } finally { fs.rmSync(d, { recursive: true, force: true }); }
 }, 'browser');
 
+test('capture: the ready tab of a warm browser is a new context each round, at the asked width; boxes read the same through either transfer', async () => {
+  const d = tmpdir(), f = path.join(d, 'store.html'), g = path.join(d, 'proto.html');
+  fs.writeFileSync(f, `<!doctype html><h1 id="n"></h1><script>const k = 'nailr-test'; localStorage.setItem(k, +(localStorage.getItem(k) || 0) + 1); n.textContent = 'Visit ' + localStorage.getItem(k);</script>`);
+  // Old Prototype.js adds Array.prototype.toJSON, so the page's JSON cannot carry the boxes: Playwright's transfer must.
+  fs.writeFileSync(g, `<!doctype html><h1>Same</h1><p class="a">Boxes</p><script>Array.prototype.toJSON = function () { return 'broken'; };</script>`);
+  try {
+    const texts = r => r.pages.flatMap(p => p.boxes).map(b => b.text);
+    const a = await C.capture({ url: 'file://' + f, width: 1100, browser });
+    await new Promise(r => setTimeout(r, 300));
+    const b = await C.capture({ url: 'file://' + f, width: 1100, browser });
+    assert.deepEqual([texts(a), texts(b)], [['Visit 1'], ['Visit 1']], 'storage carried into the next round');
+    const c = await C.capture({ url: 'file://' + f, width: 390, browser });
+    assert.equal(c.view.w, 390);
+    assert.deepEqual(texts(await C.capture({ url: 'file://' + g, width: 1100, browser })), ['Same', 'Boxes']);
+  } finally { fs.rmSync(d, { recursive: true, force: true }); }
+}, 'browser');
+
 // ---------- browser: the real server, two rounds ----------
 function startPin(file, extra = [], env = {}) {
   return new Promise((resolve, reject) => {
@@ -637,6 +654,25 @@ test('config: layered nailr.config.json, initConfig idempotency, and isolated cu
     assert.equal(findings[0].rule, 'no-lorem');
     assert.equal(findings[0].fix, 'Replace placeholder');
   } finally { fs.rmSync(d, { recursive: true, force: true }); }
+});
+
+test('config: a cwd nailr.config.json is a repo config too, so its JS plugins load only with --plugins; ~/.nailr/config.json plugins always load', () => {
+  const d = tmpdir(), home = tmpdir(), cwd = process.cwd(), oldHome = process.env.HOME, oldProfile = process.env.USERPROFILE;
+  try {
+    fs.writeFileSync(path.join(d, 'nailr.config.json'), JSON.stringify({ skin: 'alabaster', plugins: ['./repo-rule.js'] }));
+    fs.mkdirSync(path.join(home, '.nailr')); fs.writeFileSync(path.join(home, '.nailr', 'config.json'), JSON.stringify({ plugins: ['./mine.js'] }));
+    process.env.HOME = process.env.USERPROFILE = home; process.chdir(d);
+    const blocked = CFG.loadConfig(d);
+    assert.equal(blocked.skin, 'alabaster', 'the rest of the repo config still applies');
+    assert.deepEqual(blocked.plugins, [path.join(home, '.nailr', 'mine.js')], 'a cwd config plugin loaded without --plugins');
+    assert.deepEqual(blocked._blockedPlugins, [path.join(fs.realpathSync(d), 'repo-rule.js')]);
+    const trusted = CFG.loadConfig(d, { trustDirPlugins: true });
+    assert.deepEqual(trusted.plugins, [path.join(home, '.nailr', 'mine.js'), path.join(fs.realpathSync(d), 'repo-rule.js')]);
+    assert.deepEqual(trusted._blockedPlugins, []);
+  } finally {
+    process.chdir(cwd); process.env.HOME = oldHome; if (oldProfile === undefined) delete process.env.USERPROFILE; else process.env.USERPROFILE = oldProfile;
+    fs.rmSync(d, { recursive: true, force: true }); fs.rmSync(home, { recursive: true, force: true });
+  }
 });
 
 test('paths: new names win; an old ~/.pin-quiver, .pins or pin.config.json is used only when it is the only one; nothing moves', () => {
@@ -1030,7 +1066,7 @@ test('plugin: marketplace, manifest and MCP config parse; the skill has frontmat
   const man = JSON.parse(read('plugin/.claude-plugin/plugin.json'));
   assert.equal(man.name, 'nailr'); assert.equal(man.version, pkg.version, 'plugin.json version follows package.json');
   assert.deepEqual(man.mcpServers?.nailr, { command: 'npx', args: ['-y', `nailr@${pkg.version}`, 'mcp'] }, 'the MCP server starts this exact release, never whatever "nailr" resolves to');
-  const skill = read('plugin/skills/pin-review-loop/SKILL.md'), fm = skill.match(/^---\n([\s\S]*?)\n---\n/);
+  const skill = read('plugin/skills/pin-review-loop/SKILL.md'), fm = skill.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n/);
   assert.ok(fm, 'SKILL.md starts with a frontmatter block');
   assert.match(fm[1], /^name: pin-review-loop$/m); assert.match(fm[1], /^description: \S.{40,}$/m);
   assert.equal(skill, read('.claude/skills/pin-review-loop/SKILL.md'), 'the plugin skill and .claude/skills copy differ: edit both');
