@@ -3,7 +3,7 @@
 // This file is the CLI, the local server and the round lifecycle. The engine lives in lib/ and never touches ui.html.
 const fs = require('fs'), path = require('path'), http = require('http'), os = require('os');
 const crypto = require('crypto'), { execFileSync } = require('child_process');
-const { openUrl, readClipboardText, readClipboardPng } = require('./lib/platform');
+const { openUrl, readClipboardText, readClipboardPng, boostProcess } = require('./lib/platform');
 const D = require('./lib/diff'), F = require('./lib/format'), C = require('./lib/capture'), S = require('./lib/suggest'), CFG = require('./lib/config'), A = require('./lib/agent'), SH = require('./lib/share'), X = require('./lib/facts'), MK = require('./lib/mark'), P = require('./lib/paths'), { decodePng } = require('./lib/png');
 
 const USAGE = `usage: nailr <what | doctor | init | tui | mcp> [--wait] [--stay] [--watch] [--json] [--no-open] [--mobile | --width=390] [--lint] [--live [--fresh-profile]]
@@ -31,6 +31,7 @@ const notifyMode = has('--notify'), reloadMode = has('--reload'), askMode = has(
 const skinFlag = (args.find(a => a.startsWith('--skin=')) || '').slice(7);
 if (has('--help') || (!target && !paste)) { console.log(USAGE); process.exit(has('--help') ? 0 : 1); }
 const fail = m => { console.error(m); process.exit(1); };
+boostProcess();
 // The started agent may run pin.js only as --notify and --ask (lib/agent.js). Those only talk to an open --stay session, so
 // with them no subcommand and no --reload may run: `mcp` and `--reload` lead to a capture, and a capture loads config plugins.
 // A flag that only starts like one of them (--notifyX, --ask=...) fails too, so a looser rule match cannot reach a capture.

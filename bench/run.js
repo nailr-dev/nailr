@@ -1039,6 +1039,15 @@ test('plugin: marketplace, manifest and MCP config parse; the skill has frontmat
   for (const t of MCP.TOOLS) assert.ok(setup.includes('`' + t.name + '`'), `docs/mcp-setup.md does not list ${t.name}`);
 });
 
+test('platform.boostProcess: respects NAILR_NO_BOOST/PIN_NO_BOOST opt-outs and never throws', () => {
+  const PL = require(path.join(root, 'lib', 'platform'));
+  assert.equal(PL.boostProcess(process.pid, process.platform, { NAILR_NO_BOOST: '1' }), false);
+  assert.equal(PL.boostProcess(process.pid, process.platform, { PIN_NO_BOOST: '1' }), false);
+  const ok = PL.boostProcess(process.pid, process.platform, {});
+  assert.equal(typeof ok, 'boolean');
+  if (process.platform === 'darwin') assert.equal(ok, true, 'taskpolicy -B -t 0 -l 0 should succeed without sudo on macOS');
+});
+
 (async () => {
   const t0 = Date.now();
   let canBrowse = true;
