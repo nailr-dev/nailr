@@ -489,7 +489,21 @@ test('agent: only allowlisted harnesses, checked model and effort, fixed argv wi
   assert.deepEqual(a, { harness: 'claude', auto: true, model: { claude: 'claude-haiku-5-5' }, effort: { claude: 'low' } });
   const [bin, argv] = A.command(a, 'PROMPT', '/x/pin.js');
   assert.equal(bin, 'claude');
-  assert.deepEqual(argv, ['-p', 'PROMPT', '--permission-mode', 'acceptEdits', '--allowedTools', 'Bash(node /x/pin.js:*)', '--model', 'claude-haiku-5-5', '--effort', 'low']);
+  assert.deepEqual(argv, ['-p', 'PROMPT', '--permission-mode', 'acceptEdits', '--allowedTools', 'Bash(node /x/pin.js --notify:*),Bash(node /x/pin.js --ask:*)', '--model', 'claude-haiku-5-5', '--effort', 'low']);
+  // The rules allow `node pin.js --notify <anything>`, so pin.js itself refuses what would lead to a capture or write a config.
+  const box = fs.mkdtempSync(path.join(os.tmpdir(), 'pin-bridge-'));
+  for (const extra of [['--notify', 'mcp'], ['--notify', 'init'], ['--ask', 'tui', 'q'], ['--notify', 'doctor'], ['--notify', '--reload', 'a.html'], ['--ask', 'a.html', 'q', '--reload'], ['--notifyX', 'a.html'], ['--ask=q', 'a.html']]) {
+    const r = require('child_process').spawnSync(process.execPath, [path.join(root, 'pin.js'), ...extra], { cwd: box, input: '', encoding: 'utf8', timeout: 10000, env: { ...process.env, HOME: box } });
+    assert.equal(r.status, 1, `${extra.join(' ')} must be refused, got ${r.status}: ${r.stdout}${r.stderr}`);
+    assert.match(r.stderr, /only talk to an open --stay session/);
+  }
+  assert.ok(!fs.existsSync(path.join(box, 'nailr.config.json')), '--notify init wrote a config');
+  fs.rmSync(box, { recursive: true, force: true });
+  // The rule must not cover a plain run: `node pin.js page.html` loads the folder's config plugins, which the agent can write.
+  for (const rule of argv[5].split(',')) assert.match(rule, /^Bash\(node \/x\/pin\.js --(notify|ask):\*\)$/);
+  // Every command the prompt gives the agent is covered by one of the rules.
+  const told = A.prompt({ notes: '/n', pinJs: '/x/pin.js', target: '/t/a.html' }).match(/node \/x\/pin\.js --\w+/g);
+  assert.deepEqual([...new Set(told)], ['node /x/pin.js --notify', 'node /x/pin.js --ask']);
   assert.deepEqual(A.command(A.clean({ harness: 'codex' }), 'P', 'p')[1], ['exec', 'P', '--sandbox', 'workspace-write', '--skip-git-repo-check']);
   assert.deepEqual(A.command(A.clean({ harness: 'gemini' }), 'P', 'p')[1], ['-p', 'P', '--approval-mode', 'auto_edit']);
   assert.equal(A.command(A.clean({}), 'P', 'p'), null);
@@ -861,6 +875,22 @@ test('runtime: passwords, tokens and keys are blanked before anything is stored'
   assert.ok(out.includes('"title":""') && out.includes('"note":"ok"') && out.includes('name=bob'), 'ordinary fields are kept');
   assert.equal(C.cleanUrl('https://user:pw@localhost:3000/api/save?token=abc&id=5&api_key=zzz'), 'https://localhost:3000/api/save?token=redacted&id=5&api_key=redacted');
   assert.ok(C.redact('x'.repeat(9000)).length <= 2000);
+});
+test('runtime: a password in a Rails, PHP, multipart or bracketed JSON login body is blanked', () => {
+  const bodies = [
+    'user[email]=a%40b.com&user[password]=hunter2&commit=Log+in',
+    'user%5Bemail%5D=a%40b.com&user%5Bpassword%5D=hunter2',
+    '------B\r\nContent-Disposition: form-data; name="email"\r\n\r\na@b.com\r\n------B\r\nContent-Disposition: form-data; name="user[password]"\r\n\r\nhunter2\r\n------B--',
+    '{"user[password]":"hunter2","email":"a@b.com"}',
+    'pwd=hunter2&name=bob',
+    `user[password_confirmation_${'x'.repeat(80)}]=hunter2&name=bob`,   // a key longer than any fixed bound
+    `name=bob&${'y'.repeat(200)}_token=hunter2`,
+  ];
+  for (const b of bodies) { const out = C.redact(b); assert.ok(!out.includes('hunter2'), `hunter2 survived in ${JSON.stringify(out)}`); assert.ok(out.includes('a@b.com') || out.includes('a%40b.com') || out.includes('name=bob'), `ordinary fields are kept: ${out}`); }
+  assert.equal(C.cleanUrl('http://localhost/login?pwd=hunter2&next=%2F'), 'http://localhost/login?pwd=redacted&next=%2F');
+  // A page can log any text. One long run of secret words took 18s and blocked the server, the capture time limit included.
+  const t0 = performance.now(); C.redact('token'.repeat(1000)); C.redact('password'.repeat(1000) + '=x'); C.redact('name="password'.repeat(300));
+  assert.ok(performance.now() - t0 < 1000, `redact took ${Math.round(performance.now() - t0)}ms on a run of secret words`);
 });
 test('results: each last-round pin gets the review queue\'s word, a contradicted claim is listed, drift is counted by kind', () => {
   const items = [

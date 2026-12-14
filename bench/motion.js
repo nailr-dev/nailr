@@ -349,7 +349,7 @@ const settled = pg => pg.waitForFunction(() => !document.querySelector('#status 
       await pg.waitForFunction(() => !document.querySelector('#paper').classList.contains('landing'), null, { timeout: 8000 });
       const run = fs.readdirSync(path.join(tmp, '.nailr')).find(f => /^report\.html-/.test(f)), log = fs.readFileSync(path.join(tmp, '.nailr', 'report.html.agent.log'), 'utf8');
       assert.match(fs.readFileSync(path.join(tmp, '.nailr', run, 'notes.md'), 'utf8'), /## Standing rules from the reviewer[\s\S]*DESIGN\.md before you change anything\. It has 1 rule\./);
-      assert.match(log, /^ARGV: -p Read .*notes\.md and act on each pin\..* --permission-mode acceptEdits --allowedTools Bash\(node .*pin\.js:\*\) --model claude-haiku-5-5 --effort low/);
+      assert.match(log, /^ARGV: -p Read .*notes\.md and act on each pin\..* --permission-mode acceptEdits --allowedTools Bash\(node .*pin\.js --notify:\*\),Bash\(node .*pin\.js --ask:\*\) --model claude-haiku-5-5 --effort low/);
       assert.deepEqual(await pg.$$eval('.pin.old', n => n.map(x => x.textContent)), ['R1·1FIXED']);
       await pg.context().close();
       // The saved skin applies in a new browser profile. Each run has a new port, so the tab starts with no saved skin of its own.
