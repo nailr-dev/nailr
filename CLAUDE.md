@@ -135,7 +135,7 @@ Engine
 
 Package
 - [x] Add `files` to `package.json` (2026-12-13: 35 files, 288 kB). Today `npm pack` ships 67 files (626 kB), with `bench/`, `docs/img/`, `.claude/`, `.github/` and `CLAUDE.md`. Ship `pin.js`, `lib/`, `ui.html`, `fonts/`, `skins/`, `brand/`, `macros.json`, `examples/`, README, LICENSE.
-- [ ] README pictures use absolute GitHub URLs, so they show on npmjs.com when `docs/img/` is not in the package. (2026-12-14, PR #7: the URLs point at `raw.githubusercontent.com/meeingtd/nailr/main/`. Not checked: the repo is private, so they 404 outside it. `gh` now resolves the repo to `nailr-dev/nailr`: point the URLs at the final owner before the repo is public, then tick.)
+- [ ] README pictures use absolute GitHub URLs, so they show on npmjs.com when `docs/img/` is not in the package. (2026-12-14, PR #7: the URLs point at `raw.githubusercontent.com/nailr-dev/nailr/main/`, the repo's new owner. Not checked: the repo is private, so they 404 outside it. Tick when the repo is public and the pictures load.)
 - [x] `npm pack --dry-run` lists only those files. `npx nailr doctor` passes from an empty folder with a clean `HOME` (2026-12-13, macOS). Not yet on Linux or Windows.
 - [x] Version `1.1.0` and its CHANGELOG entry (2026-12-13, the user's pick: it follows Julian's 1.0.5a/b numbering).
 
