@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; frame-src 'self'; connect-src 'self'; base-uri 'self'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Privacy: Nailr</title>
+<meta name="description" content="Nailr runs on your machine and sends nothing to us. nailr.dev sets no cookies and runs no analytics.">
+<link rel="canonical" href="https://nailr.dev/privacy/">
+<link rel="icon" type="image/svg+xml" href="/brand/favicon.svg">
+<link id="skin" rel="stylesheet" href="/demo/skins/default.css">
+<link rel="stylesheet" href="/base.css">
+<script>try { if (localStorage.getItem('pq.skin') === 'alabaster') { document.getElementById('skin').href = '/demo/skins/alabaster.css'; document.documentElement.classList.add('light'); } } catch {}</script>
+</head>
+<body>
+<header>
+  <div class="wrap"><div class="sheet">
+    <a href="/" aria-label="Nailr home">
+      <img class="lockup o" src="/brand/lockup-obsidian.svg" alt="Nailr" width="105" height="28">
+      <img class="lockup p" src="/brand/lockup-paper.svg" alt="Nailr" width="105" height="28">
+    </a>
+    <nav>
+      <a class="act hide-s" href="/demo/">Demo</a>
+      <a class="act hide-s" href="/#faq">FAQ</a>
+      <a class="act hide-s" href="/about/">About</a>
+      <a class="act" href="https://github.com/nailr-dev/nailr" rel="noopener noreferrer">GitHub</a>
+      <button class="act" id="theme" type="button" aria-label="Switch theme"><span class="sq" id="theme-sq"></span><span id="theme-lab">Obsidian</span></button>
+    </nav>
+  </div></div>
+</header>
+
+<main class="wrap">
+  <div class="sheet">
+    <section class="band" aria-labelledby="h">
+      <h1 class="t1" id="h">Nailr sends nothing to us, and this site sets no cookies.</h1>
+      <p class="deck">Nailr runs on your machine and needs no account. This page says what stays where, in the CLI and on nailr.dev.</p>
+      <div class="ro meta"><span>Updated: <b>2026-12-14</b></span></div>
+      <dl class="rows">
+        <div><dt><h3>The Nailr CLI</h3></dt><dd>
+          <p>Nailr serves the workbench from a local server that listens only on 127.0.0.1 and checks a 128-bit token on every request. The bridge file that holds the token is written <code>0600</code>, readable by you alone.</p>
+          <p>Nailr has no telemetry and no account, and it uploads nothing. Rounds, notes, pictures and the review file stay in the <code>.nailr/</code> folder of your project. Console errors from the page you review go to <code>runtime.json</code> in the round folder, on your disk, with passwords, tokens and keys blanked.</p>
+        </dd></div>
+        <div><dt><h3>Your coding agent</h3></dt><dd><p>The agent you connect reads the notes Nailr writes. It talks to its own provider under that provider's terms, as it does without Nailr. Nailr starts an agent only when you turn on <code>Start the agent on Send</code>.</p></dd></div>
+        <div><dt><h3>npx and npm</h3></dt><dd><p><code>npx nailr</code> downloads Nailr from the npm registry. npm's own privacy policy covers that download.</p></dd></div>
+        <div><dt><h3>nailr.dev</h3></dt><dd>
+          <p>This site sets no cookies and runs no analytics or third-party scripts. Its fonts and pictures come from nailr.dev.</p>
+          <p>It stores one thing in your browser's <code>localStorage</code>: your theme, Obsidian or Paper, under <code>pq.skin</code>. Demo Mode also keeps the pins and settings you make in it under <code>pq.</code> keys. None of it leaves your browser, and clearing the site's data removes it.</p>
+        </dd></div>
+        <div><dt><h3>Hosting</h3></dt><dd><p>nailr.dev is served by GitHub Pages. GitHub logs the IP address of each visit for security, under the <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" rel="noopener noreferrer">GitHub General Privacy Statement</a>.</p></dd></div>
+        <div><dt><h3>Contact</h3></dt><dd><p><a href="mailto:maahir@nailr.dev">maahir@nailr.dev</a> and <a href="mailto:julianw@nailr.dev">julianw@nailr.dev</a>.</p></dd></div>
+      </dl>
+    </section>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap"><div class="sheet"><div class="band">
+    <div>
+      <p class="by">Made by Julian, and Maahir at <a href="https://kagaz.page" rel="noopener noreferrer">Kagaz</a>.</p>
+      <div class="links">
+        <a href="/about/">About</a>
+        <a href="/#faq">FAQ</a>
+        <a href="/privacy/">Privacy</a>
+        <a href="https://github.com/nailr-dev/nailr" rel="noopener noreferrer">GitHub</a>
+        <a href="mailto:maahir@nailr.dev">maahir@nailr.dev</a>
+        <a href="mailto:julianw@nailr.dev">julianw@nailr.dev</a>
+      </div>
+    </div>
+    <div class="ro"><span>Version: <b>1.1.0</b></span><span>Licence: <b>MIT</b></span></div>
+  </div></div></div>
+</footer>
+<script src="/theme.js"></script>
+</body>
+</html>

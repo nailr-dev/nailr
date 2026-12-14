@@ -2,4 +2,6 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://nailr.dev/</loc></url>
   <url><loc>https://nailr.dev/demo/</loc></url>
+  <url><loc>https://nailr.dev/about/</loc></url>
+  <url><loc>https://nailr.dev/privacy/</loc></url>
 </urlset>
