@@ -705,7 +705,9 @@ const macros = () => {
         console.log(wait ? `Saved ${out}\n\n${md}` : 'Saved ' + out);
       }
       send('application/json', JSON.stringify({ path: out, started: startAgent(out) }));
-      if (wait && !stay) res.on('finish', () => process.exit(0));
+      // Exit once the tab has the answer. Exiting on 'finish' alone can reset the socket on Windows before the reply is read,
+      // and the tab then says the round was not sent. End the socket and exit when it closes, or after 1s.
+      if (wait && !stay) res.on('finish', () => { const bye = () => process.exit(0); req.socket.once('close', bye); req.socket.end(); setTimeout(bye, 1000).unref(); });
     });
     file404();
   });

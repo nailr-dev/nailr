@@ -312,6 +312,16 @@ test('capture: a CSS-only restyle changes the hash, breaks a KEEP visually and s
   const radar = D.unrequestedChanges(r1.boxes, two.pages, []);
   assert.deepEqual(radar.map(r => r.kind), ['style']);
 }, 'browser');
+test('captureLive: a locked profile reads as locked, on Windows too, and a generic close does not', () => {
+  const d = tmpdir();
+  try {
+    const closed = 'browserType.launchPersistentContext: Target page, context or browser has been closed';
+    assert.equal(C.lockedProfile(d, 'Failed to create a ProcessSingleton for your profile directory'), true);
+    assert.equal(C.lockedProfile(d, closed), false, 'a browser that closed with no lock file is not a locked profile');
+    fs.writeFileSync(path.join(d, 'lockfile'), '');   // what Chrome on Windows keeps in a profile it holds
+    assert.equal(C.lockedProfile(d, closed), true);
+  } finally { fs.rmSync(d, { recursive: true, force: true }); }
+});
 test('captureLive: persistent profile, Snap via Ctrl+Shift+S, viewport-relative boxes, pill left out', async () => {
   const profileDir = tmpdir();
   try {
@@ -373,7 +383,7 @@ function startPin(file, extra = [], env = {}) {
   return new Promise((resolve, reject) => {
     const p = spawn(process.execPath, [path.join(root, 'pin.js'), file, '--no-open', '--wait', ...extra], { env: { ...process.env, ...env } });
     let out = '', err = '';
-    p.stdout.on('data', d => { out += d; const m = /Pin here: (http:\/\/127\.0\.0\.1:(\d+)\/\?t=(\w+))/.exec(out); if (m && !p.ready) { p.ready = true; resolve({ p, url: m[1], port: +m[2], token: m[3], out: () => out }); } });
+    p.stdout.on('data', d => { out += d; const m = /Pin here: (http:\/\/127\.0\.0\.1:(\d+)\/\?t=(\w+))/.exec(out); if (m && !p.ready) { p.ready = true; resolve({ p, url: m[1], port: +m[2], token: m[3], out: () => out, err: () => err }); } });
     p.stderr.on('data', d => { err += d; });
     p.on('exit', c => { if (!p.ready) reject(new Error(`pin exited ${c}: ${err}`)); });
     // A capture that never answers must fail the test, not hang the run.
@@ -385,7 +395,8 @@ function call(s, method, pathName, body, { token = s.token, host = `127.0.0.1:${
     const req = http.request({ host: '127.0.0.1', port: s.port, method, path: `${pathName}${token ? `?t=${token}` : ''}`, headers: { host } }, res => {
       const chunks = []; res.on('data', c => chunks.push(c)); res.on('end', () => resolve({ status: res.statusCode, type: res.headers['content-type'], body: Buffer.concat(chunks) }));
     });
-    req.on('error', reject); if (body !== undefined) req.write(JSON.stringify(body)); req.end();
+    req.on('error', e => reject(new Error(`${method} ${pathName}: ${e.message}${s.err?.() ? `; server stderr: ${s.err().slice(-500)}` : ''}`)));
+    if (body !== undefined) req.write(JSON.stringify(body)); req.end();
   });
 }
 const json = r => JSON.parse(r.body.toString());
@@ -504,7 +515,8 @@ test('agent: only allowlisted harnesses, checked model and effort, fixed argv wi
   assert.equal(A.safePath('/x/pin.js'), true); assert.equal(A.safePath('/x y/pin.js'), false); assert.equal(A.safePath('/x;id/pin.js'), false);
   assert.equal(A.start(a, { notes: '/n', pinJs: '/x $(id)/pin.js', target: '/t', cwd: '.', logFile: '/dev/null' }), null, 'an unsafe pin.js path must not start an agent');
   // An install folder with a space: a wrapper with a safe path runs the real file with the same arguments.
-  const rd = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'pin-run-'))), odd = path.join(rd, "my $(id) code", 'pin.js');
+  // .native: on Windows CI the temp path is 8.3 (RUNNER~1), and ~ is not a safe path character.
+  const rd = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'pin-run-'))), odd = path.join(rd, "my $(id) code", 'pin.js');
   fs.mkdirSync(path.dirname(odd)); fs.writeFileSync(odd, 'console.log(JSON.stringify([__filename, process.argv.slice(2)]))');
   const run = A.runner(odd, path.join(rd, 'home'));
   assert.ok(A.safePath(run) && run !== odd, run); assert.equal(A.runner('/x/pin.js', rd), '/x/pin.js'); assert.equal(A.runner(odd, path.join(rd, 'no way'), path.join(rd, 'no tmp')), '');
@@ -775,7 +787,7 @@ test('pin.js server: closing one of two tabs keeps it running, closing the last 
   fs.copyFileSync(path.join(root, 'examples', 'report.html'), f);
   const s = await new Promise((resolve, reject) => {
     const p = spawn(process.execPath, [path.join(root, 'pin.js'), f, '--no-open'], { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, PIN_BYE_MS: '300' } });
-    let out = '', err = ''; const t = setTimeout(() => { p.kill(); reject(new Error('timeout: ' + out + err)); }, 15000);
+    let out = '', err = ''; const t = setTimeout(() => { p.kill(); reject(new Error('timeout: ' + out + err)); }, 90000);   // same limit as startPin: a cold browser on a Windows runner is slow
     p.stderr.on('data', c => err += c);
     p.stdout.on('data', c => { out += c; const m = out.match(/http:\/\/127\.0\.0\.1:(\d+)\/\?t=([a-f0-9]+)/); if (m) { clearTimeout(t); resolve({ p, port: +m[1], token: m[2] }); } });
   });
@@ -786,7 +798,10 @@ test('pin.js server: closing one of two tabs keeps it running, closing the last 
     const a = await tab(), b = await tab();
     a.destroy(); await call(s, 'POST', '/bye'); await sleep(700);
     assert.equal(s.p.exitCode, null, 'the server stopped while a tab was still open');
-    b.destroy(); await sleep(100); await call(s, 'POST', '/bye'); await sleep(700);
+    // The server sees the closed stream when its socket closes, which can come after the next /bye on a slow runner. Say bye until it exits.
+    b.destroy();
+    const exited = new Promise(r => s.p.once('exit', r));
+    for (let i = 0; i < 20 && s.p.exitCode === null; i++) { await call(s, 'POST', '/bye').catch(() => {}); await Promise.race([exited, sleep(500)]); }
     assert.equal(s.p.exitCode, 0, 'the server kept running after the last tab closed');
   } finally { s.p.kill('SIGTERM'); fs.rmSync(d, { recursive: true, force: true }); }
 }, 'browser', true);
@@ -810,7 +825,7 @@ test('pin.js --stay bridge: --notify streams steps/files/suggest and --reload ho
     assert.equal(nRes.status, 0);
     assert.equal(JSON.parse(nRes.stdout).ok, true);
     const bStat = fs.statSync(path.join(d, '.nailr', 'report.html.bridge.json'));
-    assert.equal(bStat.mode & 0o777, 0o600, 'bridge file must be 0600 owner-only');
+    if (process.platform !== 'win32') assert.equal(bStat.mode & 0o777, 0o600, 'bridge file must be 0600 owner-only');   // Windows has no POSIX modes: the file takes the folder's ACL
     const info1 = json(await call(s, 'GET', '/info'));
     assert.equal(info1.agentState.step, 'Adjusting header');
     assert.equal(info1.agentState.files[0].name, 'report.html');
@@ -831,7 +846,7 @@ test('pin.js --stay bridge: --notify streams steps/files/suggest and --reload ho
     // Share past its time limit (PIN_SHARE_MS=1) still answers, with the pictures as PNG.
     const t0 = Date.now(), sh = json(await call(s, 'POST', '/share', {}));
     assert.ok(Date.now() - t0 < 5000 && sh.rounds === 1);
-    const review = fs.readFileSync(path.resolve(sh.path.startsWith('/') ? sh.path : path.join(process.cwd(), sh.path)), 'utf8');
+    const review = fs.readFileSync(path.resolve(process.cwd(), sh.path), 'utf8');
     assert.ok(review.includes('data:image/png;base64,') && !review.includes('data:image/webp'));
   } finally { s.p.kill('SIGTERM'); fs.rmSync(d, { recursive: true, force: true }); }
 }, 'browser', true);
@@ -930,7 +945,7 @@ test('nailr mcp: speaks the protocol, lists five tools, and fails closed without
     assert.ok((await c.tool('pin_open', { target: path.join(d, 'missing.html'), open: false })).isError);
     assert.ok((await c.tool('pin_open', { target: '' })).isError);
     assert.deepEqual(fs.readdirSync(d), ['page.html'], 'a failed call must not leave files behind');
-  } finally { c.p.kill(); fs.rmSync(d, { recursive: true, force: true }); }
+  } finally { c.p.kill(); if (c.p.exitCode === null) await new Promise(r => c.p.once('exit', r)); fs.rmSync(d, { recursive: true, force: true }); }   // Windows locks a running process's cwd
 });
 test('nailr mcp end to end: open, wait for Send, notes carry runtime errors + source line + tokens, ask, reload returns measured results', async () => {
   const d = tmpdir(), c = mcpClient(d);
@@ -971,7 +986,9 @@ test('nailr mcp end to end: open, wait for Send, notes carry runtime errors + so
     assert.match(notes.split('## Pin 3')[1], /- Component: \(unknown\) \(route `\/app`\)/, 'no framework data: nothing is made up');
     assert.match(notes, /- View: 1100px wide · prefers-color-scheme light · theme data-theme="dusk"/);
     assert.match(notes.split('## Pin 3')[1], /- Tokens: (?=.*bg var\(--accent\))(?=.*pad calc\(var\(--space\) \* 2\))(?=.*color var\(--ink\))/, 'own tokens and the inherited colour token');
-    assert.match(notes, /## Runtime errors on this page\n\n(?=.*1 TypeError)(?=.*1 HTTP 422 POST \/api\/save)(?=.*1 console error).*First: "TypeError: Cannot read properties of undefined \(reading 'map'\)" at \/app:\d+\./);
+    // The message is the section on one line: the default one shows only the start of notes.md, so a miss on CI hid which event was missing.
+    assert.match(notes, /## Runtime errors on this page\n\n(?=.*1 TypeError)(?=.*1 HTTP 422 POST \/api\/save)(?=.*1 console error).*First: "TypeError: Cannot read properties of undefined \(reading 'map'\)" at \/app:\d+\./,
+      'runtime section: ' + ((notes.split('## Runtime errors on this page')[1] || 'none').split('\n## ')[0].trim().replace(/\n+/g, ' | ').slice(0, 400)));
     for (const b of notes.split(/\n(?=## )/).filter(b => b.startsWith('## Pin '))) assert.ok(Buffer.byteLength('\n' + b) <= 1500, `pin block is ${Buffer.byteLength(b)} bytes`);
     assert.equal(summary.status, 'new'); assert.deepEqual(summary.pins.map(p => [p.n, p.kind]), [[1, 'fix'], [2, 'ask'], [3, 'fix']]);
     const log = fs.readFileSync(summary.runtime, 'utf8'), events = JSON.parse(log).events;
@@ -1001,7 +1018,8 @@ test('nailr mcp end to end: open, wait for Send, notes carry runtime errors + so
     // Counter-metric: the clean page's next round has no runtime section and no runtime.json.
     const saved2 = json(await call(s, 'POST', '/save', { marked: [tinyPng], overall: 'Good', checked: { ok: [1, 2] }, pins: [] }));
     assert.ok(!fs.readFileSync(saved2.path, 'utf8').includes('Runtime') && !fs.existsSync(path.join(path.dirname(saved2.path), 'runtime.json')));
-  } finally { c.p.kill(); if (pid) try { process.kill(pid, 'SIGTERM'); } catch {} app.close(); app.closeAllConnections?.(); await sleep(200); fs.rmSync(d, { recursive: true, force: true }); }
+  } finally { c.p.kill(); if (pid) try { process.kill(pid, 'SIGTERM'); } catch {} app.close(); app.closeAllConnections?.(); await sleep(200);
+    fs.rmSync(d, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); }   // Windows: the stopped session and its browser let go of the folder a moment later
 }, 'browser', true);
 
 (async () => {
@@ -1009,7 +1027,7 @@ test('nailr mcp end to end: open, wait for Send, notes carry runtime errors + so
   let canBrowse = true;
   try { browser = await C.launchBrowser(); } catch (e) { canBrowse = false; console.log(`!! SKIPPING browser tests: ${e.message}`); }
   let pass = 0, failN = 0, skip = 0;
-  const runOne = async t => { const s = Date.now(); try { await t.fn(); return [true, `ok   ${t.name} (${Date.now() - s}ms)`]; } catch (e) { return [false, `FAIL ${t.name}\n     ${String(e.stack || e).split('\n').slice(0, 4).join('\n     ')}`]; } };
+  const runOne = async t => { const s = Date.now(); try { await t.fn(); return [true, `ok   ${t.name} (${Date.now() - s}ms)`]; } catch (e) { return [false, `FAIL ${t.name}\n     ${String(e.stack || e).split('\n').slice(0, 16).join('\n     ')}`]; } };
   const report = ([ok, line]) => { ok ? pass++ : failN++; console.log(line); };
   // Tests that own their browser process (persistent profile, pin.js server) run side by side to stay under 10 s.
   const runnable = tests.filter(t => { if (t.needs === 'browser' && !canBrowse) { skip++; console.log(`SKIP ${t.name}`); return false; } return true; });
