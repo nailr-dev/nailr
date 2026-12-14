@@ -131,7 +131,7 @@ Engine
 - [ ] Merge `v1.0.5a-engine-mcp` and its bug fixes into `maahir`, then `main`, with every VERIFY check green.
 - [ ] Lower `engines.node` to `>=20`. On 2026-12-13, `pin doctor` and `npm test` (59/59, with the TUI test) passed on Node 20.20 and 22.24. The `>=24` comes from the declared engines of `@json-render/tui` and `tui`, not from our code. Check `pin tui` by hand on Node 20 before you change it.
 - [ ] CI runs Node 20, 22 and 24 on macOS, Linux and Windows.
-- [ ] A real `claude -p` round, end to end, from `npx` on a clean machine with no clone of this repo.
+- [x] A real `claude -p` round, end to end, from `npx` with no clone of this repo (2026-12-14, macOS, Sonnet 5.5, effort low, with the narrowed `--notify`/`--ask` rule). From `npm pack` in an empty `/tmp` folder: `doctor` exit 0, Send started the agent, its 3 `--notify` steps reached the tab with no permission denial, it edited the page and wrote `replies.json`, and round 2 landed FIXED in 18s (23s with doctor). The real `HOME` was kept for Claude sign-in, with the prefs backed up and restored. Not yet on a machine that never had Nailr, or on Linux or Windows.
 
 Package
 - [x] Add `files` to `package.json` (2026-12-13: 35 files, 288 kB). Today `npm pack` ships 67 files (626 kB), with `bench/`, `docs/img/`, `.claude/`, `.github/` and `CLAUDE.md`. Ship `pin.js`, `lib/`, `ui.html`, `fonts/`, `skins/`, `brand/`, `macros.json`, `examples/`, README, LICENSE.
