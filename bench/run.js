@@ -656,6 +656,25 @@ test('config: layered nailr.config.json, initConfig idempotency, and isolated cu
   } finally { fs.rmSync(d, { recursive: true, force: true }); }
 });
 
+test('config: a cwd nailr.config.json is a repo config too, so its JS plugins load only with --plugins; ~/.nailr/config.json plugins always load', () => {
+  const d = tmpdir(), home = tmpdir(), cwd = process.cwd(), oldHome = process.env.HOME, oldProfile = process.env.USERPROFILE;
+  try {
+    fs.writeFileSync(path.join(d, 'nailr.config.json'), JSON.stringify({ skin: 'alabaster', plugins: ['./repo-rule.js'] }));
+    fs.mkdirSync(path.join(home, '.nailr')); fs.writeFileSync(path.join(home, '.nailr', 'config.json'), JSON.stringify({ plugins: ['./mine.js'] }));
+    process.env.HOME = process.env.USERPROFILE = home; process.chdir(d);
+    const blocked = CFG.loadConfig(d);
+    assert.equal(blocked.skin, 'alabaster', 'the rest of the repo config still applies');
+    assert.deepEqual(blocked.plugins, [path.join(home, '.nailr', 'mine.js')], 'a cwd config plugin loaded without --plugins');
+    assert.deepEqual(blocked._blockedPlugins, [path.join(fs.realpathSync(d), 'repo-rule.js')]);
+    const trusted = CFG.loadConfig(d, { trustDirPlugins: true });
+    assert.deepEqual(trusted.plugins, [path.join(home, '.nailr', 'mine.js'), path.join(fs.realpathSync(d), 'repo-rule.js')]);
+    assert.deepEqual(trusted._blockedPlugins, []);
+  } finally {
+    process.chdir(cwd); process.env.HOME = oldHome; if (oldProfile === undefined) delete process.env.USERPROFILE; else process.env.USERPROFILE = oldProfile;
+    fs.rmSync(d, { recursive: true, force: true }); fs.rmSync(home, { recursive: true, force: true });
+  }
+});
+
 test('paths: new names win; an old ~/.pin-quiver, .pins or pin.config.json is used only when it is the only one; nothing moves', () => {
   const P = require('../lib/paths'), d = tmpdir();
   assert.equal(P.homeDir(d), path.join(d, '.nailr')); assert.equal(P.storeDir(d), path.join(d, '.nailr')); assert.equal(P.configFile(d), path.join(d, 'nailr.config.json'));
@@ -1047,7 +1066,7 @@ test('plugin: marketplace, manifest and MCP config parse; the skill has frontmat
   const man = JSON.parse(read('plugin/.claude-plugin/plugin.json'));
   assert.equal(man.name, 'nailr'); assert.equal(man.version, pkg.version, 'plugin.json version follows package.json');
   assert.deepEqual(man.mcpServers?.nailr, { command: 'npx', args: ['-y', `nailr@${pkg.version}`, 'mcp'] }, 'the MCP server starts this exact release, never whatever "nailr" resolves to');
-  const skill = read('plugin/skills/pin-review-loop/SKILL.md'), fm = skill.match(/^---\n([\s\S]*?)\n---\n/);
+  const skill = read('plugin/skills/pin-review-loop/SKILL.md'), fm = skill.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n/);
   assert.ok(fm, 'SKILL.md starts with a frontmatter block');
   assert.match(fm[1], /^name: pin-review-loop$/m); assert.match(fm[1], /^description: \S.{40,}$/m);
   assert.equal(skill, read('.claude/skills/pin-review-loop/SKILL.md'), 'the plugin skill and .claude/skills copy differ: edit both');
