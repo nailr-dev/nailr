@@ -27,6 +27,9 @@ jobs:
       - run: npm test
       # Not on Windows yet: its stand-in agent is a sh script, and Chrome exits at launch under the suite's
       # throwaway USERPROFILE (cause not found). npm test covers the engine on Windows. See CLAUDE.md, PR #7.
+      # DEBUG BRANCH ONLY: graphics probe before the motion suite.
+      - run: node bench/debug-gfx.js
+        continue-on-error: true
       - if: runner.os != 'Windows'
         run: node bench/motion.js --frames=motion-frames
       - if: failure()

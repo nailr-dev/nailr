@@ -182,7 +182,8 @@ const settled = pg => pg.waitForFunction(() => !document.querySelector('#status 
       requestAnimationFrame(tick);
     })`);
     if (framesDir) { await sleep(ms * .4); await shot(pg, name); }
-    return run;
+    // DEBUG BRANCH ONLY: frames drawn in each sampled moment.
+    return run.then(out => { console.log(`[gfx] sample ${name}: ${out.length} frames in ${ms}ms, lit>20 on ${out.filter(x => x.lit > 20).length}`); return out; });
   };
   const open = async (browser, url, opts = {}) => {
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 860 }, ...opts }), pg = await ctx.newPage();
@@ -208,7 +209,7 @@ const settled = pg => pg.waitForFunction(() => !document.querySelector('#status 
 
   let srv = await start(), browser;
   try {
-    browser = await C.launchBrowser({ headless: true, args: ['--no-sandbox'] });
+    browser = await C.launchBrowser({ headless: true, args: ['--no-sandbox', ...(process.env.MOTION_ARGS ? process.env.MOTION_ARGS.split(' ') : [])] });
     let pg = await open(browser, srv.url);
 
     await check('Cables and hover · each target plugs into its own port on the card, a light runs inside, a hovered note lights its spots', async () => {
