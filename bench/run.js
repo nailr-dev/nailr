@@ -956,7 +956,9 @@ test('nailr mcp end to end: open, wait for Send, notes carry runtime errors + so
     assert.match(notes.split('## Pin 3')[1], /- Component: \(unknown\) \(route `\/app`\)/, 'no framework data: nothing is made up');
     assert.match(notes, /- View: 1100px wide · prefers-color-scheme light · theme data-theme="dusk"/);
     assert.match(notes.split('## Pin 3')[1], /- Tokens: (?=.*bg var\(--accent\))(?=.*pad calc\(var\(--space\) \* 2\))(?=.*color var\(--ink\))/, 'own tokens and the inherited colour token');
-    assert.match(notes, /## Runtime errors on this page\n\n(?=.*1 TypeError)(?=.*1 HTTP 422 POST \/api\/save)(?=.*1 console error).*First: "TypeError: Cannot read properties of undefined \(reading 'map'\)" at \/app:\d+\./);
+    // The message is the section on one line: the default one shows only the start of notes.md, so a miss on CI hid which event was missing.
+    assert.match(notes, /## Runtime errors on this page\n\n(?=.*1 TypeError)(?=.*1 HTTP 422 POST \/api\/save)(?=.*1 console error).*First: "TypeError: Cannot read properties of undefined \(reading 'map'\)" at \/app:\d+\./,
+      'runtime section: ' + ((notes.split('## Runtime errors on this page')[1] || 'none').split('\n## ')[0].trim().replace(/\n+/g, ' | ').slice(0, 400)));
     for (const b of notes.split(/\n(?=## )/).filter(b => b.startsWith('## Pin '))) assert.ok(Buffer.byteLength('\n' + b) <= 1500, `pin block is ${Buffer.byteLength(b)} bytes`);
     assert.equal(summary.status, 'new'); assert.deepEqual(summary.pins.map(p => [p.n, p.kind]), [[1, 'fix'], [2, 'ask'], [3, 'fix']]);
     const log = fs.readFileSync(summary.runtime, 'utf8'), events = JSON.parse(log).events;
