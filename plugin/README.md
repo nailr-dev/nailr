@@ -8,7 +8,7 @@ This plugin adds two things to Claude Code:
 Install it:
 
 ```bash
-claude plugin marketplace add meeingtd/nailr
+claude plugin marketplace add nailr-dev/nailr
 claude plugin install nailr@nailr
 ```
 

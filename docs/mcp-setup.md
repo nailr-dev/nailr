@@ -29,7 +29,7 @@ Use one of these three ways.
 3. Or install the plugin. It adds the server and the `pin-review-loop` skill, which teaches the agent the whole loop:
 
    ```bash
-   claude plugin marketplace add meeingtd/nailr
+   claude plugin marketplace add nailr-dev/nailr
    claude plugin install nailr@nailr
    ```
 
