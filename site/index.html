@@ -28,7 +28,7 @@
   "url": "https://nailr.dev",
   "applicationCategory": "DeveloperApplication",
   "operatingSystem": "macOS, Linux, Windows",
-  "softwareVersion": "1.1.0",
+  "softwareVersion": "1.1.1",
   "license": "https://opensource.org/licenses/MIT",
   "codeRepository": "https://github.com/nailr-dev/nailr",
   "description": "Nailr is a visual review loop for AI coding agents.",
@@ -330,9 +330,9 @@
         </div>
         <p class="deck">Point at what is wrong on the rendered page and write one short note. Your agent gets each note with its element, style and source, and the next round shows how every pin measured. It runs on your machine with your own browser and agent, and your app's source never needs a change.</p>
         <div class="cmds">
-          <div class="cmd"><span class="for">Run</span><code>npx nailr http://localhost:3000</code><button class="act" type="button" data-copy="npx nailr http://localhost:3000">Copy</button></div>
+          <div class="cmd"><span class="for">Run</span><code>npx @nailr/cli http://localhost:3000</code><button class="act" type="button" data-copy="npx @nailr/cli http://localhost:3000">Copy</button></div>
         </div>
-        <p class="note">You need Node and Chrome, Edge or Brave. <code>npx nailr doctor</code> checks both.</p>
+        <p class="note">You need Node and Chrome, Edge or Brave. <code>npx @nailr/cli doctor</code> checks both.</p>
       </div>
       <div class="rig" id="rig" aria-hidden="true">
         <div class="bar"><span class="tile" id="hero-tile" data-ph="ready"><span class="cells"><s style="--i:0"></s><s style="--i:1"></s><s style="--i:2"></s><s style="--i:3"></s></span><span class="lab">Claude</span><span class="tag" id="hero-st">READY</span></span><span class="st" id="hero-line">Fix noted</span></div>
@@ -432,7 +432,7 @@
       <h2 id="agent-h">Your agent drives the loop from its own side</h2>
       <p class="lead">Add the MCP server or the Claude Code plugin. The agent opens the page for you, reads your pins from <code>notes.md</code>, reports each step into your tab with <code>--notify</code>, asks you with <code>--ask</code>, and loads the next round.</p>
       <div class="cmds">
-        <div class="cmd"><span class="for">MCP</span><code>claude mcp add nailr -- npx -y nailr mcp</code><button class="act" type="button" data-copy="claude mcp add nailr -- npx -y nailr mcp">Copy</button></div>
+        <div class="cmd"><span class="for">MCP</span><code>claude mcp add nailr -- npx -y @nailr/cli mcp</code><button class="act" type="button" data-copy="claude mcp add nailr -- npx -y @nailr/cli mcp">Copy</button></div>
         <div class="cmd"><span class="for">Plugin</span><code><span>claude plugin marketplace add nailr-dev/nailr</span><span>claude plugin install nailr@nailr</span></code><button class="act" type="button" data-copy="claude plugin marketplace add nailr-dev/nailr&#10;claude plugin install nailr@nailr">Copy</button></div>
       </div>
       <p class="note">Cursor, Codex and other MCP clients use the same server. The setup for each is in <a href="https://github.com/nailr-dev/nailr/blob/main/docs/mcp-setup.md" rel="noopener noreferrer">docs/mcp-setup.md</a>.</p>
@@ -442,7 +442,7 @@
       <h2 id="faq-h">Questions</h2>
       <dl class="rows">
         <div><dt><h3>Does it touch my app's source code?</h3></dt><dd><p>No. Nailr reads the page your app renders, in your own browser, and adds nothing to your code, your build or the page. The edits come from your coding agent, which you run and review.</p></dd></div>
-        <div><dt><h3>Which browsers and Node versions work?</h3></dt><dd><p>Node 20 or newer, and Chrome, Edge or Brave already installed on your machine. Another Chromium browser works when you set <code>PIN_CHROME_PATH</code> to its program file. Nailr never downloads a browser, and <code>npx nailr doctor</code> checks both.</p></dd></div>
+        <div><dt><h3>Which browsers and Node versions work?</h3></dt><dd><p>Node 20 or newer, and Chrome, Edge or Brave already installed on your machine. Another Chromium browser works when you set <code>PIN_CHROME_PATH</code> to its program file. Nailr never downloads a browser, and <code>npx @nailr/cli doctor</code> checks both.</p></dd></div>
         <div><dt><h3>Does anything leave my machine?</h3></dt><dd><p>Not from Nailr. Its server listens only on 127.0.0.1 and checks a 128-bit token on every request, the bridge file is readable by you alone, and there is no telemetry and no account. The review file is never uploaded: you send it yourself. Your coding agent talks to its own provider under its own terms, as it does without Nailr.</p></dd></div>
         <div><dt><h3>Which coding agents work with it?</h3></dt><dd><p>Any agent that can run a shell command or use an MCP server. Claude Code has a plugin, and <code>nailr mcp</code> works in Cursor, Codex, VS Code, Windsurf and other MCP clients. From the tab, Nailr can also start Claude Code, Codex or Gemini CLI for you when you press Send.</p></dd></div>
         <div><dt><h3>How is it different from a browser extension?</h3></dt><dd><p>There is nothing to install in your browser. Nailr captures the page itself, keeps each pin on its element from one round to the next, and measures the new round against the last, so every pin comes back with a result such as FIXED, UNCHANGED or BROKEN. The agent gets the element, its style and its source with each note.</p></dd></div>

@@ -1,6 +1,13 @@
 # Changelog
 
-## 1.1.0 (not yet on npm): rename to Nailr, npx install, server and UI fixes
+## 1.1.1: first npm release, as `@nailr/cli`
+
+### Changed
+- npm refused the name `nailr` as too close to `sails`, so the package is `@nailr/cli`. Run it with `npx @nailr/cli page.html`. After `npm install -g @nailr/cli` the command is still `nailr`, and `pin` still works.
+- The Claude Code plugin starts `@nailr/cli@1.1.1`.
+- Everything below from 1.1.0, which was never on npm.
+
+## 1.1.0 (never on npm): rename to Nailr, npx install, server and UI fixes
 
 ### Changed
 - Pin Quiver is now **Nailr**. The command is `nailr`; `pin` still works. The npm package is `nailr`, so `npx nailr page.html` runs it with nothing installed first.
