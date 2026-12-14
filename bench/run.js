@@ -986,7 +986,8 @@ test('nailr mcp end to end: open, wait for Send, notes carry runtime errors + so
     // Counter-metric: the clean page's next round has no runtime section and no runtime.json.
     const saved2 = json(await call(s, 'POST', '/save', { marked: [tinyPng], overall: 'Good', checked: { ok: [1, 2] }, pins: [] }));
     assert.ok(!fs.readFileSync(saved2.path, 'utf8').includes('Runtime') && !fs.existsSync(path.join(path.dirname(saved2.path), 'runtime.json')));
-  } finally { c.p.kill(); if (pid) try { process.kill(pid, 'SIGTERM'); } catch {} app.close(); app.closeAllConnections?.(); await sleep(200); fs.rmSync(d, { recursive: true, force: true }); }
+  } finally { c.p.kill(); if (pid) try { process.kill(pid, 'SIGTERM'); } catch {} app.close(); app.closeAllConnections?.(); await sleep(200);
+    fs.rmSync(d, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); }   // Windows: the stopped session and its browser let go of the folder a moment later
 }, 'browser', true);
 
 (async () => {
