@@ -997,7 +997,7 @@ test('nailr mcp end to end: open, wait for Send, notes carry runtime errors + so
   let canBrowse = true;
   try { browser = await C.launchBrowser(); } catch (e) { canBrowse = false; console.log(`!! SKIPPING browser tests: ${e.message}`); }
   let pass = 0, failN = 0, skip = 0;
-  const runOne = async t => { const s = Date.now(); try { await t.fn(); return [true, `ok   ${t.name} (${Date.now() - s}ms)`]; } catch (e) { return [false, `FAIL ${t.name}\n     ${String(e.stack || e).split('\n').slice(0, 4).join('\n     ')}`]; } };
+  const runOne = async t => { const s = Date.now(); try { await t.fn(); return [true, `ok   ${t.name} (${Date.now() - s}ms)`]; } catch (e) { return [false, `FAIL ${t.name}\n     ${String(e.stack || e).split('\n').slice(0, 16).join('\n     ')}`]; } };
   const report = ([ok, line]) => { ok ? pass++ : failN++; console.log(line); };
   // Tests that own their browser process (persistent profile, pin.js server) run side by side to stay under 10 s.
   const runnable = tests.filter(t => { if (t.needs === 'browser' && !canBrowse) { skip++; console.log(`SKIP ${t.name}`); return false; } return true; });
