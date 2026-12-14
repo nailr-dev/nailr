@@ -1022,6 +1022,23 @@ test('nailr mcp end to end: open, wait for Send, notes carry runtime errors + so
     fs.rmSync(d, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); }   // Windows: the stopped session and its browser let go of the folder a moment later
 }, 'browser', true);
 
+// ---------- Claude Code plugin ----------
+test('plugin: marketplace, manifest and MCP config parse; the skill has frontmatter and matches the repo copy', () => {
+  const read = f => fs.readFileSync(path.join(root, f), 'utf8'), pkg = JSON.parse(read('package.json'));
+  const market = JSON.parse(read('.claude-plugin/marketplace.json')), entry = market.plugins.find(p => p.name === 'nailr');
+  assert.ok(entry, 'the marketplace lists the nailr plugin'); assert.equal(entry.source, './plugin');
+  const man = JSON.parse(read('plugin/.claude-plugin/plugin.json'));
+  assert.equal(man.name, 'nailr'); assert.equal(man.version, pkg.version, 'plugin.json version follows package.json');
+  assert.deepEqual(man.mcpServers?.nailr, { command: 'npx', args: ['-y', `nailr@${pkg.version}`, 'mcp'] }, 'the MCP server starts this exact release, never whatever "nailr" resolves to');
+  const skill = read('plugin/skills/pin-review-loop/SKILL.md'), fm = skill.match(/^---\n([\s\S]*?)\n---\n/);
+  assert.ok(fm, 'SKILL.md starts with a frontmatter block');
+  assert.match(fm[1], /^name: pin-review-loop$/m); assert.match(fm[1], /^description: \S.{40,}$/m);
+  assert.equal(skill, read('.claude/skills/pin-review-loop/SKILL.md'), 'the plugin skill and .claude/skills copy differ: edit both');
+  assert.ok(!/pin-quiver|\.pins\b|pin\.config\.json/.test(skill), 'the skill uses the old name or folders');
+  const setup = read('docs/mcp-setup.md');
+  for (const t of MCP.TOOLS) assert.ok(setup.includes('`' + t.name + '`'), `docs/mcp-setup.md does not list ${t.name}`);
+});
+
 (async () => {
   const t0 = Date.now();
   let canBrowse = true;

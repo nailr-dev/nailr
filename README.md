@@ -61,6 +61,8 @@ Other agents can follow the same steps. `notes.md` ends with the exact command t
 
 `nailr mcp` runs Nailr as an MCP server on stdin and stdout, so Claude Code, Cursor, Codex or any other MCP client runs the loop with tools instead of shell flags. It has no extra dependencies.
 
+Setup for Claude Code (CLI, `.mcp.json` or plugin), Cursor, Codex, VS Code, Windsurf and other clients: [docs/mcp-setup.md](docs/mcp-setup.md).
+
 ```bash
 claude mcp add nailr -- npx -y nailr mcp
 ```
