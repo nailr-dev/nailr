@@ -1,6 +1,6 @@
 ---
 name: pin-review-loop
-description: Run a visual review loop with Nailr from the coding agent's side. Opens the page for the human, reads their Fix / Explain / Keep pins from notes.md, makes the changes, streams progress to their open tab, writes replies.json, and reloads the next round. Use when the user says "pin it", "let me review it", "open it in pin quiver", "visual review", or after a UI change they should check by eye.
+description: Run a visual review loop with Nailr from the coding agent's side. Opens the page for the human, reads their Fix / Explain / Keep pins from notes.md, makes the changes, streams progress to their open tab, writes replies.json, and reloads the next round. Use when the user says "pin it", "let me review it", "open it in nailr", "visual review", or after a UI change they should check by eye.
 ---
 
 # Nailr review loop (agent side)
@@ -13,7 +13,7 @@ Nailr shows the human a rendered page. They drop pins on it and press Send. You 
 
 - **One round, simple:** `nailr <file-or-url> --wait --lint`. The command blocks until the human presses Send, then prints `notes.md` and exits.
 - **Several rounds, one tab (preferred):** `nailr <file-or-url> --stay --lint`, started in the background. After Send, the tab stays open. You stream progress into it and reload it in place.
-- **The page needs a login or a modal state:** add `--live`. The human browses to the state and presses Snap.
+- **The page needs a login or a modal state:** add `--live`. The human browses to the state and presses Snap (`Ctrl+Shift+S`). For an address or an `.html` file, the human can instead switch the tab to USE (`U`), browse there, and switch back to PIN (`P`).
 - **Phone layout:** add `--mobile`.
 
 In `--stay` mode, the notes path is printed when the human presses Send. It is also the newest `.nailr/<name>-<timestamp>/notes.md` next to the reviewed file.
