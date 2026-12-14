@@ -378,6 +378,23 @@ test('capture: a page that draws its content after load (a dev-server SPA) is re
   } finally { fs.rmSync(d, { recursive: true, force: true }); }
 }, 'browser');
 
+test('capture: the ready tab of a warm browser is a new context each round, at the asked width; boxes read the same through either transfer', async () => {
+  const d = tmpdir(), f = path.join(d, 'store.html'), g = path.join(d, 'proto.html');
+  fs.writeFileSync(f, `<!doctype html><h1 id="n"></h1><script>const k = 'nailr-test'; localStorage.setItem(k, +(localStorage.getItem(k) || 0) + 1); n.textContent = 'Visit ' + localStorage.getItem(k);</script>`);
+  // Old Prototype.js adds Array.prototype.toJSON, so the page's JSON cannot carry the boxes: Playwright's transfer must.
+  fs.writeFileSync(g, `<!doctype html><h1>Same</h1><p class="a">Boxes</p><script>Array.prototype.toJSON = function () { return 'broken'; };</script>`);
+  try {
+    const texts = r => r.pages.flatMap(p => p.boxes).map(b => b.text);
+    const a = await C.capture({ url: 'file://' + f, width: 1100, browser });
+    await new Promise(r => setTimeout(r, 300));
+    const b = await C.capture({ url: 'file://' + f, width: 1100, browser });
+    assert.deepEqual([texts(a), texts(b)], [['Visit 1'], ['Visit 1']], 'storage carried into the next round');
+    const c = await C.capture({ url: 'file://' + f, width: 390, browser });
+    assert.equal(c.view.w, 390);
+    assert.deepEqual(texts(await C.capture({ url: 'file://' + g, width: 1100, browser })), ['Same', 'Boxes']);
+  } finally { fs.rmSync(d, { recursive: true, force: true }); }
+}, 'browser');
+
 // ---------- browser: the real server, two rounds ----------
 function startPin(file, extra = [], env = {}) {
   return new Promise((resolve, reject) => {
