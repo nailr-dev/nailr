@@ -32,7 +32,7 @@
     "CHANGELOG.md"
   ],
   "engines": {
-    "node": ">=24"
+    "node": ">=20"
   },
   "scripts": {
     "test": "node bench/run.js",

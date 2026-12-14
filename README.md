@@ -1,18 +1,18 @@
-<h1><picture><source media="(prefers-color-scheme: dark)" srcset="brand/lockup-obsidian.svg"><img src="brand/lockup-paper.svg" alt="Nailr" height="48"></picture></h1>
+<h1><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/nailr-dev/nailr/main/brand/lockup-obsidian.svg"><img src="https://raw.githubusercontent.com/nailr-dev/nailr/main/brand/lockup-paper.svg" alt="Nailr" height="48"></picture></h1>
 
 Nailr is a visual review loop for AI coding agents. Point at what is wrong on a rendered page, write one short note, and hand your coding agent a grounded, verifiable spec without touching your app's source code.
 
 Nailr captures local files, dev servers, PDFs, Markdown, CSVs, and images using your already-installed browser (Chrome, Edge, or Brave). It opens a fast local review workbench where you drop **Fix**, **Explain**, and **Keep** pins, compare rounds optically, catch unrequested changes, and stream live progress back while your agent works.
 
-![Three targets on one Fix note, each cable on its own port](docs/img/cables.png)
+![Three targets on one Fix note, each cable on its own port](https://raw.githubusercontent.com/nailr-dev/nailr/main/docs/img/cables.png)
 
 | The agent at work | The next round lands |
 | --- | --- |
-| ![The working card docked under the companion](docs/img/working.png) | ![Each pin gets a measured result](docs/img/round-lands.png) |
+| ![The working card docked under the companion](https://raw.githubusercontent.com/nailr-dev/nailr/main/docs/img/working.png) | ![Each pin gets a measured result](https://raw.githubusercontent.com/nailr-dev/nailr/main/docs/img/round-lands.png) |
 
 ## Quick start
 
-You need Node 24 or newer and Chrome, Edge or Brave. Nothing else to install:
+You need Node 20 or newer and Chrome, Edge or Brave. Nothing else to install:
 
 ```bash
 npx nailr page.html            # or a dev server: npx nailr http://localhost:3000
@@ -60,6 +60,8 @@ Other agents can follow the same steps. `notes.md` ends with the exact command t
 ### Or connect it as an MCP server
 
 `nailr mcp` runs Nailr as an MCP server on stdin and stdout, so Claude Code, Cursor, Codex or any other MCP client runs the loop with tools instead of shell flags. It has no extra dependencies.
+
+Setup for Claude Code (CLI, `.mcp.json` or plugin), Cursor, Codex, VS Code, Windsurf and other clients: [docs/mcp-setup.md](docs/mcp-setup.md).
 
 ```bash
 claude mcp add nailr -- npx -y nailr mcp

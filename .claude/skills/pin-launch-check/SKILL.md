@@ -1,6 +1,6 @@
 ---
 name: pin-launch-check
-description: Pre-release check for Nailr. Runs the lockfile, unit, doctor, perf and 5-persona Launch-QA suites, reads the raw output, and gives a ship or hold verdict with the failing lines. Use before a push, a release, a "fresh version", or on "launch check", "is pin quiver ready", "run the QA". Light: no subagents. For a real first-time-user walk with browser personas, suggest the global launch-qa skill instead (heavy, ask first).
+description: Pre-release check for Nailr. Runs the lockfile, unit, doctor, perf and 5-persona Launch-QA suites, reads the raw output, and gives a ship or hold verdict with the failing lines. Use before a push, a release, a "fresh version", or on "launch check", "is nailr ready", "run the QA". Light: no subagents. For a real first-time-user walk with browser personas, suggest the global launch-qa skill instead (heavy, ask first).
 ---
 
 # Nailr launch check
@@ -16,7 +16,8 @@ git status --short && git log --oneline -1
 npm ci --dry-run            # expect exit 0 (lockfile in sync)
 npm test                    # expect "N passed, 0 failed, 0 skipped"
 node pin.js doctor --json   # expect "ok": true, a browser path, 2 skins, "tui": true
-npm run qa                  # expect "7/7 passed, 0 failed"
+npm run qa                  # expect "10/10 passed, 0 failed"
+npm run motion              # expect "N/N passed, 0 failed" (count in CLAUDE.md VERIFY)
 npm run perf                # numbers only, no pass/fail
 ```
 
@@ -27,7 +28,7 @@ The expected test count is in `CLAUDE.md` under VERIFY. If the count dropped, a 
 - Open `ui.html` from disk with `lib/capture.js` `launchBrowser({headless:true})`. Expect Demo Mode on Round 2 and 0 `pageerror` or console errors.
 - Check the same page at 390px wide. Expect `scrollWidth - innerWidth === 0`.
 - Compare the warm reload in `npm run perf` with the last number in `CLAUDE.md`. More than 1.5 times slower is a regression.
-- Diff since the last release tag, or the last push: `git diff --stat origin/maahir..HEAD`. Every changed file in `lib/` needs a test in `bench/run.js` that touches it.
+- Diff since the last release tag, or the last push: `git diff --stat origin/main..HEAD`. Every changed file in `lib/` needs a test in `bench/run.js` that touches it.
 
 ## 3. Report
 
