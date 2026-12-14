@@ -3357,40 +3357,40 @@ const Demo = (() => {
     const text = (s, x, y, font, color, align = 'left') => { g.font = font; g.fillStyle = color; g.textAlign = align; g.fillText(s, x, y); const w = g.measureText(s).width; return align === 'right' ? x - w : x; };
     const box = (x, y, w, h, tag) => boxes.push(frac(x, y, w, h, tag));
     g.fillStyle = '#15171A'; g.beginPath(); g.roundRect(L, 46, 16, 4, 2); g.roundRect(L, 54, 10, 4, 2); g.fill();
-    text('Fernway', L + 24, 58, '600 15px Inter', '#15171A'); box(L, 42, 90, 22, 'header');
-    const hx = text('Q3 2026 freight report · Prepared 8 December 2026', R, 58, '400 12px Inter', '#7A7F86', 'right'); box(hx, 46, R - hx, 16, 'time');
-    ['Fernway moved 41,280 tonnes in Q3,', '8% more than in Q2.'].forEach((s, i) => { text(s, L, 140 + i * 42, '500 34px Inter', '#15171A'); g.font = '500 34px Inter'; box(L, 112 + i * 42, g.measureText(s).width, 40, 'h1'); });
-    ['Volume grew on the northern lanes while the cost per lane held flat.', 'September dipped while the Rotterdam lane was closed.'].forEach((s, i) => text(s, L, 230 + i * 24, '400 16px Inter', '#5A6068'));
+    text('Fernway', L + 24, 58, '600 15px Inter, "Helvetica Neue", Arial, sans-serif', '#15171A'); box(L, 42, 90, 22, 'header');
+    const hx = text('Q3 2026 freight report · Prepared 8 December 2026', R, 58, '400 12px Inter, "Helvetica Neue", Arial, sans-serif', '#7A7F86', 'right'); box(hx, 46, R - hx, 16, 'time');
+    ['Fernway moved 41,280 tonnes in Q3,', '8% more than in Q2.'].forEach((s, i) => { text(s, L, 140 + i * 42, '500 34px Inter, "Helvetica Neue", Arial, sans-serif', '#15171A'); g.font = '500 34px Inter, "Helvetica Neue", Arial, sans-serif'; box(L, 112 + i * 42, g.measureText(s).width, 40, 'h1'); });
+    ['Volume grew on the northern lanes while the cost per lane held flat.', 'September dipped while the Rotterdam lane was closed.'].forEach((s, i) => text(s, L, 230 + i * 24, '400 16px Inter, "Helvetica Neue", Arial, sans-serif', '#5A6068'));
     box(L, 212, 560, 50, 'p');
     g.fillStyle = '#ECEDEF'; g.fillRect(L, 290, R - L, 1); g.fillRect(L, 392, R - L, 1);
     [['Tonnes moved', '41,280'], ['On-time delivery', '96.4%'], ['Average lane cost', '€1,840'], ['Active lanes', '23']].forEach(([k, v], i) => {
       const x = L + i * 239, moved = !r1 && i === 1;
-      text(k, x, 322, '400 12px Inter', '#7A7F86');
-      text(v, x, moved ? 374 : 362, moved ? '500 32px Inter' : '500 28px Inter', moved ? '#1F8A4C' : '#15171A');
+      text(k, x, 322, '400 12px Inter, "Helvetica Neue", Arial, sans-serif', '#7A7F86');
+      text(v, x, moved ? 374 : 362, moved ? '500 32px Inter, "Helvetica Neue", Arial, sans-serif' : '500 28px Inter, "Helvetica Neue", Arial, sans-serif', moved ? '#1F8A4C' : '#15171A');
       box(x, 304, 210, 76, 'div');
     });
-    text('Tonnes moved per week', L, 446, '500 15px Inter', '#15171A'); box(L, 432, 180, 20, 'h2');
-    text('Q3 2026, all lanes', R, 446, '400 12px Inter', '#7A7F86', 'right');
+    text('Tonnes moved per week', L, 446, '500 15px Inter, "Helvetica Neue", Arial, sans-serif', '#15171A'); box(L, 432, 180, 20, 'h2');
+    text('Q3 2026, all lanes', R, 446, '400 12px Inter, "Helvetica Neue", Arial, sans-serif', '#7A7F86', 'right');
     const PL = L + 44, PT = 470, PB = 700, slot = (R - PL) / 13;
     for (let i = 0; i <= 4; i++) {
       const y = PB - i * 1000 / 4000 * (PB - PT);
       g.fillStyle = r1 ? '#C9CED6' : 'rgba(0,0,0,.07)'; g.fillRect(PL, y, R - PL, 1);
-      text((i * 1000).toLocaleString('en-US'), PL - 10, y + 4, `${r1 ? 600 : 400} 11px Inter`, r1 ? '#4B5563' : '#8A9099', 'right');
+      text((i * 1000).toLocaleString('en-US'), PL - 10, y + 4, `${r1 ? 600 : 400} 11px Inter, "Helvetica Neue", Arial, sans-serif`, r1 ? '#4B5563' : '#8A9099', 'right');
     }
     WEEKS.forEach((v, i) => {
       const bw = r1 ? 40 : 22, x = PL + i * slot + (slot - bw) / 2, h = v / 4000 * (PB - PT);
       g.fillStyle = r1 ? '#2F6FE4' : '#2F3A45'; g.beginPath(); g.roundRect(x, PB - h, bw, h, r1 ? 0 : 2); g.fill();
-      text('W' + (27 + i), PL + i * slot + slot / 2, 724, `${r1 ? 600 : 400} 11px Inter`, r1 ? '#4B5563' : '#8A9099', 'center');
+      text('W' + (27 + i), PL + i * slot + slot / 2, 724, `${r1 ? 600 : 400} 11px Inter, "Helvetica Neue", Arial, sans-serif`, r1 ? '#4B5563' : '#8A9099', 'center');
     });
     box(PL, PT - 4, R - PL, PB - PT + 30, 'svg');
-    if (!r1) { const s = 'Weeks 36 and 37 exclude the Rotterdam lane, closed from 2 to 10 September.'; text(s, L, 756, '400 12px Inter', '#A3A8AE'); g.font = '400 12px Inter'; box(L, 744, g.measureText(s).width, 16, 'small'); }
-    text('Busiest lanes', L, 812, '500 15px Inter', '#15171A'); box(L, 798, 110, 20, 'h2');
+    if (!r1) { const s = 'Weeks 36 and 37 exclude the Rotterdam lane, closed from 2 to 10 September.'; text(s, L, 756, '400 12px Inter, "Helvetica Neue", Arial, sans-serif', '#A3A8AE'); g.font = '400 12px Inter, "Helvetica Neue", Arial, sans-serif'; box(L, 744, g.measureText(s).width, 16, 'small'); }
+    text('Busiest lanes', L, 812, '500 15px Inter, "Helvetica Neue", Arial, sans-serif', '#15171A'); box(L, 798, 110, 20, 'h2');
     const cols = [L, 640, 820, R];
-    ['Lane', 'Tonnes', 'On time', 'Cost per trip'].forEach((s, i) => text(s, cols[i], 846, '600 12px Inter', '#6B7178', i ? 'right' : 'left'));
+    ['Lane', 'Tonnes', 'On time', 'Cost per trip'].forEach((s, i) => text(s, cols[i], 846, '600 12px Inter, "Helvetica Neue", Arial, sans-serif', '#6B7178', i ? 'right' : 'left'));
     box(L, 832, R - L, 20, 'thead'); g.fillStyle = '#ECEDEF'; g.fillRect(L, 858, R - L, 1);
     LANES.forEach((row, j) => {
       const y = 890 + j * 42;
-      row.forEach((s, i) => text(s, cols[i], y, '400 13.5px Inter', '#15171A', i ? 'right' : 'left'));
+      row.forEach((s, i) => text(s, cols[i], y, '400 13.5px Inter, "Helvetica Neue", Arial, sans-serif', '#15171A', i ? 'right' : 'left'));
       g.fillStyle = '#F3F3F4'; g.fillRect(L, y + 16, R - L, 1); box(L, y - 20, R - L, 36, 'tr');
     });
     return { c, url:c.toDataURL('image/png'), boxes };
