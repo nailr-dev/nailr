@@ -277,7 +277,7 @@ async function startStay(file) {
         await page.goto(s.url, { waitUntil: 'networkidle' }); await page.waitForSelector('#paper.in');
         const drop = async (x, y, note) => { const box = await page.locator('#paper').boundingBox(); await page.mouse.click(box.x + x, box.y + y); await page.waitForSelector('#pop.on'); await page.fill('#pop textarea', note); await page.keyboard.press('Escape'); await sleep(900); };
         const drafted = () => (fs.existsSync(draftFile) ? JSON.parse(fs.readFileSync(draftFile, 'utf8')).pins.map(p => p.note) : []);
-        return await fn({ page, drop, drafted });
+        return await fn({ page, drop, drafted, f });
       } finally { await ctx.close().catch(() => {}); s.p.kill('SIGTERM'); fs.rmSync(d, { recursive: true, force: true }); }
     };
     await check('Drafts · a sent pin does not come back as a draft when a new pin is dropped before the round lands', () => draftTab(async ({ page, drop, drafted }) => {
@@ -285,6 +285,16 @@ async function startStay(file) {
       await drop(300, 250, 'SECOND-PIN');
       assert.deepEqual(drafted(), ['SECOND-PIN']);
       return 'draft holds only the new pin';
+    }));
+    await check('Drafts · pins sent within 300ms of the last edit do not come back as a draft in the next round', () => draftTab(async ({ page, drafted, f }) => {
+      const box = await page.locator('#paper').boundingBox();
+      await page.mouse.click(box.x + 120, box.y + 50); await page.waitForSelector('#pop.on'); await page.fill('#pop textarea', 'SENT-FAST'); await page.keyboard.press('Escape');
+      await page.click('#send'); await page.waitForSelector('#receipt.on'); await sleep(500);
+      execFileSync(process.execPath, [path.join(root, 'pin.js'), '--reload', f], { cwd: path.dirname(f), env });
+      await page.waitForFunction(() => /^R2$/.test(document.querySelector('#round')?.textContent || ''), null, { timeout: 15000 }); await sleep(800);
+      assert.deepEqual(drafted(), [], 'the sent pin was written as a draft for round 2');
+      assert.deepEqual(await page.evaluate(() => pins.map(p => p.note)), [], 'the sent pin came back as an unsent note');
+      return 'round 2 opens with no draft';
     }));
     await check('Drafts · a pin deleted just before a tab reload stays deleted', () => draftTab(async ({ page, drop }) => {
       await drop(120, 50, 'DELETE-ME'); await sleep(400);

@@ -2014,11 +2014,12 @@ let stShown = '', stRun = 0;
 function decode(node, text, html) {
   // Write the final line at once when motion is reduced or the text did not change; otherwise decode it in.
   if (text === stShown || still.matches) { node.innerHTML = html; if (text !== stShown) stShown = text; return; }
-  stShown = text; const run = ++stRun, chars = [...text.replace(/ · /g, '   ')], G = '░░▒▒';
+  // Paced by time, not by frames (33 characters a second): a slow or busy machine draws fewer frames, not a longer line.
+  stShown = text; const run = ++stRun, chars = [...text.replace(/ · /g, '   ')], G = '░░▒▒', t0 = performance.now();
   let f = 0; node.dataset.dec = '';
   const tick = () => {
     if (run !== stRun || !node.isConnected) return;
-    f++; const k = f * .55;
+    f++; const k = Math.max(f * .55, (performance.now() - t0) * .033);
     node.innerHTML = chars.map((ch, i) => i < k ? esc(ch) : ch === ' ' ? ' ' : `<span class="st-g">${G[(i + f) % 4]}</span>`).join('');
     if (k < chars.length) requestAnimationFrame(tick);
     else { node.innerHTML = html; delete node.dataset.dec; node.classList.remove('st-pass'); void node.offsetWidth; node.classList.add('st-pass'); }
@@ -2500,6 +2501,7 @@ async function send() {
   try {
     const { marked, crops } = pictures(), fly = flight();
     const { path } = await call('/save', { marked, overall, checked:{ ok:old.filter(o => o.state === 'ok').map(o => o.n) }, pins:plain().map((p, i) => ({ ...p, crop:crops[i] })) });
+    draftDue = false;   // the pins are saved as the round now. Left set, the reload into the next round sends them back as a draft.
     const line = `Read ${path} and act on each pin.`;
     await fly;
     sending = false; sent = true; flown.clear(); notices = notices.filter(m => !m.alarm); closePop(false);
