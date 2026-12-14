@@ -312,6 +312,16 @@ test('capture: a CSS-only restyle changes the hash, breaks a KEEP visually and s
   const radar = D.unrequestedChanges(r1.boxes, two.pages, []);
   assert.deepEqual(radar.map(r => r.kind), ['style']);
 }, 'browser');
+test('captureLive: a locked profile reads as locked, on Windows too, and a generic close does not', () => {
+  const d = tmpdir();
+  try {
+    const closed = 'browserType.launchPersistentContext: Target page, context or browser has been closed';
+    assert.equal(C.lockedProfile(d, 'Failed to create a ProcessSingleton for your profile directory'), true);
+    assert.equal(C.lockedProfile(d, closed), false, 'a browser that closed with no lock file is not a locked profile');
+    fs.writeFileSync(path.join(d, 'lockfile'), '');   // what Chrome on Windows keeps in a profile it holds
+    assert.equal(C.lockedProfile(d, closed), true);
+  } finally { fs.rmSync(d, { recursive: true, force: true }); }
+});
 test('captureLive: persistent profile, Snap via Ctrl+Shift+S, viewport-relative boxes, pill left out', async () => {
   const profileDir = tmpdir();
   try {
@@ -773,7 +783,10 @@ test('pin.js server: closing one of two tabs keeps it running, closing the last 
     const a = await tab(), b = await tab();
     a.destroy(); await call(s, 'POST', '/bye'); await sleep(700);
     assert.equal(s.p.exitCode, null, 'the server stopped while a tab was still open');
-    b.destroy(); await sleep(100); await call(s, 'POST', '/bye'); await sleep(700);
+    // The server sees the closed stream when its socket closes, which can come after the next /bye on a slow runner. Say bye until it exits.
+    b.destroy();
+    const exited = new Promise(r => s.p.once('exit', r));
+    for (let i = 0; i < 20 && s.p.exitCode === null; i++) { await call(s, 'POST', '/bye').catch(() => {}); await Promise.race([exited, sleep(500)]); }
     assert.equal(s.p.exitCode, 0, 'the server kept running after the last tab closed');
   } finally { s.p.kill('SIGTERM'); fs.rmSync(d, { recursive: true, force: true }); }
 }, 'browser', true);

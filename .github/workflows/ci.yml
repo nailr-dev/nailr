@@ -9,13 +9,6 @@ jobs:
   test:
     name: ${{ matrix.os }} / Node ${{ matrix.node }}
     runs-on: ${{ matrix.os }}
-    # Known failures, still shown as failed jobs (see PR #7):
-    # - Windows: bench/run.js captureLive expects the --fresh-profile message, but Chrome on
-    #   Windows reports a locked profile as 'Target page, context or browser has been closed'.
-    # - macOS (any Node): bench/motion.js Send samples too few lit frames on these runners
-    #   ("the flight drew on only 2 of 5 sampled frames"), in 6 of 9 macOS jobs.
-    # Ubuntu stays blocking.
-    continue-on-error: ${{ matrix.os != 'ubuntu-latest' }}
     strategy:
       fail-fast: false
       matrix:
