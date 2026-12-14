@@ -29,7 +29,9 @@ const settled = pg => pg.waitForFunction(() => !document.querySelector('#status 
   const notify = (...a) => execFileSync(process.execPath, [pinJs, '--notify', file, ...a], { cwd: tmp, env });
   const start = (f = file) => new Promise((resolve, reject) => {
     const p = spawn(process.execPath, [pinJs, f, '--stay', '--no-open'], { cwd: tmp, env, stdio: ['ignore', 'pipe', 'pipe'] });
-    let out = ''; const t = setTimeout(() => { p.kill(); reject(new Error('server did not start: ' + out)); }, 15000);
+    // 90s, like startPin in bench/run.js: a cold browser on a Windows runner is slow.
+    let out = '', err = ''; const t = setTimeout(() => { p.kill(); reject(new Error('server did not start: ' + out + err)); }, 90000);
+    p.stderr.on('data', c => err += c);
     p.stdout.on('data', c => { out += c; const m = out.match(/http:\/\/127\.0\.0\.1:\d+\/\?t=[a-f0-9]+/); if (m) { clearTimeout(t); resolve({ p, url: m[0] }); } });
   });
   let shotN = 0;
