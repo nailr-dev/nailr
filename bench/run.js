@@ -383,7 +383,7 @@ function startPin(file, extra = [], env = {}) {
   return new Promise((resolve, reject) => {
     const p = spawn(process.execPath, [path.join(root, 'pin.js'), file, '--no-open', '--wait', ...extra], { env: { ...process.env, ...env } });
     let out = '', err = '';
-    p.stdout.on('data', d => { out += d; const m = /Pin here: (http:\/\/127\.0\.0\.1:(\d+)\/\?t=(\w+))/.exec(out); if (m && !p.ready) { p.ready = true; resolve({ p, url: m[1], port: +m[2], token: m[3], out: () => out }); } });
+    p.stdout.on('data', d => { out += d; const m = /Pin here: (http:\/\/127\.0\.0\.1:(\d+)\/\?t=(\w+))/.exec(out); if (m && !p.ready) { p.ready = true; resolve({ p, url: m[1], port: +m[2], token: m[3], out: () => out, err: () => err }); } });
     p.stderr.on('data', d => { err += d; });
     p.on('exit', c => { if (!p.ready) reject(new Error(`pin exited ${c}: ${err}`)); });
     // A capture that never answers must fail the test, not hang the run.
@@ -395,7 +395,8 @@ function call(s, method, pathName, body, { token = s.token, host = `127.0.0.1:${
     const req = http.request({ host: '127.0.0.1', port: s.port, method, path: `${pathName}${token ? `?t=${token}` : ''}`, headers: { host } }, res => {
       const chunks = []; res.on('data', c => chunks.push(c)); res.on('end', () => resolve({ status: res.statusCode, type: res.headers['content-type'], body: Buffer.concat(chunks) }));
     });
-    req.on('error', reject); if (body !== undefined) req.write(JSON.stringify(body)); req.end();
+    req.on('error', e => reject(new Error(`${method} ${pathName}: ${e.message}${s.err?.() ? `; server stderr: ${s.err().slice(-500)}` : ''}`)));
+    if (body !== undefined) req.write(JSON.stringify(body)); req.end();
   });
 }
 const json = r => JSON.parse(r.body.toString());
