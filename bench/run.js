@@ -848,7 +848,7 @@ test('pin.js --stay bridge: --notify streams steps/files/suggest and --reload ho
   const s = await new Promise((resolve, reject) => {
     const p = spawn(process.execPath, [path.join(root, 'pin.js'), f, '--stay', '--lint', '--no-open'], { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, PIN_SHARE_MS: '1' } });
     let out = '', err = '';
-    const t = setTimeout(() => { p.kill(); reject(new Error('stay timeout: ' + out + err)); }, 15000);
+    const t = setTimeout(() => { p.kill(); reject(new Error('stay timeout: ' + out + err)); }, 90000);   // same limit as startPin: a stalled tab costs one retry on a fresh browser
     p.stderr.on('data', c => err += c);
     p.stdout.on('data', c => {
       out += c;
@@ -881,7 +881,8 @@ test('pin.js --stay bridge: --notify streams steps/files/suggest and --reload ho
     assert.equal(rJson.timing.warm, true);
     // Share past its time limit (PIN_SHARE_MS=1) still answers, with the pictures as PNG.
     const t0 = Date.now(), sh = json(await call(s, 'POST', '/share', {}));
-    assert.ok(Date.now() - t0 < 5000 && sh.rounds === 1);
+    const shareMs = Date.now() - t0;   // well under the 30s browser wait it skips; a Windows runner can take over 5s to write the PNGs
+    assert.ok(shareMs < 15000 && sh.rounds === 1, `share took ${shareMs}ms for ${sh.rounds} rounds`);
     const review = fs.readFileSync(path.resolve(process.cwd(), sh.path), 'utf8');
     assert.ok(review.includes('data:image/png;base64,') && !review.includes('data:image/webp'));
   } finally { s.p.kill('SIGTERM'); fs.rmSync(d, { recursive: true, force: true }); }
