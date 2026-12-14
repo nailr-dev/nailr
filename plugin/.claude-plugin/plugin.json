@@ -8,6 +8,6 @@
   "license": "MIT",
   "keywords": ["visual-review", "ui-feedback", "design-review", "mcp"],
   "mcpServers": {
-    "nailr": { "command": "npx", "args": ["-y", "nailr", "mcp"] }
+    "nailr": { "command": "npx", "args": ["-y", "nailr@1.1.0", "mcp"] }
   }
 }

@@ -981,7 +981,7 @@ test('plugin: marketplace, manifest and MCP config parse; the skill has frontmat
   assert.ok(entry, 'the marketplace lists the nailr plugin'); assert.equal(entry.source, './plugin');
   const man = JSON.parse(read('plugin/.claude-plugin/plugin.json'));
   assert.equal(man.name, 'nailr'); assert.equal(man.version, pkg.version, 'plugin.json version follows package.json');
-  assert.deepEqual(man.mcpServers?.nailr, { command: 'npx', args: ['-y', 'nailr', 'mcp'] }, 'the MCP server starts the published CLI');
+  assert.deepEqual(man.mcpServers?.nailr, { command: 'npx', args: ['-y', `nailr@${pkg.version}`, 'mcp'] }, 'the MCP server starts this exact release, never whatever "nailr" resolves to');
   const skill = read('plugin/skills/pin-review-loop/SKILL.md'), fm = skill.match(/^---\n([\s\S]*?)\n---\n/);
   assert.ok(fm, 'SKILL.md starts with a frontmatter block');
   assert.match(fm[1], /^name: pin-review-loop$/m); assert.match(fm[1], /^description: \S.{40,}$/m);
