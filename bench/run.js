@@ -989,7 +989,8 @@ test('nailr mcp end to end: open, wait for Send, notes carry runtime errors + so
   const bug = `<script>document.querySelector('h1')['__reactFiber$bench'] = { type: 'h1', _debugSource: { fileName: '/Users/dev/app/src/components/Hero.jsx', lineNumber: 12 }, return: { type: function Hero() {}, return: null } };
     document.querySelector('#lede')['__reactFiber$bench'] = { type: 'p', _debugStack: { stack: 'Error: react-stack-top-frame\\n    at exports.jsxDEV (http://localhost:5173/node_modules/.vite/deps/react_jsx-dev-runtime.js?v=1:250:12)\\n    at Lede (http://localhost:5173/src/components/Lede.jsx?t=1733:31:9)\\n    at react-stack-bottom-frame (http://localhost:5173/node_modules/.vite/deps/react-dom_client.js?v=1:17424:18)' }, return: { type: function Lede() {}, return: null } };
     console.error('Widget failed: Bearer abcdefgh12345678');
-    fetch('/api/save?token=tok_live_1', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ title: '', password: 'hunter2' }) });
+    // Synchronous, so the 422 has come back before load: a fetch could still be in flight when a slow runner finished the capture.
+    const x = new XMLHttpRequest(); x.open('POST', '/api/save?token=tok_live_1', false); x.setRequestHeader('content-type', 'application/json'); x.send(JSON.stringify({ title: '', password: 'hunter2' }));
     const items = undefined; items.map(x => x);</script>`;
   const html = (h1, extra) => `<!doctype html><html data-theme="dusk"><head><meta charset="utf-8"><title>App</title><style>:root{--ink:#111111;--accent:#2563eb;--space:8px}
     body{font-family:sans-serif;margin:40px;color:var(--ink)} .btn{background:var(--accent);padding:calc(var(--space) * 2);color:#fff;border:0}</style></head>
