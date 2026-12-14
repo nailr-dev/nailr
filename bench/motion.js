@@ -126,10 +126,11 @@ const settled = pg => pg.waitForFunction(() => !document.querySelector('#status 
   const notify = (...a) => execFileSync(process.execPath, [pinJs, '--notify', file, ...a], { cwd: tmp, env });
   const start = (f = file) => new Promise((resolve, reject) => {
     const p = spawn(process.execPath, [pinJs, f, '--stay', '--no-open'], { cwd: tmp, env, stdio: ['ignore', 'pipe', 'pipe'] });
-    let out = ''; const t = setTimeout(() => { p.kill(); reject(new Error('server did not start: ' + out)); }, 15000);
+    // 90s, like startPin in bench/run.js: a cold browser on a Windows runner is slow.
+    let out = '', err = ''; const t = setTimeout(() => { p.kill(); reject(new Error('server did not start: ' + out + err)); }, 90000);
+    p.stderr.on('data', c => err += c);
     p.stdout.on('data', c => { out += c; const m = out.match(/http:\/\/127\.0\.0\.1:\d+\/\?t=[a-f0-9]+/); if (m) { clearTimeout(t); resolve({ p, url: m[0] }); } });
   });
-  const lit = pg => pg.evaluate(() => { const c = document.querySelector('#fx'); if (!c.width) return 0; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n; });
   let shotN = 0;
   // VISUAL RULE 9: every gap between two items in a flex row is on the scale, and no visible text uses ' · ' as a gap.
   const offScale = (pg, roots) => pg.evaluate(roots => {
@@ -153,13 +154,26 @@ const settled = pg => pg.waitForFunction(() => !document.querySelector('#status 
     return out;
   }, roots);
   const shot = async (pg, name) => { if (framesDir) { fs.mkdirSync(framesDir, { recursive: true }); await pg.screenshot({ path: path.join(framesDir, `${String(++shotN).padStart(2, '0')}-${name}.png`) }); } };
-  // Sample a moment: every `gap` ms for `ms`, read the effect layer and whatever `probe` returns.
-  const sample = async (pg, name, ms, probe, gap = 70) => { const out = [], t0 = Date.now(); while (Date.now() - t0 < ms) { out.push({ lit: await lit(pg), ...(probe ? await pg.evaluate(probe) : {}) }); if (out.length % 4 === 1) await shot(pg, name); await sleep(gap); } return out; };
+  // Sample a moment: on every frame the page draws for `ms`, read the effect layer and whatever `probe` returns.
+  // It runs inside the page, so a slow runner gives fewer frames but never misses the ones that were drawn.
+  // A string, not a function, so `probe` can be passed in as source. One picture is taken part way through.
+  const sample = async (pg, name, ms, probe) => {
+    const run = pg.evaluate(`new Promise(done => {
+      const c = document.querySelector('#fx'), probe = ${probe ? probe.toString() : 'null'}, out = [], t0 = performance.now();
+      const lit = () => { if (!c.width) return 0; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n; };
+      const tick = () => { out.push({ lit: lit(), ...(probe ? probe() : {}) }); if (performance.now() - t0 < ${ms}) requestAnimationFrame(tick); else done(out); };
+      requestAnimationFrame(tick);
+    })`);
+    if (framesDir) { await sleep(ms * .4); await shot(pg, name); }
+    return run;
+  };
   const open = async (browser, url, opts = {}) => {
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 860 }, ...opts }), pg = await ctx.newPage();
     // Long tasks (over 50ms) are kept from the first byte, for the frame budget check.
     await ctx.addInitScript(() => { window.__long = []; new PerformanceObserver(l => { for (const e of l.getEntries()) window.__long.push({ t: e.startTime, d: Math.round(e.duration) }); }).observe({ type: 'longtask', buffered: true }); });
     pg.on('pageerror', e => errs.push(e.message)); pg.on('console', m => { if (m.type() === 'error') errs.push(m.text() + ' ' + (m.location()?.url || '').replace(/\?t=\w+/, '')); });
+    // MOTION_CPU=20 slows the page's CPU, to see a slow CI runner here.
+    if (process.env.MOTION_CPU) await (await ctx.newCDPSession(pg)).send('Emulation.setCPUThrottlingRate', { rate: +process.env.MOTION_CPU });
     await pg.goto(url, { waitUntil: 'networkidle' }); await pg.waitForSelector('#paper.in');
     return pg;
   };
@@ -463,7 +477,7 @@ const settled = pg => pg.waitForFunction(() => !document.querySelector('#status 
       await pg.waitForFunction(() => !document.querySelector('#paper').classList.contains('landing'), null, { timeout: 8000 });
       const run = fs.readdirSync(path.join(tmp, '.nailr')).find(f => /^report\.html-/.test(f)), log = fs.readFileSync(path.join(tmp, '.nailr', 'report.html.agent.log'), 'utf8');
       assert.match(fs.readFileSync(path.join(tmp, '.nailr', run, 'notes.md'), 'utf8'), /## Standing rules from the reviewer[\s\S]*DESIGN\.md before you change anything\. It has 1 rule\./);
-      assert.match(log, /^ARGV: -p Read .*notes\.md and act on each pin\..* --permission-mode acceptEdits --allowedTools Bash\(node .*pin\.js:\*\) --model claude-haiku-5-5 --effort low/);
+      assert.match(log, /^ARGV: -p Read .*notes\.md and act on each pin\..* --permission-mode acceptEdits --allowedTools Bash\(node .*pin\.js --notify:\*\),Bash\(node .*pin\.js --ask:\*\) --model claude-haiku-5-5 --effort low/);
       assert.deepEqual(await pg.$$eval('.pin.old', n => n.map(x => x.textContent)), ['R1·1FIXED']);
       await pg.context().close();
       // The saved skin applies in a new browser profile. Each run has a new port, so the tab starts with no saved skin of its own.

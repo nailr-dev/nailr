@@ -2457,6 +2457,7 @@ async function send() {
   try {
     const fly = flight(), { marked, crops } = await pictures();
     const { path } = await call('/save', { marked, overall, checked:{ ok:old.filter(o => o.state === 'ok').map(o => o.n) }, pins:plain().map((p, i) => ({ ...p, crop:crops[i] })) });
+    draftDue = false;   // the pins are saved as the round now. Left set, the reload into the next round sends them back as a draft.
     const line = `Read ${path} and act on each pin.`;
     await fly;
     sending = false; sent = true; flown.clear(); notices = notices.filter(m => !m.alarm); closePop(false);
