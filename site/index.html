@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; frame-src 'self'; connect-src 'self'; base-uri 'self'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
 <title>Nailr: a visual review loop for AI coding agents</title>
 <meta name="description" content="Nailr is a visual review loop for AI coding agents.">
 <link rel="canonical" href="https://nailr.dev/">
@@ -38,73 +40,85 @@
 <link rel="prefetch" href="demo/">
 <!-- Theme tokens are Nailr's own skins, copied by site/build.js. Paper is chosen before first paint. -->
 <link id="skin" rel="stylesheet" href="demo/skins/default.css">
-<script>try { if (localStorage.getItem('pq.skin') === 'alabaster') { document.getElementById('skin').href = 'demo/skins/alabaster.css'; document.documentElement.classList.add('light'); } } catch {}</script>
+<link rel="stylesheet" href="base.css">
+<script>document.documentElement.classList.add('js'); try { if (localStorage.getItem('pq.skin') === 'alabaster') { document.getElementById('skin').href = 'demo/skins/alabaster.css'; document.documentElement.classList.add('light'); } } catch {}</script>
 <style>
-@font-face { font-family:"Hubot Sans"; font-weight:400 700; font-display:swap; src:url(demo/fonts/hubot-sans-latin-var.woff2) format("woff2"); }
-@font-face { font-family:"Geist Mono"; font-weight:400 600; font-display:swap; src:url(demo/fonts/geist-mono-latin-var.woff2) format("woff2"); }
-/* Shared with ui.html: the one curve, the grain on coloured light, the Fix plane and the beam paint. */
+/* Shared with ui.html: the grain on coloured light and the Fix plane. The curves and fonts are in base.css. */
 :root {
-  --ease:cubic-bezier(.23,1,.32,1); --sans:"Hubot Sans", system-ui, sans-serif; --mono:"Geist Mono", ui-monospace, monospace; color-scheme:dark;
   --grain-rich:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='128'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='linear' slope='2.2' intercept='-0.6'/%3E%3CfeFuncG type='linear' slope='2.2' intercept='-0.6'/%3E%3CfeFuncB type='linear' slope='2.2' intercept='-0.6'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='128' height='128' filter='url(%23n)' opacity='0.30'/%3E%3C/svg%3E");
   --g-fix:linear-gradient(122deg, #EB4E1A 0%, #FF783B 54%, #FFC099 100%);
-  --beam-grad:linear-gradient(90deg, var(--beam-a), var(--beam-b) 60%, var(--beam-c) 92%, var(--hot));
 }
-:root.light { color-scheme:light; }
-* { box-sizing:border-box; }
-html { background:var(--paper); scrollbar-width:none; }
-html::-webkit-scrollbar { display:none; }
-body { margin:0; background:var(--paper); color:var(--ink); font:450 15px/1.55 var(--sans); -webkit-font-smoothing:antialiased; }
-a { color:inherit; }
-code { font-family:var(--mono); }
-:focus-visible { outline:1px solid var(--cyan); outline-offset:2px; }
-p { margin:0; }
 
-/* The sheet: two hairline rails run the length of the page, each section starts on a hairline, and a
-   square node marks every place they cross. The page is ruled like a drawing sheet, never boxed into cards. */
-.wrap { width:100%; max-width:1264px; margin:0 auto; padding:0 24px; }
-.sheet { border-inline:1px solid var(--hair); }
-.band { position:relative; border-top:1px solid var(--hair); padding:96px 48px; }
-.band::before, .band::after { content:""; position:absolute; top:-3px; width:5px; height:5px; background:var(--line); }
-.band::before { left:-3px; } .band::after { right:-3px; }
-
-header .sheet { height:72px; display:flex; align-items:center; gap:24px; padding:0 48px; }
-.lockup { display:block; height:28px; width:auto; }
-.lockup.p, .light .lockup.o { display:none; }
-.light .lockup.p { display:block; }
-header nav { margin-left:auto; display:flex; align-items:center; gap:24px; }
-
-/* Actions are plain text, as in the workbench: one weight, cyan on hover. */
-.act { appearance:none; background:none; border:0; padding:0; margin:0; color:var(--ink-2); font:600 12.5px/1 var(--sans); text-decoration:none; cursor:pointer; display:inline-flex; align-items:center; gap:8px; transition:color 200ms var(--ease); }
-.act:hover { color:var(--cyan); }
-.act.done { color:var(--keep); }
-.sq { width:7px; height:7px; background:var(--paper); box-shadow:inset 0 0 0 1px var(--line); }
-
-.t1 { font:600 56px/1.06 var(--sans); margin:0; letter-spacing:0; text-wrap:balance; }
-h2 { font:600 28px/1.15 var(--sans); margin:0; text-wrap:balance; }
-h3 { font:600 17px/1.25 var(--sans); margin:0; }
-.lead { margin-top:12px; color:var(--ink-2); max-width:620px; }
-.note { margin-top:12px; font-size:12.5px; color:var(--ink-3); }
-.note code { font-size:12.5px; color:var(--ink-2); }
-
-/* Parts from design/LANGUAGE.md: badge plane, tag, readout, panel, frame and nodes, cells. */
+/* Parts from design/LANGUAGE.md: badge plane, tag, readout, separator, frame and nodes, cells. */
 .bd { display:inline-block; padding:3px 4px; border-radius:2px; color:#000; font:600 10.5px/1 var(--mono); background-color:var(--fix);
   background-image:var(--grain-rich), var(--g-fix); background-size:128px 128px, 100% 100%; background-blend-mode:overlay, normal;
   box-shadow:inset 0 0 0 1px rgba(255,255,255,.38), inset 0 1px 6px rgba(255,255,255,.22), 0 0 12px color-mix(in srgb, var(--fix) 34%, transparent); }
 .light .bd { box-shadow:inset 0 0 0 1px rgba(15,17,21,.18), inset 0 1px 4px rgba(255,255,255,.25), 0 2px 8px color-mix(in srgb, var(--fix) 24%, transparent); }
-.tag { display:inline-flex; align-items:center; height:18px; padding:0 5px; border-radius:2px; color:var(--ink-2); box-shadow:inset 0 0 0 1px var(--line); font:450 10.5px/1 var(--mono); transition:color 200ms var(--ease), box-shadow 200ms var(--ease); }
-.tag.ok { color:var(--keep); box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--keep) 55%, transparent); }
-.ro { display:flex; flex-wrap:wrap; align-items:baseline; gap:6px 16px; font:450 12.5px/1.25 var(--sans); color:var(--ink-3); }
-.ro > span { display:inline-flex; align-items:baseline; gap:6px; }
-.ro b { font:600 10.5px/1 var(--mono); color:var(--ink); }
 .reg { position:relative; box-shadow:0 0 0 1px var(--line); }
 .nd { position:absolute; width:5px; height:5px; background:var(--c, var(--line)); z-index:2; pointer-events:none; }
 .nd:nth-of-type(1) { left:-3px; top:-3px; } .nd:nth-of-type(2) { right:-3px; top:-3px; } .nd:nth-of-type(3) { left:-3px; bottom:-3px; } .nd:nth-of-type(4) { right:-3px; bottom:-3px; }
-.cells { display:inline-flex; gap:3px; }
-.cells s { width:7px; height:7px; background:var(--cell); box-shadow:inset 0 0 0 1px var(--hair); }
+.cells { display:inline-flex; align-items:center; gap:3px; }
+.cells s { width:7px; height:7px; background:var(--cell); box-shadow:inset 0 0 0 1px var(--hair); transition:background 200ms var(--ease), box-shadow 200ms var(--ease); }
 .cells s.on { background:var(--cyan); box-shadow:0 0 6px color-mix(in srgb, var(--cyan) 55%, transparent); }
+.light .cells s.on { box-shadow:none; }
 
-/* Hero: the page's own headline is pinned. Round 1 shows a slogan with a Fix note on it; the round lands,
-   the beams sweep down and the real headline is under them, measured FIXED. */
+/* The light pass: a new status line or tag decodes in (360ms), then one sheen crosses it once (1100ms). */
+.ps { position:relative; overflow:hidden; }
+.ps::after { content:""; position:absolute; top:0; bottom:0; left:0; width:60%; min-width:48px; pointer-events:none; mix-blend-mode:screen; transform:translateX(-100%); opacity:0;
+  background:linear-gradient(90deg, transparent, color-mix(in srgb, var(--cyan) 65%, var(--hot) 35%) 50%, transparent); animation:sheen 1100ms var(--ease) both; }
+.light .ps::after { mix-blend-mode:multiply; background:linear-gradient(90deg, transparent, color-mix(in srgb, var(--cyan) 42%, transparent) 50%, transparent); }
+@keyframes sheen { 0% { transform:translateX(-100%); opacity:1; } 85% { opacity:1; } 100% { transform:translateX(250%); opacity:0; } }
+
+/* The Agent tile, as in the workbench top bar: four cells, the harness, and one state tag.
+   At rest the cells pulse in turn, an open pin breathes in the first cell, work scans, a measured pass holds green. */
+.tile { display:inline-flex; align-items:center; gap:8px; white-space:nowrap; }
+.tile .cells s { width:6px; height:6px; box-shadow:none; background:color-mix(in srgb, var(--cyan) 42%, var(--ink-3)); animation:t-idle 3.2s var(--ease) infinite; animation-delay:calc(var(--i, 0) * 260ms); }
+.tile .lab { font:600 12.5px/1 var(--sans); color:var(--ink); }
+.tile[data-ph="ready"] .cells s:first-child, .tile[data-ph="pin"] .cells s:first-child { background:var(--fix); animation:t-breath 2.2s ease-in-out infinite; }
+.tile[data-ph="ready"] .cells s:first-child { background:var(--cyan); }
+.tile[data-ph="work"] .cells s { background:var(--cyan); animation:t-scan 1.1s var(--ease) infinite; animation-delay:calc(var(--i, 0) * 140ms); box-shadow:0 0 6px color-mix(in srgb, var(--cyan) 65%, transparent); }
+.tile[data-ph="ok"] .cells s { background:var(--keep); animation:none; opacity:1; box-shadow:0 0 6px color-mix(in srgb, var(--keep) 55%, transparent); }
+.light .tile .cells s { box-shadow:none; }
+.paused .tile .cells s { animation-play-state:paused; }
+@keyframes t-idle { 0%, 100% { opacity:.22; } 45% { opacity:.78; } }
+@keyframes t-breath { 0%, 100% { opacity:.35; } 50% { opacity:1; } }
+@keyframes t-scan { 0%, 100% { opacity:.22; } 35% { opacity:1; } }
+
+/* Section rail: the page's own scroll rail. Wide screens keep it in the left margin as a spine of cells with a
+   live node; narrow screens get a strip under the top edge once the header has scrolled away. */
+#rail { z-index:20; font:450 10.5px/1 var(--mono); }
+#rail ol { list-style:none; margin:0; padding:0; }
+#rail a { display:flex; align-items:center; gap:8px; text-decoration:none; color:var(--ink-3); transition:color 200ms var(--ease); }
+#rail a s { flex:none; width:7px; height:7px; background:var(--cell); box-shadow:inset 0 0 0 1px var(--hair); transition:background 200ms var(--ease), box-shadow 200ms var(--ease); }
+#rail a.on s { background:color-mix(in srgb, var(--cyan) 40%, var(--cell)); box-shadow:none; }
+#rail a[aria-current="true"] { color:var(--ink); }
+#rail a[aria-current="true"] s { background:var(--cyan); box-shadow:0 0 6px color-mix(in srgb, var(--cyan) 55%, transparent); }
+#rail a:hover { color:var(--cyan); }
+.spine { position:relative; }
+#rl-node { position:absolute; left:0; top:0; width:5px; height:5px; background:var(--cyan); box-shadow:0 0 6px color-mix(in srgb, var(--cyan) 65%, transparent); pointer-events:none; will-change:transform; }
+.light #rail a s, .light #rl-node { box-shadow:none; }
+#rl-cur { display:none; }
+@media (min-width: 1400px) {
+  #rail { position:fixed; left:24px; top:50%; transform:translateY(-50%); display:grid; gap:24px; }
+  #rail .tile { flex-direction:column; align-items:flex-start; }
+  #rail ol { display:grid; gap:16px; }
+  .spine::before { content:""; position:absolute; left:3px; top:3px; bottom:3px; width:1px; background:var(--hair); }
+  #rl-node { left:1px; }
+}
+@media (max-width: 1399.98px) {
+  #rail { position:fixed; top:0; left:0; right:0; height:40px; padding:0 16px; display:flex; align-items:center; gap:16px; background:var(--paper); border-bottom:1px solid var(--hair); transform:translateY(-101%); transition:transform 300ms var(--ease); }
+  #rail.show { transform:none; }
+  #rail .tile { order:3; margin-left:auto; }
+  #rail ol { display:flex; gap:3px; }
+  #rail a { height:40px; }
+  #rail a .w { display:none; }
+  #rl-cur { display:inline-flex; color:var(--ink); }
+  .spine { position:static; }
+  #rl-node { top:auto; bottom:-3px; }
+}
+
+/* Hero: the page's own headline is pinned. Round 1 shows a slogan with a Fix note on it; the round lands, one
+   registration line sweeps down, and the real headline is under it, measured FIXED. */
 .hero { display:grid; grid-template-columns:minmax(0, 7fr) minmax(0, 5fr); gap:96px; align-items:start; padding-top:120px; padding-bottom:96px; }
 .copy { min-width:0; }
 .target { position:relative; }
@@ -117,17 +131,17 @@ h3 { font:600 17px/1.25 var(--sans); margin:0; }
 .cmd code span { display:block; }
 .cmd .act { justify-self:end; min-width:44px; justify-content:flex-end; }
 
-.rig { position:relative; display:flex; flex-direction:column; align-items:flex-start; padding-top:24px; }
-.buddy { display:block; width:192px; height:144px; image-rendering:pixelated; cursor:pointer; }
-.ground { width:100%; max-width:360px; height:2px; background:var(--grain-rich) 0 0 / 128px 128px, var(--beam-grad); background-blend-mode:overlay, normal; }
-.card { width:100%; max-width:360px; margin-top:24px; background:var(--raised); border-radius:6px; box-shadow:0 0 0 1px var(--line); }
+.rig { position:relative; display:flex; flex-direction:column; align-items:stretch; max-width:360px; width:100%; padding-top:24px; }
+.bar { display:flex; align-items:center; gap:16px; min-height:30px; padding-bottom:12px; border-bottom:1px solid var(--hair); }
+.st { min-width:0; font:450 12.5px/1.25 var(--sans); color:var(--ink-2); white-space:nowrap; }
+.st b { color:var(--ink); font-weight:600; }
+.card { width:100%; margin-top:24px; background:var(--raised); border-radius:6px; box-shadow:0 0 0 1px var(--line); }
 .card .h { display:flex; align-items:center; gap:8px; padding:12px 16px; border-bottom:1px solid var(--hair); font:600 15px/1.25 var(--sans); }
 .card .h .tag { margin-left:auto; }
 .card .b { padding:16px; display:grid; gap:12px; }
 .card .b p { font-size:12.5px; line-height:1.45; color:var(--ink); }
 
 .layer { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; overflow:visible; }
-#fx { image-rendering:pixelated; z-index:4; }
 .wires { z-index:3; }
 .wires path { fill:none; stroke-linecap:butt; }
 .wires .w-line { stroke-width:6; }
@@ -139,6 +153,11 @@ h3 { font:600 17px/1.25 var(--sans); margin:0; }
 .pinfr { position:absolute; z-index:3; pointer-events:none; outline:1px solid var(--fix); --c:var(--fix); }
 .marker { position:absolute; z-index:5; display:inline-flex; align-items:center; gap:6px; }
 .marker em { font:600 10.5px/1 var(--mono); font-style:normal; color:var(--keep); }
+/* The registration line of the round landing: 1px cyan with a square node at each end (ui.html landRound). */
+.scan { position:absolute; top:0; height:1px; z-index:4; pointer-events:none; background:var(--cyan); box-shadow:0 0 6px color-mix(in srgb, var(--cyan) 55%, transparent); opacity:0; will-change:transform; }
+.scan::before, .scan::after { content:""; position:absolute; top:-2px; width:5px; height:5px; background:var(--hot); }
+.scan::before { left:-2px; } .scan::after { right:-2px; }
+.light .scan { box-shadow:none; }
 
 /* Demo: the real workbench, wider than the text column, ruled like the rest of the sheet. */
 .demo-h { display:flex; align-items:flex-end; gap:24px; }
@@ -152,67 +171,118 @@ h3 { font:600 17px/1.25 var(--sans); margin:0; }
 .wait .cells s { animation:scan 1.2s var(--ease) infinite; animation-delay:calc(var(--i) * 120ms); }
 @keyframes scan { 0%, 100% { background:var(--cell); } 30% { background:var(--cyan); } }
 .shield { position:absolute; inset:0; z-index:1; width:100%; height:100%; border:0; padding:0; margin:0; background:none; cursor:pointer; display:flex; align-items:flex-end; justify-content:center; padding-bottom:24px; }
-.shield span { display:inline-flex; align-items:center; gap:8px; height:30px; padding:0 12px; border-radius:2px; background:var(--raised); box-shadow:0 0 0 1px var(--line); color:var(--ink); font:600 12.5px/1 var(--sans); opacity:0; transform:translateY(6px); transition:opacity 200ms var(--ease), transform 200ms var(--ease); }
-.shield:hover span, .shield:focus-visible span { opacity:1; transform:none; }
+.shield span { display:inline-flex; align-items:center; gap:8px; height:30px; padding:0 12px; border-radius:2px; background:var(--raised); box-shadow:0 0 0 1px var(--line); color:var(--ink); font:600 12.5px/1 var(--sans); opacity:0; transform:translateY(6px); transition:opacity 300ms var(--ease), transform 300ms var(--ease), color 200ms var(--ease), box-shadow 200ms var(--ease); }
+.stage.ready .shield span { opacity:1; transform:none; }
+.shield:hover span, .shield:focus-visible span { color:var(--cyan); box-shadow:0 0 0 1px var(--cyan); }
 .shield kbd { font:450 10.5px/1 var(--mono); color:var(--ink-3); }
 .stage.on .shield { display:none; }
 
-/* The loop: one row per moment, each picture in a registration frame. */
+/* The loop: one row per moment, each picture in a registration frame that draws itself as it scrolls in. */
 .steps { margin-top:48px; display:grid; gap:72px; }
 .step { display:grid; grid-template-columns:minmax(0, 4fr) minmax(0, 8fr); gap:48px; align-items:start; margin:0; }
-.step .cells { margin-bottom:16px; }
-.step figcaption p { margin-top:8px; color:var(--ink-2); }
+.step figcaption { display:grid; gap:8px; justify-items:start; }
+.step .cells { margin-bottom:8px; }
+.step figcaption p { color:var(--ink-2); }
+.step figcaption .tag { margin-top:8px; }
 .step .reg img { display:block; width:100%; height:auto; aspect-ratio:1440 / 860; }
+.sw { position:absolute; inset:0; z-index:3; pointer-events:none; opacity:0; }
+.sw::before { content:""; position:absolute; left:-12px; right:-12px; top:0; height:1px; background:var(--cyan); box-shadow:0 0 6px color-mix(in srgb, var(--cyan) 55%, transparent); }
+.sw i { position:absolute; top:-2px; width:5px; height:5px; background:var(--hot); }
+.sw i:first-child { left:-14px; } .sw i:last-child { right:-14px; }
+.light .sw::before { box-shadow:none; }
+@media (prefers-reduced-motion: no-preference) {
+  .js .step .reg { box-shadow:0 0 0 1px transparent; transition:box-shadow 300ms var(--ease); }
+  .js .step .reg .nd { opacity:0; transform:scale(.6); transition:opacity 200ms var(--ease), transform 300ms var(--ease); }
+  .js .step .reg img { clip-path:inset(0 0 100% 0); }
+  .js .step.in .reg { box-shadow:0 0 0 1px var(--line); }
+  .js .step.in .reg .nd { opacity:1; transform:none; transition-delay:calc(var(--k, 0) * 60ms); }
+  .js .step.in .reg img { clip-path:inset(0); animation:unveil 750ms var(--io) 240ms both; }
+  .js .step.in .sw { animation:sweep 750ms var(--io) 240ms both; }
+  .js .step .cells s { transition-delay:calc(var(--k, 0) * 90ms + 300ms); }
+}
+@keyframes unveil { from { clip-path:inset(0 0 100% 0); } to { clip-path:inset(0); } }
+@keyframes sweep { 0% { opacity:1; transform:translateY(0); } 96% { opacity:1; } 100% { opacity:0; transform:translateY(100%); } }
 
-/* Facts: hairline-ruled cells, one measured figure each. */
-.facts { margin-top:48px; display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:1px; background:var(--hair); box-shadow:0 0 0 1px var(--hair); }
-.fact { background:var(--paper); padding:24px; display:grid; align-content:start; gap:12px; }
-.fact .v { font:450 28px/1 var(--mono); color:var(--ink); }
-.fact .k { font:450 10.5px/1 var(--mono); color:var(--ink-2); }
-.fact p { font-size:12.5px; line-height:1.45; color:var(--ink-2); }
+/* Wipe: the review view's evidence, on the page. Round 1 on the left, round 2 on the right, one handle. */
+.wgrid { margin-top:48px; display:grid; grid-template-columns:minmax(0, 7fr) minmax(0, 5fr); gap:48px; align-items:start; }
+.wp { --w:50%; position:relative; height:320px; overflow:hidden; box-shadow:0 0 0 1px var(--line); background:#24272c; touch-action:pan-y; user-select:none; }
+.wp:has(input:focus-visible) { box-shadow:0 0 0 1px var(--cyan); }
+.frag { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; padding:24px; font-family:"Helvetica Neue", Arial, sans-serif; }
+.frag.now { clip-path:inset(0 0 0 var(--w)); }
+.app { width:min(420px, 100%); padding:24px 28px; background:#3a3d44; border-radius:10px; color:#e8edf2; }
+.app .k { font-size:14px; font-weight:600; letter-spacing:.02em; color:#e8edf2; }
+.app .v { margin-top:8px; font-size:44px; font-weight:700; line-height:1; color:#fff; }
+.app .c { position:relative; margin-top:16px; font-size:15px; line-height:1.4; }
+.was .app .c { color:#8a8a8a; }
+.now .app .c { color:#e8edf2; }
+.app .fr { position:absolute; inset:-6px -8px; outline:1px solid var(--fix); --c:var(--fix); pointer-events:none; }
+.hd { position:absolute; top:0; bottom:0; left:var(--w); width:1px; margin-left:-.5px; background:var(--cyan); pointer-events:none; z-index:2; }
+.hd i { position:absolute; left:-3px; top:50%; width:7px; height:7px; margin-top:-3.5px; background:var(--cyan); }
+.wp input { position:absolute; inset:0; z-index:3; width:100%; height:100%; margin:0; opacity:0; cursor:ew-resize; -webkit-appearance:none; appearance:none; touch-action:pan-y; }
+.wp-cap { margin-top:6px; display:flex; justify-content:space-between; font:450 10.5px/1 var(--mono); color:var(--ink-3); }
+.wf { display:grid; gap:24px; }
+.wf-h { display:flex; align-items:center; gap:8px; font:600 15px/1.25 var(--sans); }
+.wf-h .tag { margin-left:auto; }
+.wf .ro.col { display:grid; gap:12px; }
+.wf .lbl { font:450 10.5px/1 var(--mono); color:var(--ink-3); }
+.wf .agent { display:grid; gap:8px; padding-top:24px; border-top:1px solid var(--hair); }
+.wf .agent p { font-size:12.5px; line-height:1.45; }
+.wf .claim { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
 
-footer .band { padding-top:48px; padding-bottom:48px; display:grid; grid-template-columns:minmax(0, 1fr) auto; gap:24px; align-items:start; font-size:12.5px; color:var(--ink-3); }
-footer .by { color:var(--ink); font-size:15px; }
-footer .links { display:flex; flex-wrap:wrap; gap:8px 24px; margin-top:12px; }
-footer .links a { text-decoration:none; color:var(--ink-2); transition:color 200ms var(--ease); }
-footer .links a:hover { color:var(--cyan); }
-footer .ro { justify-content:flex-end; }
+/* Engine: one drawing in the language's own lines, then the spec cells under it. */
+.arch { margin-top:48px; }
+.arch svg { display:block; width:100%; height:auto; overflow:visible; }
+.arch .bx { fill:var(--raised); stroke:var(--line); stroke-width:1; }
+.arch .cn { fill:var(--line); }
+.arch .tt { font:600 12.5px var(--sans); fill:var(--ink); }
+.arch .sb { font:450 10.5px var(--mono); fill:var(--ink-3); }
+.arch .el { font:450 10.5px var(--mono); fill:var(--ink-2); }
+.arch .lg { font:450 10.5px var(--mono); fill:var(--ink-3); }
+.arch .c6 { fill:none; stroke:var(--cyan); stroke-width:6; stroke-linecap:butt; stroke-linejoin:miter; }
+.arch .c6e { fill:none; stroke:#fff; stroke-width:4.6; opacity:.4; stroke-linejoin:miter; }
+.arch .c6f { fill:none; stroke:var(--cyan); stroke-width:3.6; stroke-linejoin:miter; }
+.arch .c6c { fill:none; stroke:#fff; stroke-width:1.8; opacity:.16; stroke-linejoin:miter; }
+.arch .pt { fill:var(--cyan); } .arch .ed { fill:#fff; }
+.light .arch .ed { fill:var(--cyan); }
+@media (prefers-reduced-motion: no-preference) {
+  .js .arch .e path { stroke-dasharray:1 1; stroke-dashoffset:1; transition:stroke-dashoffset 500ms var(--ease); transition-delay:calc(var(--k) * 140ms + 200ms); }
+  .js .arch .e rect, .js .arch .e text { opacity:0; transition:opacity 200ms var(--ease); transition-delay:calc(var(--k) * 140ms + 500ms); }
+  .js .arch .n { opacity:0; transition:opacity 300ms var(--ease); transition-delay:calc(var(--k) * 60ms); }
+  .js .arch.in .e path { stroke-dashoffset:0; }
+  .js .arch.in .e rect, .js .arch.in .e text, .js .arch.in .n { opacity:1; }
+}
+.specs { margin-top:48px; display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:1px; background:var(--hair); box-shadow:0 0 0 1px var(--hair); }
+.spec { background:var(--paper); padding:24px; display:grid; align-content:start; gap:12px; }
+.spec p { font-size:12.5px; line-height:1.45; color:var(--ink-2); }
+.spec .ro { margin-top:4px; }
+
 
 @media (max-width: 960px) {
   .hero { grid-template-columns:1fr; gap:24px; }
   .cmds { margin-top:0; }
   .note { margin-top:-12px; }
-  .rig { flex-direction:row; align-items:flex-end; gap:16px; padding-top:0; order:-1; }
-  .rig .card { margin-top:0; flex:1 1 auto; }
-  .rig .buddy-box { order:2; }
-  .ground { display:none; }
-  .buddy { width:96px; height:72px; }
+  .rig { padding-top:0; max-width:none; }
   .copy { display:contents; }
   .target { order:-2; }
+  .rig { order:-1; }
   .hero .deck { margin-top:0; }
   .step { grid-template-columns:1fr; gap:16px; }
-  .facts { grid-template-columns:repeat(2, minmax(0, 1fr)); }
+  .wgrid { grid-template-columns:1fr; gap:24px; }
+  .specs { grid-template-columns:repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 640px) {
-  .wrap { padding:0 12px; }
-  header .sheet { height:64px; padding:0 16px; }
-  .lockup { height:24px; }
-  header nav .hide-s { display:none; }
-  .band { padding:72px 16px; }
   .hero { padding-top:72px; padding-bottom:72px; }
-  .t1 { font-size:36px; }
-  h2 { font-size:24px; }
   .cmd { grid-template-columns:minmax(0, 1fr) auto; gap:4px 12px; padding:12px; }
   .cmd .for { grid-column:1 / -1; }
   .cmd code { font-size:12.5px; }
   .stage { margin:24px -16px 0; height:480px; }
   .demo-h { flex-direction:column; align-items:flex-start; gap:12px; }
   .demo-h .act { margin-left:0; }
-  .facts { grid-template-columns:1fr; }
-  footer .band { grid-template-columns:1fr; padding-top:48px; padding-bottom:48px; }
-  footer .ro { justify-content:flex-start; }
+  .wp { height:280px; }
+  .app { padding:16px 20px; }
+  .app .v { font-size:36px; }
+  .specs { grid-template-columns:1fr; }
 }
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition:none !important; animation:none !important; } }
 </style>
 </head>
 <body>
@@ -225,15 +295,34 @@ footer .ro { justify-content:flex-end; }
     <nav>
       <a class="act hide-s" href="#demo">Demo</a>
       <a class="act hide-s" href="#loop">How it works</a>
-      <a class="act" href="https://github.com/nailr-dev/nailr">GitHub</a>
+      <a class="act hide-s" href="#faq">FAQ</a>
+      <a class="act hide-s" href="about/">About</a>
+      <a class="act" href="https://github.com/nailr-dev/nailr" rel="noopener noreferrer">GitHub</a>
       <button class="act" id="theme" type="button" aria-label="Switch theme"><span class="sq" id="theme-sq"></span><span id="theme-lab">Obsidian</span></button>
     </nav>
   </div></div>
 </header>
 
+<nav id="rail" aria-label="Sections">
+  <div class="tile" id="rail-tile" data-ph="idle" aria-hidden="true"><span class="cells"><s style="--i:0"></s><s style="--i:1"></s><s style="--i:2"></s><s style="--i:3"></s></span><span class="tag" id="rail-st">IDLE</span></div>
+  <div class="spine">
+    <ol>
+      <li><a href="#hero"><s></s><span class="w">Pin</span></a></li>
+      <li><a href="#demo"><s></s><span class="w">Demo</span></a></li>
+      <li><a href="#loop"><s></s><span class="w">Loop</span></a></li>
+      <li><a href="#wipe"><s></s><span class="w">Wipe</span></a></li>
+      <li><a href="#engine"><s></s><span class="w">Engine</span></a></li>
+      <li><a href="#agent"><s></s><span class="w">Agent</span></a></li>
+      <li><a href="#faq"><s></s><span class="w">FAQ</span></a></li>
+    </ol>
+    <i id="rl-node" aria-hidden="true"></i>
+  </div>
+  <span id="rl-cur" aria-hidden="true"></span>
+</nav>
+
 <main class="wrap">
   <div class="sheet">
-    <section class="band hero" id="hero">
+    <section class="band hero" id="hero" data-rail>
       <div class="copy">
         <div class="target" id="target">
           <h1 class="t1" id="h1">Nailr is a visual review loop for AI coding agents.</h1>
@@ -242,13 +331,11 @@ footer .ro { justify-content:flex-end; }
         <p class="deck">Point at what is wrong on the rendered page and write one short note. Your agent gets each note with its element, style and source, and the next round shows how every pin measured. It runs on your machine with your own browser and agent, and your app's source never needs a change.</p>
         <div class="cmds">
           <div class="cmd"><span class="for">Run</span><code>npx nailr http://localhost:3000</code><button class="act" type="button" data-copy="npx nailr http://localhost:3000">Copy</button></div>
-          <div class="cmd"><span class="for">MCP</span><code>claude mcp add nailr -- npx -y nailr mcp</code><button class="act" type="button" data-copy="claude mcp add nailr -- npx -y nailr mcp">Copy</button></div>
-          <div class="cmd"><span class="for">Plugin</span><code><span>claude plugin marketplace add nailr-dev/nailr</span><span>claude plugin install nailr@nailr</span></code><button class="act" type="button" data-copy="claude plugin marketplace add nailr-dev/nailr&#10;claude plugin install nailr@nailr">Copy</button></div>
         </div>
         <p class="note">You need Node and Chrome, Edge or Brave. <code>npx nailr doctor</code> checks both.</p>
       </div>
       <div class="rig" id="rig" aria-hidden="true">
-        <div class="buddy-box"><canvas class="buddy" id="buddy" width="64" height="48"></canvas><div class="ground"></div></div>
+        <div class="bar"><span class="tile" id="hero-tile" data-ph="ready"><span class="cells"><s style="--i:0"></s><s style="--i:1"></s><s style="--i:2"></s><s style="--i:3"></s></span><span class="lab">Claude</span><span class="tag" id="hero-st">READY</span></span><span class="st" id="hero-line">Fix noted</span></div>
         <div class="card" id="card">
           <div class="h"><span class="bd">01</span><span>Fix</span><span class="tag" id="card-tag">OPEN</span></div>
           <div class="b">
@@ -260,10 +347,10 @@ footer .ro { justify-content:flex-end; }
       <svg class="layer wires" id="wires" aria-hidden="true"></svg>
       <div class="pinfr" id="pinfr" hidden><i class="nd"></i><i class="nd"></i><i class="nd"></i><i class="nd"></i></div>
       <div class="marker" id="marker" hidden aria-hidden="true"><span class="bd" id="marker-bd">01</span><em id="marker-v"></em></div>
-      <canvas class="layer" id="fx" aria-hidden="true"></canvas>
+      <div class="scan" id="scan" aria-hidden="true"></div>
     </section>
 
-    <section class="band" id="demo" aria-labelledby="demo-h">
+    <section class="band" id="demo" data-rail aria-labelledby="demo-h">
       <div class="demo-h">
         <div>
           <h2 id="demo-h">Try the workbench</h2>
@@ -278,36 +365,89 @@ footer .ro { justify-content:flex-end; }
       </div>
     </section>
 
-    <section class="band" id="loop" aria-labelledby="loop-h">
+    <section class="band" id="loop" data-rail aria-labelledby="loop-h">
       <h2 id="loop-h">One round of the loop</h2>
       <!-- Demo video slot. When a short video exists, put it in site/media/ and add it as the first .step,
            inside the same .reg frame as the pictures: <video src="media/demo.mp4" poster="img/cables.png" controls muted playsinline preload="none"></video> -->
       <div class="steps">
-        <figure class="step">
-          <figcaption><span class="cells" aria-hidden="true"><s class="on"></s><s></s><s></s></span><h3>Pin what is wrong</h3><p>Click an element and write a Fix, Explain or Keep note. Shift+Click adds more targets to one note, and each one plugs into its own port on the card.</p></figcaption>
-          <div class="reg"><i class="nd"></i><i class="nd"></i><i class="nd"></i><i class="nd"></i><img src="img/cables.png" alt="A Fix note with three targets, each cable on its own port of the note card" width="1440" height="860" loading="lazy"></div>
+        <figure class="step" data-from="DRAFT">
+          <figcaption><span class="cells" aria-hidden="true"><s style="--k:0"></s><s style="--k:1"></s><s style="--k:2"></s><s style="--k:3"></s></span><h3>Pin what is wrong</h3><p>Click an element and write a Fix, Explain or Keep note. Shift+Click adds more targets to one note, and each one plugs into its own port on the card.</p><span class="tag" aria-hidden="true">OPEN</span></figcaption>
+          <div class="reg"><i class="nd" style="--k:0"></i><i class="nd" style="--k:1"></i><i class="nd" style="--k:2"></i><i class="nd" style="--k:3"></i><img src="img/cables.png" alt="A Fix note with three targets, each cable on its own port of the note card" width="1440" height="860" loading="lazy"></div>
         </figure>
-        <figure class="step">
-          <figcaption><span class="cells" aria-hidden="true"><s class="on"></s><s class="on"></s><s></s></span><h3>The agent works where you can see it</h3><p>Press Send. The agent reads the notes, streams its steps into the tab, and lights only the pin it says it is working on.</p></figcaption>
-          <div class="reg"><i class="nd"></i><i class="nd"></i><i class="nd"></i><i class="nd"></i><img src="img/working.png" alt="The working card docked under the agent companion while the page makes room" width="1440" height="860" loading="lazy"></div>
+        <figure class="step" data-from="SENT">
+          <figcaption><span class="cells" aria-hidden="true"><s style="--k:0"></s><s style="--k:1"></s><s style="--k:2"></s><s style="--k:3"></s></span><h3>The agent works where you can see it</h3><p>Press Send. The Agent tile scans while the agent streams its steps into the tab, and only the pin it names lights up.</p><span class="tag live" aria-hidden="true">EDITING</span></figcaption>
+          <div class="reg"><i class="nd" style="--k:0"></i><i class="nd" style="--k:1"></i><i class="nd" style="--k:2"></i><i class="nd" style="--k:3"></i><img src="img/working.png" alt="The working card on the left while the agent edits the first pin, and the Agent tile in the top bar reads EDITING" width="1440" height="860" loading="lazy"></div>
         </figure>
-        <figure class="step">
-          <figcaption><span class="cells" aria-hidden="true"><s class="on"></s><s class="on"></s><s class="on"></s></span><h3>The round lands with measured results</h3><p>Nailr captures the page again and measures every earlier pin as FIXED, ANSWERED, HELD, BROKEN or UNCHANGED. A Keep that changed is flagged, never accepted on its text alone.</p></figcaption>
-          <div class="reg"><i class="nd"></i><i class="nd"></i><i class="nd"></i><i class="nd"></i><img src="img/round-lands.png" alt="The next round with a measured result on each earlier pin" width="1440" height="860" loading="lazy"></div>
+        <figure class="step" data-from="CHECK">
+          <figcaption><span class="cells" aria-hidden="true"><s style="--k:0"></s><s style="--k:1"></s><s style="--k:2"></s><s style="--k:3"></s></span><h3>The round lands with measured results</h3><p>Nailr captures the page again, one registration line sweeps down it, and every earlier pin is measured as FIXED, ANSWERED, HELD, BROKEN or UNCHANGED. A Keep that changed is flagged, never accepted on its text alone.</p><span class="tag ok" aria-hidden="true">FIXED</span></figcaption>
+          <div class="reg"><i class="nd" style="--k:0"></i><i class="nd" style="--k:1"></i><i class="nd" style="--k:2"></i><i class="nd" style="--k:3"></i><img src="img/round-lands.png" alt="Round 2 with a measured result on each earlier pin: two FIXED, one HELD, one ANSWERED" width="1440" height="860" loading="lazy"></div>
+        </figure>
+        <figure class="step" data-from="OPEN">
+          <figcaption><span class="cells" aria-hidden="true"><s style="--k:0"></s><s style="--k:1"></s><s style="--k:2"></s><s style="--k:3"></s></span><h3>Review each result before you accept it</h3><p>The review view puts the element from both rounds in one wipe, lists what changed, and checks the agent's claims against the page. Shift+A accepts only the results that measured as passed.</p><span class="tag ok" aria-hidden="true">MATCHES</span></figcaption>
+          <div class="reg"><i class="nd" style="--k:0"></i><i class="nd" style="--k:1"></i><i class="nd" style="--k:2"></i><i class="nd" style="--k:3"></i><img src="img/review-view.png" alt="The review view: the button from both rounds in one wipe, the measured colour, contrast and padding, and two agent claims that match the page" width="1440" height="860" loading="lazy"></div>
         </figure>
       </div>
     </section>
 
-    <section class="band" aria-labelledby="facts-h">
-      <h2 id="facts-h">It runs on your machine, next to the agent you already use</h2>
-      <div class="facts">
-        <div class="fact"><span class="v">0</span><span class="k">Edits to your app</span><p>Nailr reads the rendered page in its own browser. Your source, build and dev server stay as they are.</p></div>
-        <div class="fact"><span class="v">450ms</span><span class="k">Warm reload</span><p>A warm browser pool captures the next round of a 1,500-element page with lint in about 450ms, against about 950ms cold.</p></div>
-        <div class="fact"><span class="v">16×16</span><span class="k">Keep check</span><p>A Keep pin is compared against a 16×16 picture of its element, so a change is flagged even when the text is the same.</p></div>
-        <div class="fact"><span class="v">10</span><span class="k">Lint rules</span><p>Opt-in checks for layout and accessibility. Each finding comes with its fix written out, and one click turns it into a pin.</p></div>
-        <div class="fact"><span class="v">1 file</span><span class="k">Review file</span><p>Every round, pin, reply and result in one static HTML file with WebP pictures. It makes no network request, and you send it yourself.</p></div>
-        <div class="fact"><span class="v">5 tools</span><span class="k">nailr mcp</span><p>An MCP server with no dependencies for Claude Code, Cursor, Codex and other clients, plus a Claude Code plugin with the review skill.</p></div>
+    <section class="band" id="wipe" data-rail aria-labelledby="wipe-h">
+      <h2 id="wipe-h">Every result is measured on the page, not taken on the agent's word</h2>
+      <p class="lead">Drag across the picture. Round 1 is on the left and round 2 on the right, with the pinned caption in its frame. The facts beside it are read from the two renders on this page.</p>
+      <div class="wgrid">
+        <div>
+          <div class="wp" id="wp">
+            <div class="frag was" aria-hidden="true"><div class="app"><div class="k">Q3 revenue</div><div class="v">$2.8M</div><div class="c" id="c-was">Up 40% on Q2, with $0.6M from new accounts.<i class="fr"><i class="nd"></i><i class="nd"></i><i class="nd"></i><i class="nd"></i></i></div></div></div>
+            <div class="frag now" aria-hidden="true"><div class="app"><div class="k">Q3 revenue</div><div class="v">$2.8M</div><div class="c" id="c-now">Up 40% on Q2, with $0.6M from new accounts.<i class="fr"><i class="nd"></i><i class="nd"></i><i class="nd"></i><i class="nd"></i></i></div></div></div>
+            <div class="hd" aria-hidden="true"><i></i></div>
+            <input id="wp-in" type="range" min="0" max="100" value="50" step="1" aria-label="Wipe between round 1 on the left and round 2 on the right">
+          </div>
+          <div class="wp-cap" aria-hidden="true"><span>Round 1</span><span>Round 2</span></div>
+        </div>
+        <div class="wf">
+          <div class="wf-h"><span class="bd">R1·2</span><span>The caption is hard to read</span><span class="tag ok">FIXED</span></div>
+          <div class="ro col"><span>color: <b id="f-color">#8a8a8a → #e8edf2</b></span><span>contrast: <b id="f-con">3.2:1 → 9.2:1</b></span></div>
+          <div class="agent">
+            <span class="lbl">Agent</span>
+            <p>Raised the caption to the primary text colour.</p>
+            <div class="claim ro"><span>color: <b id="f-claim">#8a8a8a → #e8edf2</b></span><span class="tag ok" id="f-check">MATCHES</span></div>
+          </div>
+        </div>
       </div>
+    </section>
+
+    <section class="band" id="engine" data-rail aria-labelledby="engine-h">
+      <h2 id="engine-h">Everything runs on 127.0.0.1, with your browser and your agent</h2>
+      <p class="lead">Nailr captures your app in a warm browser, serves the workbench from a local server with a one-time token, writes the round's notes for the agent, and measures the next round against the last.</p>
+      <div class="arch" id="arch"><svg id="arch-svg" role="img" aria-labelledby="arch-t arch-d"><title id="arch-t">How a round travels through Nailr</title><desc id="arch-d">Your app, from a file, URL or localhost, is captured by a warm browser pool in lib/capture.js. A local server on 127.0.0.1 with a 128-bit token serves the workbench tab, ui.html, and streams events to it. Send writes notes.md, at most 1.5 KB per pin, and runtime.json. The coding agent, through nailr mcp, Claude Code, Codex or Gemini, reads the notes and edits the app. Round N+1 is captured again, with a 16 by 16 Keep check, semantic carry and the drift radar.</desc></svg></div>
+      <div class="specs">
+        <div class="spec"><h3>Zero app edits, zero native packages</h3><p>Nailr reads the rendered page in your own Chrome, Edge or Brave. Pixel work runs in plain Node, and the bridge file is readable by you alone.</p><div class="ro"><span>App edits: <b>0</b></span><span>PNG: <b>lib/png.js</b></span><span>Bridge: <b>0600</b></span></div></div>
+        <div class="spec"><h3>A warm capture pipeline</h3><p>A warm browser opens the next round's tab ahead of time, the page's boxes cross as one JSON string, and <code>settle()</code> waits only as long as the page needs.</p><div class="ro"><span>Warm reload: <b>451ms</b></span><span>Cold: <b>950ms</b></span><span>Page: <b>1,500 elements</b></span></div></div>
+        <div class="spec"><h3>Pins follow their element</h3><p>Each pin is carried to the next round by the first anchor that still matches. The drift radar flags style, move, text and deleted changes that nobody asked for.</p><div class="ro"><span>Carry: <b>text, data-testid, #id, aria-label, Jaccard, tag+cls, neighbors</b></span></div></div>
+        <div class="spec"><h3>Grounded pin context</h3><p>Every pin carries its element, the CSS variables its rules read, the viewport and theme, and on React the dev source. Runtime errors come along with their secrets blanked.</p><div class="ro"><span>React: <b>18 and 19 source</b></span><span>Errors: <b>last 50, redacted</b></span></div></div>
+        <div class="spec"><h3>Measured results, offline review file</h3><p>A Keep is checked against a 16×16 picture of its element, and the agent's before and after claims are tested against the page. Share writes one static HTML file that makes no network request.</p><div class="ro"><span>Keep check: <b>16×16 RGB</b></span><span>Claims: <b>MATCHES or MEASURED</b></span></div></div>
+        <div class="spec"><h3>The agent side</h3><p><code>nailr mcp</code> is a stdio MCP server with no dependencies, and the Claude Code plugin pins its own version. Auto-start runs only fixed commands for an allowlisted agent.</p><div class="ro"><span>MCP tools: <b>5</b></span><span>Plugin: <b>nailr@1.1.0</b></span></div></div>
+      </div>
+    </section>
+
+    <section class="band" id="agent" data-rail aria-labelledby="agent-h">
+      <h2 id="agent-h">Your agent drives the loop from its own side</h2>
+      <p class="lead">Add the MCP server or the Claude Code plugin. The agent opens the page for you, reads your pins from <code>notes.md</code>, reports each step into your tab with <code>--notify</code>, asks you with <code>--ask</code>, and loads the next round.</p>
+      <div class="cmds">
+        <div class="cmd"><span class="for">MCP</span><code>claude mcp add nailr -- npx -y nailr mcp</code><button class="act" type="button" data-copy="claude mcp add nailr -- npx -y nailr mcp">Copy</button></div>
+        <div class="cmd"><span class="for">Plugin</span><code><span>claude plugin marketplace add nailr-dev/nailr</span><span>claude plugin install nailr@nailr</span></code><button class="act" type="button" data-copy="claude plugin marketplace add nailr-dev/nailr&#10;claude plugin install nailr@nailr">Copy</button></div>
+      </div>
+      <p class="note">Cursor, Codex and other MCP clients use the same server. The setup for each is in <a href="https://github.com/nailr-dev/nailr/blob/main/docs/mcp-setup.md" rel="noopener noreferrer">docs/mcp-setup.md</a>.</p>
+    </section>
+
+    <section class="band" id="faq" data-rail aria-labelledby="faq-h">
+      <h2 id="faq-h">Questions</h2>
+      <dl class="rows">
+        <div><dt><h3>Does it touch my app's source code?</h3></dt><dd><p>No. Nailr reads the page your app renders, in your own browser, and adds nothing to your code, your build or the page. The edits come from your coding agent, which you run and review.</p></dd></div>
+        <div><dt><h3>Which browsers and Node versions work?</h3></dt><dd><p>Node 20 or newer, and Chrome, Edge or Brave already installed on your machine. Another Chromium browser works when you set <code>PIN_CHROME_PATH</code> to its program file. Nailr never downloads a browser, and <code>npx nailr doctor</code> checks both.</p></dd></div>
+        <div><dt><h3>Does anything leave my machine?</h3></dt><dd><p>Not from Nailr. Its server listens only on 127.0.0.1 and checks a 128-bit token on every request, the bridge file is readable by you alone, and there is no telemetry and no account. The review file is never uploaded: you send it yourself. Your coding agent talks to its own provider under its own terms, as it does without Nailr.</p></dd></div>
+        <div><dt><h3>Which coding agents work with it?</h3></dt><dd><p>Any agent that can run a shell command or use an MCP server. Claude Code has a plugin, and <code>nailr mcp</code> works in Cursor, Codex, VS Code, Windsurf and other MCP clients. From the tab, Nailr can also start Claude Code, Codex or Gemini CLI for you when you press Send.</p></dd></div>
+        <div><dt><h3>How is it different from a browser extension?</h3></dt><dd><p>There is nothing to install in your browser. Nailr captures the page itself, keeps each pin on its element from one round to the next, and measures the new round against the last, so every pin comes back with a result such as FIXED, UNCHANGED or BROKEN. The agent gets the element, its style and its source with each note.</p></dd></div>
+        <div><dt><h3>What licence is it under?</h3></dt><dd><p>MIT. The source is at <a href="https://github.com/nailr-dev/nailr" rel="noopener noreferrer">github.com/nailr-dev/nailr</a>.</p></dd></div>
+      </dl>
     </section>
   </div>
 </main>
@@ -315,11 +455,14 @@ footer .ro { justify-content:flex-end; }
 <footer>
   <div class="wrap"><div class="sheet"><div class="band">
     <div>
-      <p class="by">Made by Julian, and Maahir at <a href="https://kagaz.page">Kagaz</a>.</p>
+      <p class="by">Made by Julian, and Maahir at <a href="https://kagaz.page" rel="noopener noreferrer">Kagaz</a>.</p>
       <div class="links">
+        <a href="about/">About</a>
+        <a href="#faq">FAQ</a>
+        <a href="privacy/">Privacy</a>
+        <a href="https://github.com/nailr-dev/nailr" rel="noopener noreferrer">GitHub</a>
         <a href="mailto:maahir@nailr.dev">maahir@nailr.dev</a>
         <a href="mailto:julianw@nailr.dev">julianw@nailr.dev</a>
-        <a href="https://github.com/nailr-dev/nailr">github.com/nailr-dev/nailr</a>
       </div>
     </div>
     <div class="ro"><span>Version: <b>1.1.0</b></span><span>Licence: <b>MIT</b></span></div>
@@ -331,8 +474,25 @@ const $ = s => document.querySelector(s);
 const still = matchMedia('(prefers-reduced-motion: reduce)');
 const isLight = () => document.documentElement.classList.contains('light');
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v)), cl01 = v => clamp(v, 0, 1);
-const mix = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
 const easeIO = k => { k = cl01(k); return k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2; };
+
+// The light pass from ui.html: a new line decodes in over 360ms, then one sheen crosses it (1100ms). Reduced motion
+// writes the end state at once.
+function pass(el) { if (still.matches) return; el.classList.remove('ps'); void el.offsetWidth; el.classList.add('ps'); clearTimeout(el._ps); el._ps = setTimeout(() => el.classList.remove('ps'), 1150); }
+function decode(node, text, html) {
+  const id = node._dec = (node._dec || 0) + 1, end = () => { if (html != null) node.innerHTML = html; else node.textContent = text; };
+  if (still.matches) return end();
+  const GLYPHS = '0123456789ABCDEF/:-', t0 = performance.now();
+  const step = now => {
+    if (node._dec !== id) return;
+    const k = Math.min(1, (now - t0) / 360);
+    if (k >= 1) { end(); pass(node); return; }
+    const n = Math.floor(k * text.length); let s = text.slice(0, n);
+    for (let i = n; i < Math.min(text.length, n + 6); i++) s += text[i] === ' ' ? ' ' : GLYPHS[(i * 7 + (now >> 4)) % GLYPHS.length];
+    node.textContent = s; requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
 
 // Copy: the clipboard API needs a secure page; a hidden text field covers file:// and plain http.
 function copy(text) {
@@ -363,85 +523,19 @@ function useSkin(name, fromDemo = false) {
   $('#theme').setAttribute('aria-label', `Theme: ${SKINS[name].label}. Switch to ${SKINS[SKINS[name].next].label}`);
   try { localStorage.setItem('pq.skin', name); } catch {}
   if (!fromDemo) try { frame?.contentWindow?.useSkin?.(name); } catch {}
-  Hero.redraw();
+  Hero.redraw(); Wipe?.measure?.();
 }
 $('#theme').onclick = () => useSkin(SKINS[skin].next);
 addEventListener('storage', e => { if (e.key === 'pq.skin' && e.newValue && e.newValue !== skin) useSkin(e.newValue, true); });
 
-// Companion: the workbench's Bayer 8x8 creature (SignalStrip in ui.html), idle palette only. It sways,
-// blinks, leans to a nearby cursor, and takes the colour of the round that lands.
-const Buddy = (() => {
-  const cv = $('#buddy'), g = cv.getContext('2d'), W = cv.width, H = cv.height, img = g.createImageData(W, H), d = img.data;
-  const B8 = [0,32,8,40,2,34,10,42,48,16,56,24,50,18,58,26,12,44,4,36,14,46,6,38,60,28,52,20,62,30,54,22,
-    3,35,11,43,1,33,9,41,51,19,59,27,49,17,57,25,15,47,7,39,13,45,5,37,63,31,55,23,61,29,53,21].map(v => (v + .5) / 64);
-  let raf = 0, last = 0, clock = 0, tick = 0, lean = 0, leanV = 0, stretch = 1, stretchV = 0, gx = 0, gy = 0;
-  let blinkAt = 2200, blinkEnd = 0, mouse = null, kick = 0, kickRGB = null, look = null, lookEnd = 0, seen = true;
-  function render(blink) {
-    const light = isLight(), bgA = 0;
-    let cHi = light ? [0, 133, 199] : [236, 250, 255], cMid = light ? [40, 52, 72] : [84, 190, 226], cLow = light ? [15, 17, 21] : [26, 56, 120];
-    if (kickRGB) { cHi = mix(cHi, kickRGB, kick * .6); cMid = mix(cMid, kickRGB, kick); cLow = light ? cLow : mix(cLow, kickRGB, kick * .35); }
-    const cx = W / 2, ground = H - .5, bh = (H - 2.5) * stretch, bw = Math.min(W * .34, bh * .6) / Math.sqrt(stretch);
-    const offAt = tt => lean * Math.pow(tt, 1.4) * bw * .95;
-    const lx = .45 + gx * .5, ly = -.55 + gy * .3, lz = .7, ll = Math.hypot(lx, ly, lz);
-    const eT = .56, eyeY = Math.round(ground - bh * eT + gy * 1.2), eyeW = Math.max(1, Math.round(W / 16)), eyeH = blink ? 0 : Math.max(2, Math.round(H / 8));
-    const eC = cx + offAt(eT) + gx * 1.6, eS = Math.max(2, bw * .42), eL = Math.round(eC - eS - eyeW / 2), eR = Math.round(eC + eS - eyeW / 2);
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-      const i = (y * W + x) * 4, h = ground - y; let c = null, al = bgA;
-      if (h >= 0 && h <= bh) {
-        const tt = h / bh, hw = bw * Math.sqrt(1 - Math.pow(tt, 2.6)) * (1 + .3 * (1 - tt)), u = (x + .5 - cx - offAt(tt)) / hw;
-        if (Math.abs(u) <= 1) {
-          const inEye = eyeH && y >= eyeY && y < eyeY + eyeH && ((x >= eL && x < eL + eyeW) || (x >= eR && x < eR + eyeW));
-          const face = y >= eyeY - 1 && y <= eyeY + eyeH && x >= eL - 1 && x <= eR + eyeW;
-          if (inEye) { c = light ? [243, 242, 238] : [5, 5, 7]; }
-          else {
-            const ux = u * .9, uy = (1 - tt * 2) * .7, uz = Math.sqrt(Math.max(0, 1 - ux * ux - uy * uy));
-            const ndl = Math.max(0, (ux * lx + uy * ly + uz * lz) / ll), swirl = Math.sin(ux * 3.4 + clock * 1.5 + Math.cos(uy * 3 - clock * 1.1)) * .5 + .5;
-            const lum = clamp(ndl * (.55 + swirl * .4) + .12, 0, .97), thr = B8[(y & 7) * 8 + (x & 7)], edge = Math.abs(u) > .8 || tt > .9;
-            if (face) c = cMid; else if (lum > thr) c = lum > .62 ? cHi : cMid; else c = edge && lum < thr * .55 ? null : cLow;
-          }
-          if (c) al = 255;
-        }
-      }
-      d[i] = c ? c[0] : 0; d[i + 1] = c ? c[1] : 0; d[i + 2] = c ? c[2] : 0; d[i + 3] = al;
-    }
-    g.putImageData(img, 0, 0);
-  }
-  function frame(now) {
-    raf = 0;
-    const dt = Math.min(64, now - (last || now)), f = dt / 16.7; last = now;
-    kick = Math.max(0, kick - dt / 1400);
-    clock += dt * .0016 * (.45 + kick * 1.2);
-    let tl = Math.sin(clock * .9) * .1, tgx = Math.sin(clock * .6) * .5, tgy = 0, near = false;
-    const o = cv.getBoundingClientRect(), ox = o.left + o.width / 2, oy = o.top + o.height / 2;
-    if (look && now < lookEnd) { const r = look.getBoundingClientRect(), dx = r.left + r.width / 2 - ox, dy = r.top + r.height / 2 - oy; tl = clamp(dx / 500, -1, 1) * .5; tgx = clamp(dx / 300, -1, 1); tgy = clamp(dy / 300, -1, 1); near = true; }
-    else if (mouse) {
-      const dx = mouse.x - ox, dy = mouse.y - oy, dist = Math.hypot(dx, dy);
-      if (dist < 420) { const pull = 1 - dist / 420; near = true; tl = clamp(dx / 160, -1, 1) * .75 * pull; tgx = clamp(dx / 80, -1, 1); tgy = clamp(dy / 80, -1, 1); }
-    }
-    leanV += ((tl - lean) * .1 - leanV * .17) * f; lean += leanV * f;
-    stretchV += ((1 + Math.sin(clock * 2) * .015 - stretch) * .16 - stretchV * .22) * f; stretch = clamp(stretch + stretchV * f, .7, 1.2);
-    gx += (tgx - gx) * .18 * f; gy += (tgy - gy) * .18 * f;
-    if (now > blinkAt) { blinkEnd = now + 130; blinkAt = now + 2400 + Math.random() * 3200; }
-    const calm = !kick && !near && Math.abs(leanV) < .003 && Math.abs(stretchV) < .003;
-    if (!calm || !(tick++ % 3)) render(now < blinkEnd);
-    if (!still.matches && seen && !document.hidden) raf = requestAnimationFrame(frame);
-  }
-  const wake = () => { if (!raf) { last = 0; raf = requestAnimationFrame(frame); } };
-  addEventListener('pointermove', e => { mouse = { x: e.clientX, y: e.clientY }; if (still.matches) wake(); }, { passive: true });
-  document.addEventListener('visibilitychange', wake);
-  new IntersectionObserver(([e]) => { seen = e.isIntersecting; if (seen) wake(); }).observe(cv);
-  cv.addEventListener('click', () => { if (!still.matches) stretchV += .1; wake(); });
-  wake();
-  return { gulp(rgb) { kick = 1; kickRGB = rgb; if (!still.matches) stretchV -= .12; wake(); }, lookAt(el, ms) { look = el; lookEnd = performance.now() + ms; wake(); }, wake };
-})();
-
-// Hero: the headline wears a Fix pin from round 1, with its cable docked to the note card. On load the
-// round lands once: beams sweep down, the slogan under them gives way to the real headline, and the pin
-// is measured FIXED. Reduced motion shows the end state.
+// Hero: the headline wears a Fix pin from round 1, with its cable docked to the note card. On load the round runs
+// once, within about 2s of first paint: the Agent tile goes to EDITING, one 1px registration line sweeps down the headline in 750ms, the slogan
+// under it gives way to the real sentence, and the pin and the tile read FIXED. Reduced motion shows the end state.
 const Hero = (() => {
-  const hero = $('#hero'), target = $('#target'), h1 = $('#h1'), old = $('#old'), fr = $('#pinfr'), mk = $('#marker'), svg = $('#wires'), cv = $('#fx'), card = $('#card');
-  const B4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + .5) / 16);
-  let done = false, box = null;
+  const hero = $('#hero'), target = $('#target'), h1 = $('#h1'), old = $('#old'), fr = $('#pinfr'), mk = $('#marker'), svg = $('#wires'), card = $('#card'), scan = $('#scan');
+  const tile = $('#hero-tile'), tst = $('#hero-st'), line = $('#hero-line');
+  let done = false, box = null, landed;
+  const landedP = new Promise(r => landed = r);
   const rel = r => { const h = hero.getBoundingClientRect(); return { l: r.left - h.left, t: r.top - h.top, r: r.right - h.left, b: r.bottom - h.top, w: r.width, h: r.height }; };
   function textBox() {                                           // the tight box of the headline's lines, not its column
     const rg = document.createRange(); rg.selectNodeContents(h1);
@@ -456,7 +550,7 @@ const Hero = (() => {
     Object.assign(mk.style, { left: box.l + 'px', top: box.t - 22 - 4 + 'px' });
     // The cable leaves the card side that faces the headline and lands on the facing side of the frame.
     const c = rel(card.getBoundingClientRect()), below = c.t > box.b + 8;
-    const p = below ? { x: c.l + 32, y: c.t } : { x: c.l, y: c.t + 22 };
+    const p = below ? { x: c.r - 32, y: c.t } : { x: c.l, y: c.t + 22 };
     const e = below ? { x: clamp(p.x, box.l + 16, box.r - 16), y: box.b } : { x: box.r, y: clamp(p.y, box.t + 12, box.b - 12) };
     const k = below ? Math.max(24, (p.y - e.y) * .5) : Math.max(24, (p.x - e.x) * .5);
     const dP = below ? `M${p.x} ${p.y} C${p.x} ${p.y - k} ${e.x} ${e.y + k} ${e.x} ${e.y}` : `M${p.x} ${p.y} C${p.x - k} ${p.y} ${e.x + k} ${e.y} ${e.x} ${e.y}`;
@@ -466,53 +560,190 @@ const Hero = (() => {
       + (below ? `<rect class="w-port" x="${p.x - 5}" y="${p.y - 3}" width="10" height="6"/>` : `<rect class="w-port" x="${p.x - 3}" y="${p.y - 5}" width="6" height="10"/>`)
       + `<rect class="w-end" x="${e.x - 2.5}" y="${e.y - 2.5}" width="5" height="5"/>`;
   }
+  const phase = (ph, tag, cls, text, html) => { tile.dataset.ph = ph; tst.className = 'tag' + (cls ? ' ' + cls : ''); decode(tst, tag); decode(line, text, html); };
   function land(instant) {
-    done = true;
+    done = true; landed();
     $('#marker-bd').textContent = 'R1·1'; $('#marker-v').textContent = 'FIXED';
     $('#card-tag').textContent = 'FIXED'; $('#card-tag').classList.add('ok'); $('#card-round').textContent = '2';
-    old.hidden = true; old.style.clipPath = '';
-    if (!instant) { Buddy.gulp(isLight() ? [13, 138, 70] : [104, 255, 33]); Buddy.lookAt(fr, 1600); }
+    old.hidden = true; old.style.clipPath = ''; scan.style.opacity = 0;
+    if (instant) { tile.dataset.ph = 'ok'; tst.className = 'tag ok'; tst.textContent = 'FIXED'; line.innerHTML = '<b>Round 2</b><i class="sep"></i>1 fixed'; return; }
+    phase('ok', 'FIXED', 'ok', 'Round 2  1 fixed', '<b>Round 2</b><i class="sep"></i>1 fixed');
   }
   function sweep() {
     old.hidden = false; old.style.clipPath = 'inset(0 0 0 0)';
-    const g = cv.getContext('2d'), t0 = performance.now() + 700, dur = 1300;
-    let img = null, W = 0, H = 0, hit = 0;
-    const hot = () => isLight() ? [15, 17, 21] : [240, 255, 252];
-    const spec = u => { const s = isLight() ? [[15, 17, 21], [0, 133, 199], [28, 60, 150]] : [[0, 245, 160], [0, 229, 255], [29, 107, 255]]; return u < .5 ? mix(s[0], s[1], u * 2) : mix(s[1], s[2], (u - .5) * 2); };
+    setTimeout(() => phase('work', 'EDITING', 'live', 'Editing h1'), 200);
+    // The line is placed once; each frame moves it with a transform and clips the slogan above it.
+    const y0 = Math.max(0, box.t - 48), y1 = box.b + 24, t0 = performance.now() + 500, dur = 750;
+    Object.assign(scan.style, { left: box.l - 12 + 'px', width: Math.min(hero.clientWidth - box.l, box.w + 60) + 'px', transform: `translateY(${y0}px)` });
+    const tTop = rel(target.getBoundingClientRect()).t;
+    let hit = 0;
     function step(now) {
-      const hr = hero.getBoundingClientRect();
-      if (cv.width !== Math.ceil(hr.width / 2) || cv.height !== Math.ceil(hr.height / 2)) { W = cv.width = Math.ceil(hr.width / 2); H = cv.height = Math.ceil(hr.height / 2); img = g.createImageData(W, H); }
-      const d = img.data; d.fill(0);
-      const px = (x, y, c, dens = 1) => { x |= 0; y |= 0; if (x < 0 || y < 0 || x >= W || y >= H || dens < B4[(y & 3) * 4 + (x & 3)]) return; const i = (y * W + x) * 4; d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; d[i + 3] = 255; };
-      const slab = (x0, x1, y0, y1, col, tail, hw) => { const n = Math.max(1, x1 - x0), hc = hot(); for (let x = Math.max(0, x0 | 0); x < Math.min(W, x1); x++) { let c = col((x - x0) / n); const hd = hw ? (x1 - x) / hw : 1; if (hd < 1) c = mix(hc, c, hd); const dens = Math.min(1, (x - x0 + 1) / tail); for (let y = y0 | 0; y < y1; y++) px(x, y, c, dens); } };
-      const k = (now - t0) / dur, y0 = Math.max(0, box.t - 72), y1 = box.b + 40, Y = y0 + easeIO(k) * (y1 - y0);
+      const k = (now - t0) / dur, Y = y0 + easeIO(k) * (y1 - y0);
       if (k > 0 && k < 1) {
-        const y = Y / 2, a = box.l / 2 - 12, b = Math.min(W, box.r / 2 + 48), n = b - a, t = now / 1000;
-        for (let i = 0; i < 4; i++) { const wd = [.94, .7, .84, .5][i], x0 = a + Math.sin(t * 5 + i * 1.9) * n * .06 + (1 - wd) * n * (i % 2); slab(x0, x0 + wd * n, y - 3 - i * 4, y + 1 - i * 4, u => spec(cl01(u + i * .12 - .1)), 14, 6); }
-        for (let x = a; x < b; x++) for (let r = 1; r < 9; r++) px(x, y + r, spec((x - a) / n), .7 - r * .085);
-        old.style.clipPath = `inset(${Math.max(0, Y - rel(target.getBoundingClientRect()).t)}px 0 0 0)`;
-        if (!hit && Y >= box.t) { hit = now; }
-      }
-      if (hit) { const q = now - hit, v = 'FIXED'; $('#marker-v').textContent = v.slice(0, Math.round(cl01((q - 520) / 350) * v.length)); if (q > 300 && $('#marker-bd').textContent !== 'R1·1') $('#marker-bd').textContent = 'R1·1'; }
-      g.putImageData(img, 0, 0);
-      if (k < 1 || (hit && now - hit < 900)) return requestAnimationFrame(step);
-      g.clearRect(0, 0, W, H); land(false);
+        scan.style.opacity = 1; scan.style.transform = `translateY(${Y}px)`;
+        old.style.clipPath = `inset(${Math.max(0, Y - tTop)}px 0 0 0)`;
+        if (!hit && Y >= box.t) hit = now;
+      } else if (k >= 1) scan.style.opacity = 0;
+      if (hit) { const q = now - hit, v = 'FIXED'; $('#marker-v').textContent = v.slice(0, Math.round(cl01((q - 180) / 260) * v.length)); if (q > 120) $('#marker-bd').textContent = 'R1·1'; }
+      if (k < 1 || (hit && now - hit < 700)) return requestAnimationFrame(step);
+      land(false);
     }
     requestAnimationFrame(step);
   }
-  function start() {
-    redraw();
-    if (still.matches) return land(true);
-    sweep();
-  }
+  function start() { redraw(); if (still.matches) return land(true); sweep(); }
   new ResizeObserver(() => { if (box) redraw(); }).observe(hero);
+  new IntersectionObserver(([e]) => hero.classList.toggle('paused', !e.isIntersecting)).observe(hero);
   (document.fonts?.ready || Promise.resolve()).then(start);
-  return { redraw: () => { if (box) redraw(); }, get done() { return done; } };
+  return { redraw: () => { if (box) redraw(); }, get done() { return done; }, landed: landedP };
 })();
 
-// Demo Mode: the workbench itself (ui.html with no ?t=), loaded as the section scrolls in so the round lands
-// while the reader looks at it. A clear shield sits on top until the reader clicks, so the page keeps the
-// wheel and the keys until then, and it comes back when the demo leaves the screen.
+// Section rail: which section the reader is in, a node that moves between the cells as they scroll, and an
+// Agent tile that follows the story: IDLE at the top, PINNING at the demo, WORKING through the loop, VERIFIED after.
+// Offsets are measured on resize; each scroll frame only reads scrollY and writes one transform.
+const Rail = (() => {
+  const rail = $('#rail'), secs = [...document.querySelectorAll('[data-rail]')], links = [...rail.querySelectorAll('a')], node = $('#rl-node'), tile = $('#rail-tile'), st = $('#rail-st'), cur = $('#rl-cur');
+  const PH = [['idle', 'IDLE', ''], ['pin', 'PINNING', ''], ['work', 'WORKING', 'live'], ['ok', 'VERIFIED', 'ok']];
+  const wide = matchMedia('(min-width: 1400px)');
+  let tops = [], at = -1, raf = 0, pitch = 0, first = 0, span = 0, maxY = 1;
+  function measure() {
+    tops = secs.map(s => s.getBoundingClientRect().top + scrollY);
+    maxY = Math.max(1, document.documentElement.scrollHeight - innerHeight);
+    if (wide.matches) { pitch = links[1].offsetTop - links[0].offsetTop; first = links[0].offsetTop + links[0].offsetHeight / 2 - 2.5; }
+    else span = rail.clientWidth - 5;
+    at = -1; update();
+  }
+  function update() {
+    raf = 0;
+    const y = scrollY + innerHeight * .4;
+    let i = 0; while (i < tops.length - 1 && y >= tops[i + 1]) i++;
+    if (scrollY >= maxY - 2) i = tops.length - 1;                // the last sections may never reach 40% of the screen
+    const frac = i < tops.length - 1 ? cl01((y - tops[i]) / (tops[i + 1] - tops[i])) : 0;
+    node.style.transform = wide.matches ? `translateY(${first + (i + frac) * pitch}px)` : `translateX(${cl01(scrollY / maxY) * span}px)`;
+    rail.classList.toggle('show', scrollY > 72);
+    if (i === at) return;
+    at = i;
+    links.forEach((a, j) => { a.classList.toggle('on', j < i); if (j === i) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); });
+    cur.textContent = links[i].querySelector('.w').textContent;
+    const [ph, tag, cls] = PH[Math.min(i, 3)];
+    if (tile.dataset.ph !== ph) { tile.dataset.ph = ph; st.className = 'tag' + (cls ? ' ' + cls : ''); decode(st, tag); }
+  }
+  addEventListener('scroll', () => { if (!raf) raf = requestAnimationFrame(update); }, { passive: true });
+  new ResizeObserver(() => measure()).observe(document.body);
+  wide.addEventListener('change', measure);
+  return { measure };
+})();
+
+// The loop: each step draws its frame node by node as it scrolls in, the registration line uncovers the picture,
+// the cells light, and the tag turns from the state before to the state the picture shows. Once per step.
+(() => {
+  for (const f of document.querySelectorAll('.step')) {
+    const reg = f.querySelector('.reg'), sw = document.createElement('div'); sw.className = 'sw'; sw.setAttribute('aria-hidden', 'true'); sw.innerHTML = '<i></i><i></i>'; reg.append(sw);
+    const tag = f.querySelector('.tag'); f._to = { text: tag.textContent, cls: tag.className };
+    if (!still.matches) { tag.textContent = f.dataset.from; tag.className = 'tag'; }
+  }
+  const io = new IntersectionObserver(es => es.forEach(e => {
+    if (!e.isIntersecting) return;
+    const f = e.target, n = [...f.parentNode.children].indexOf(f) + 1, tag = f.querySelector('.tag');
+    io.unobserve(f); f.classList.add('in');
+    f.querySelectorAll('.cells s').forEach((s, j) => s.classList.toggle('on', j < n));
+    if (still.matches) return;
+    setTimeout(() => { tag.className = f._to.cls; decode(tag, f._to.text); }, 1000);
+  }), { threshold: .3 });
+  document.querySelectorAll('.step').forEach(f => io.observe(f));
+})();
+
+// Wipe: one range input covers the picture, so a drag, a tap and the arrow keys all move the same handle.
+// The facts are read from the two renders: their colours and the contrast against the tile behind them.
+const Wipe = (() => {
+  const wp = $('#wp'), inp = $('#wp-in');
+  const set = () => { wp.style.setProperty('--w', inp.value + '%'); inp.setAttribute('aria-valuetext', `${inp.value}% round 1, ${100 - inp.value}% round 2`); };
+  inp.addEventListener('input', set); set();
+  const rgb = c => (c.match(/[\d.]+/g) || []).slice(0, 3).map(Number);
+  const hex = c => '#' + rgb(c).map(n => Math.round(n).toString(16).padStart(2, '0')).join('');
+  const lum = c => { const [r, g, b] = rgb(c).map(v => { v /= 255; return v <= .04045 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }); return .2126 * r + .7152 * g + .0722 * b; };
+  const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+  function measure() {
+    const w = $('#c-was'), n = $('#c-now'), bgW = getComputedStyle(w.closest('.app')).backgroundColor, bgN = getComputedStyle(n.closest('.app')).backgroundColor;
+    const cw = getComputedStyle(w).color, cn = getComputedStyle(n).color, claim = '#e8edf2';
+    $('#f-color').textContent = `${hex(cw)} → ${hex(cn)}`;
+    $('#f-con').textContent = `${ratio(cw, bgW).toFixed(1)}:1 → ${ratio(cn, bgN).toFixed(1)}:1`;
+    $('#f-claim').textContent = `#8a8a8a → ${claim}`;
+    const ok = hex(cn) === claim, chk = $('#f-check');
+    chk.textContent = ok ? 'MATCHES' : `MEASURED ${hex(cn)}`; chk.className = 'tag ' + (ok ? 'ok' : 'bad');
+  }
+  measure();
+  return { measure };
+})();
+
+// Engine: the drawing is laid out for the width it has (two rows on wide screens, one column on narrow ones),
+// in the language's own lines: hairline frames with square corner nodes, and 6px cables with a port at the source
+// and a square at the end. Its cables draw once when it scrolls in.
+(() => {
+  const host = $('#arch'), svg = $('#arch-svg'), NS = 'http://www.w3.org/2000/svg';
+  const NODES = [
+    ['Your app', 'file, URL or localhost', 'no source edits'],
+    ['Warm browser pool', 'lib/capture.js', 'next tab opened ahead'],
+    ['Local server', '127.0.0.1 only', '128-bit ?t= token'],
+    ['Workbench tab', 'ui.html', 'pins, wipe, review view'],
+    ['notes.md', '≤ 1.5 KB per pin', 'runtime.json'],
+    ['Coding agent', 'nailr mcp', 'Claude, Codex, Gemini'],
+    ['Round N+1', '16×16 Keep check', 'semantic carry, drift radar'],
+  ];
+  const EDGES = [[0, 1], [1, 2], [2, 3, 'SSE', true], [3, 4, 'Send'], [4, 5], [5, 6, '--reload'], [6, 1, 'next round']];
+  let lastW = 0, shown = false;
+  const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  function draw() {
+    const W = Math.round(host.clientWidth); if (!W || W === lastW) return; lastW = W;
+    const wide = W >= 720, R = {};
+    let H;
+    if (wide) {
+      const gap = 64, bw = (W - gap * 3) / 4, bh = 96, rg = 72, col = c => c * (bw + gap), row = r => 12 + r * (bh + rg);
+      [[0, 0], [1, 0], [2, 0], [3, 0], [3, 1], [2, 1], [1, 1]].forEach(([c, r], i) => R[i] = { x: col(c), y: row(r), w: bw, h: bh });
+      R.legend = { x: 0, y: row(1) + bh / 2 }; H = row(1) + bh + 12;
+    } else {
+      const x = 28, bw = W - x, bh = 80, gap = 44;
+      for (let i = 0; i < 7; i++) R[i] = { x, y: 12 + i * (bh + gap), w: bw, h: bh };
+      R.legend = { x, y: R[6].y + bh + 32 }; H = R.legend.y + 12;
+    }
+    const mid = b => ({ l: [b.x, b.y + b.h / 2], r: [b.x + b.w, b.y + b.h / 2], t: [b.x + b.w / 2, b.y], b: [b.x + b.w / 2, b.y + b.h] });
+    let out = '';
+    NODES.forEach(([t, s1, s2], i) => {
+      const b = R[i], x = Math.round(b.x) + .5, y = Math.round(b.y) + .5, w = Math.round(b.w) - 1, h = Math.round(b.h) - 1, ty = wide ? 30 : 26;
+      const cn = [[x, y], [x + w, y], [x, y + h], [x + w, y + h]].map(([cx, cy]) => `<rect class="cn" x="${cx - 2.5}" y="${cy - 2.5}" width="5" height="5"/>`).join('');
+      out += `<g class="n" style="--k:${i}"><rect class="bx" x="${x}" y="${y}" width="${w}" height="${h}"/>${cn}<text class="tt" x="${x + 16}" y="${y + ty}">${esc(t)}</text><text class="sb" x="${x + 16}" y="${y + ty + 20}">${esc(s1)}</text><text class="sb" x="${x + 16}" y="${y + ty + 36}">${esc(s2)}</text></g>`;
+    });
+    EDGES.forEach(([a, z, label, both], k) => {
+      const A = mid(R[a]), Z = mid(R[z]); let pts, lab, dir;
+      if (wide) {
+        if (R[a].y === R[z].y) { const right = R[z].x > R[a].x; pts = [right ? A.r : A.l, right ? Z.l : Z.r]; dir = 'h'; }
+        else { const down = R[z].y > R[a].y; pts = [down ? A.b : A.t, down ? Z.t : Z.b]; dir = 'v'; }
+      } else if (z === a + 1) { pts = [A.b, Z.t]; dir = 'v'; }
+      else { const lx = 10; pts = [A.l, [lx, A.l[1]], [lx, Z.l[1]], Z.l]; dir = 'loop'; }
+      // A port 10x6 across the cable at its source (none on a two-way cable), and a 5px square at each end it reaches.
+      const p0 = pts[0], p1 = pts[pts.length - 1], d = 'M' + pts.map(p => p.join(' ')).join(' L');
+      const port = (p, h) => h ? `<rect class="pt" x="${p[0] - 3}" y="${p[1] - 5}" width="6" height="10"/>` : `<rect class="pt" x="${p[0] - 5}" y="${p[1] - 3}" width="10" height="6"/>`;
+      const end = p => `<rect class="ed" x="${p[0] - 2.5}" y="${p[1] - 2.5}" width="5" height="5"/>`;
+      const horiz0 = dir === 'h' || dir === 'loop';
+      if (dir === 'h') lab = [(p0[0] + p1[0]) / 2, p0[1] - 12, 'middle'];
+      else if (dir === 'v') lab = [p0[0] + 12, (p0[1] + p1[1]) / 2 + 4, 'start'];
+      else lab = [18, (pts[1][1] + pts[2][1]) / 2, 'start'];
+      out += `<g class="e" style="--k:${k}"><path class="c6" pathLength="1" d="${d}"/><path class="c6e" pathLength="1" d="${d}"/><path class="c6f" pathLength="1" d="${d}"/><path class="c6c" pathLength="1" d="${d}"/>`
+        + (both ? end(p0) : port(p0, horiz0)) + end(p1)
+        + (label && !(dir === 'loop') ? `<text class="el" x="${lab[0]}" y="${lab[1]}" text-anchor="${lab[2]}">${esc(label)}</text>` : '') + '</g>';
+    });
+    out += `<text class="lg" x="${R.legend.x}" y="${R.legend.y + 4}">Nothing leaves 127.0.0.1</text>`;
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('width', W); svg.setAttribute('height', H);
+    [...svg.querySelectorAll('g, text.lg')].forEach(n => n.remove());
+    svg.insertAdjacentHTML('beforeend', out);
+  }
+  new ResizeObserver(() => requestAnimationFrame(draw)).observe(host);
+  draw();
+  const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { host.classList.add('in'); io.disconnect(); } }), { threshold: .25 });
+  io.observe(host);
+})();
+
+// Demo Mode: the workbench itself (ui.html with no ?t=), loaded just before the section scrolls in. A clear shield
+// sits on top until the reader clicks, so the page keeps the wheel and the keys until then, and it comes back when the demo leaves the screen.
 const stage = $('#stage');
 function loadDemo() {
   if (frame) return frame;
@@ -531,6 +762,14 @@ function useDemo() {
   frame.focus({ preventScroll: true });
 }
 $('#shield').onclick = useDemo;
+// Within 300px of the screen the demo loads, so it has drawn before the reader reaches it. It waits for the hero's
+// round to land first, unless the stage is already on screen, so the two never compete for the same frames.
+const heroLanded = () => Promise.race([Hero.landed, new Promise(r => setTimeout(r, 3000))]);
+let near = false;
+new IntersectionObserver(es => es.forEach(e => {
+  if (!e.isIntersecting || near) return;
+  near = true; heroLanded().then(loadDemo);
+}), { rootMargin: '300px 0px' }).observe(stage);
 new IntersectionObserver(es => es.forEach(e => {
   if (e.isIntersecting) loadDemo();
   else if (stage.classList.contains('on')) { stage.classList.remove('on'); frame?.setAttribute('tabindex', '-1'); if (document.activeElement === frame) frame.blur(); }

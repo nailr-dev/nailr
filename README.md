@@ -1,5 +1,7 @@
 <h1><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/nailr-dev/nailr/main/brand/lockup-obsidian.svg"><img src="https://raw.githubusercontent.com/nailr-dev/nailr/main/brand/lockup-paper.svg" alt="Nailr" height="48"></picture></h1>
 
+[Website](https://nailr.dev) · [Live Demo](https://nailr.dev/demo/) · [MCP Setup](https://github.com/nailr-dev/nailr/blob/main/docs/mcp-setup.md) · [MIT Licence](https://github.com/nailr-dev/nailr/blob/main/LICENSE)
+
 Nailr is a visual review loop for AI coding agents. Point at what is wrong on a rendered page, write one short note, and hand your coding agent a grounded, verifiable spec without touching your app's source code.
 
 Nailr captures local files, dev servers, PDFs, Markdown, CSVs, and images using your already-installed browser (Chrome, Edge, or Brave). It opens a fast local review workbench where you drop **Fix**, **Explain**, and **Keep** pins, compare rounds optically, catch unrequested changes, and stream live progress back while your agent works.
@@ -9,6 +11,8 @@ Nailr captures local files, dev servers, PDFs, Markdown, CSVs, and images using 
 | The agent at work | The next round lands |
 | --- | --- |
 | ![The working card docked under the companion](https://raw.githubusercontent.com/nailr-dev/nailr/main/docs/img/working.png) | ![Each pin gets a measured result](https://raw.githubusercontent.com/nailr-dev/nailr/main/docs/img/round-lands.png) |
+
+![The review view: one result from both rounds in a wipe, the measured changes, and the agent's checked claims](https://raw.githubusercontent.com/nailr-dev/nailr/main/docs/img/review-view.png)
 
 ## Quick start
 
@@ -124,10 +128,10 @@ Rules: the agent panel also edits `DESIGN.md` in that folder. Each `- ` line is 
 ## What makes the engine different
 
 - **Zero app edits, zero native packages:** Runs on your existing Chrome/Edge/Brave binary and pure-Node PNG pixel decoding (`lib/png.js`).
-- **Warm browser pool + smart settle:** Cold capture with lint in about `970ms`, warm `--stay`/`--watch` reload in about `260ms` (`3.7x` faster), measured on an M-series Mac with `npm run perf`.
+- **Warm browser pool + smart settle:** On a 1,500-element page with lint, a cold capture takes about `950ms` and a warm `--stay`/`--watch` reload about `450ms`, measured on an M-series Mac with Brave and 1s between rounds. `npm run perf` measures `examples/report.html` back to back on your own machine.
 - **Visual `KEEP` invariants:** Every `Keep` pin stores a `16x16` unmarked RGB digest (`pix`) measured in Node. If the next round breaks a locked region visually or in text, Nailr raises a loud broken-Keep alarm.
 - **Semantic pin anchoring:** Carried pins follow `exact text -> data-testid -> #id -> aria-label -> fuzzy Jaccard -> tag+class -> neighbors`, so pins stay attached even after copy rewrites.
-- **Shift+Click multi-target pins:** Hold `Shift` and click multiple items to apply one note across all of them with CAD leader lines and a single `notes.md` block.
+- **Shift+Click multi-target pins:** Hold `Shift` and click multiple items to apply one note to all of them, with one cable per target and a single `notes.md` block.
 - **10-rule audit + one-click Fix pins:** Flags `contrast`, `broken-img`, `font-fallback`, `pill-overload`, `overflow`, `tap-target`, `missing-alt`, `heading-skip`, `text-clip`, and `type-bloat`. Click any check or drift tag to drop a pre-filled Fix pin immediately.
 - **Optical comparison:** Drag the full-page `Wipe` handle (`W`), hold `Space` to blink Round N-1, or toggle `Diff` (`X`) for instant pixel-difference scanning.
 
@@ -209,3 +213,5 @@ npm run motion  # Plays every moment (Send, working, a question, round lands, ac
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+Built by Julian, and Maahir at [Kagaz](https://kagaz.page).
