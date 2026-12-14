@@ -18,6 +18,7 @@
   --orb-bg:#040508;                    /* 3D Bayer dither orb backing */
   --work-bar:linear-gradient(90deg, #00F5A0, #3FD2FB 50%, #1D6BFF, #00F5A0);
   --mark-a:#00F5A0; --mark-b:#7CF7FF; --mark-c:#FFFFFF; --mark-e:#00C8FF;   /* the mark's nail: shaft ramp, point, bleach edge */
+  --beam-a:#00F5A0; --beam-b:#3FD2FB; --beam-c:#1D6BFF;   /* beams: mint to cyan to cobalt, apart from the mark */
   --on-ink:#050507; --hot:#FFFFFF;                    /* text on solid light ink */
   --fix:#FF7121;                       /* Fix: Plasticity electric orange */
   --ask:#FFB801;                       /* Explain: luminous amber */
