@@ -27,6 +27,25 @@
   --ease:cubic-bezier(.23,1,.32,1); --ease-spring:cubic-bezier(.22,1.18,.36,1); --t-fast:120ms; --t-in:180ms; --t-delight:280ms;
   --bar:48px;
 }
+/* B+ colour planes (design/LANGUAGE.md §1): spectral gradient + fine monochrome grain on coloured light only. Skin-free, so skins/*.css stay untouched. */
+:root {
+  --grain-rich:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='128'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='linear' slope='2.2' intercept='-0.6'/%3E%3CfeFuncG type='linear' slope='2.2' intercept='-0.6'/%3E%3CfeFuncB type='linear' slope='2.2' intercept='-0.6'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='128' height='128' filter='url(%23n)' opacity='0.30'/%3E%3C/svg%3E");
+  --g-fix:linear-gradient(122deg, #EB4E1A 0%, #FF783B 54%, #FFC099 100%);
+  --g-ask:linear-gradient(122deg, #DE8F00 0%, #FFC018 54%, #FFE58A 100%);
+  --g-keep:linear-gradient(122deg, #12D978 0%, #68FF5E 54%, #C2FFBA 100%);
+  --g-cyan:linear-gradient(122deg, #1B74F2 0%, #3FD2FB 52%, #A6F2FF 100%);
+  --g-drift:linear-gradient(122deg, #C232F2 0%, #F46AFF 54%, #FFB8FA 100%);
+  --g-alarm:linear-gradient(122deg, #D91E43 0%, #FF4769 54%, #FFA3B5 100%);
+  --g-cta:linear-gradient(112deg, #1B74F2 0%, #3FD2FB 52%, #9CF6F0 100%);
+}
+html.light { --g-cta:linear-gradient(118deg, #0B0E14 0%, #172740 62%, #1D4A6E 100%); }
+/* `--g` follows `--c`: set where the kind colour is set, inherited the same way. Both spellings: `style.setProperty` (stagger) rewrites the attribute with a space. */
+.fix, [style*="--c:var(--fix)"], [style*="--c: var(--fix)"] { --g:var(--g-fix); }
+.ask, [style*="--c:var(--ask)"], [style*="--c: var(--ask)"], [style*="--c:var(--checks)"], [style*="--c: var(--checks)"] { --g:var(--g-ask); }
+.keep, [style*="--c:var(--keep)"], [style*="--c: var(--keep)"] { --g:var(--g-keep); }
+[style*="--c:var(--cyan)"], [style*="--c: var(--cyan)"] { --g:var(--g-cyan); }
+[style*="--c:var(--drift)"], [style*="--c: var(--drift)"] { --g:var(--g-drift); }
+[style*="--c:var(--alarm)"], [style*="--c: var(--alarm)"] { --g:var(--g-alarm); }
 * { box-sizing:border-box; scrollbar-width:none; }   /* no OS scrollbars inside the app: panels scroll by wheel, trackpad and keys */
 *::-webkit-scrollbar { display:none; }
 html, body { margin:0; height:100%; }
@@ -149,6 +168,10 @@ textarea { font:inherit; color:inherit; }
 #send { position:relative; overflow:hidden; margin-left:2px; background:var(--cta-bg); color:var(--cta-ink); font-weight:500; font-variant-numeric:tabular-nums; }
 #send.ready-sweep::after { content:""; position:absolute; inset:0; width:46%; background:linear-gradient(90deg, transparent, rgba(255,255,255,.55), transparent); pointer-events:none; animation:cta-sweep 520ms var(--ease) 1; }
 @media (hover:hover) { #send:hover:not(:disabled) { filter:brightness(1.08); box-shadow:0 0 18px color-mix(in srgb, var(--cyan) 36%, transparent); } }
+/* B+ plane on the one primary CTA, only while it can be pressed. Disabled, sending and sent stay flat. */
+#send:not(:disabled):not(.sent):not(.sending) { background-color:var(--cta-bg); background-image:var(--grain-rich), var(--g-cta); background-size:128px 128px, 100% 100%; background-blend-mode:overlay, normal;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.38), inset 0 1px 6px rgba(255,255,255,.22), 0 0 12px color-mix(in srgb, var(--cyan) 34%, transparent); }
+.light #send:not(:disabled):not(.sent):not(.sending) { box-shadow:inset 0 0 0 1px rgba(15,17,21,.18), inset 0 1px 4px rgba(255,255,255,.25), 0 2px 8px color-mix(in srgb, var(--cyan) 24%, transparent); }
 #send:disabled { opacity:1; filter:none; box-shadow:inset 0 0 0 1px var(--hair); background:transparent; color:var(--ink-3); }
 #send.sent { background:color-mix(in srgb, var(--cyan) 14%, var(--cell)); color:var(--cyan); box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--cyan) 65%, transparent); }
 #send.sending { background:color-mix(in srgb, var(--cyan) 22%, var(--cell)); color:var(--ink); box-shadow:inset 0 0 0 1px var(--cyan); }
@@ -583,7 +606,11 @@ body.rq-on .pin-reply { display:none; }        /* the review queue shows the rep
 .lang .rw.cur { background:color-mix(in srgb, var(--ink) 7%, transparent); box-shadow:inset 2px 0 0 var(--c, var(--cyan)); }
 
 /* Badge, tag, readout, separator: the small parts that carry state and facts. */
-.lang .bd { justify-self:start; padding:3px 4px; border-radius:2px; background:var(--c, var(--fix)); color:var(--pin-ink); font:600 10.5px/1 var(--mono); }
+.lang .bd { justify-self:start; padding:3px 4px; border-radius:2px; background:var(--c, var(--fix)); color:#000; font:600 10.5px/1 var(--mono); }
+/* B+ plane: grain over the kind gradient, an inner rim, and a tight 12px backlit bloom. Coloured light only. */
+.lang .bd { background-image:var(--grain-rich), var(--g, var(--g-fix)); background-size:128px 128px, 100% 100%; background-blend-mode:overlay, normal;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.38), inset 0 1px 6px rgba(255,255,255,.22), 0 0 12px color-mix(in srgb, var(--c, var(--fix)) 34%, transparent); }
+.light .lang .bd { box-shadow:inset 0 0 0 1px rgba(15,17,21,.18), inset 0 1px 4px rgba(255,255,255,.25), 0 2px 8px color-mix(in srgb, var(--c, var(--fix)) 24%, transparent); }
 .lang .tag { display:inline-flex; align-items:center; height:18px; padding:0 5px; border-radius:2px; background:none; color:var(--ink-2); box-shadow:inset 0 0 0 1px var(--line); font:450 10.5px/1 var(--mono); letter-spacing:0; }
 .lang .tag.ok { color:var(--keep); } .lang .tag.bad { color:var(--alarm); } .lang .tag.live { color:var(--cyan); }
 .lang .ro { display:flex; flex-wrap:wrap; align-items:baseline; gap:6px 16px; font:450 12.5px/1.25 var(--sans); color:var(--ink-3); }
@@ -633,7 +660,7 @@ body.rq-on .pin-reply { display:none; }        /* the review queue shows the rep
   background:var(--q) 0 0 / 5px 5px no-repeat, var(--q) 100% 0 / 5px 5px no-repeat, var(--q) 0 100% / 5px 5px no-repeat, var(--q) 100% 100% / 5px 5px no-repeat; }
 
 /* Beam: a flat horizontal slab, tail to white-hot head. */
-.lang .beam { display:block; height:2px; border-radius:0; background:var(--beam-grad); }
+.lang .beam { display:block; height:2px; border-radius:0; background:var(--grain-rich) 0 0 / 128px 128px, var(--beam-grad); background-blend-mode:overlay, normal; }
 
 /* The light pass: `Lang.pass(el)` adds `.ps` for one run. On a panel it crosses the top edge; on text it is a sheen. */
 :is(.lang .ps, .ps.lang) { position:relative; }

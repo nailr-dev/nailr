@@ -17,6 +17,8 @@ function lintIn(roots) {
     return Math.max(c[0], c[1], c[2]) > 90;                             // a dark blur is elevation; a light or coloured one is glow
   };
   const live = n => n.matches('.live, .on, .cur, .focus, .show, [aria-selected="true"], :focus-visible');
+  // B+ colour planes (LANGUAGE.md §1) carry a tight backlit bloom on purpose. Matte surfaces never do.
+  const plane = n => n.matches('.bd, #send:not(:disabled)');
   for (const root of document.querySelectorAll(roots)) for (const el of [root, ...root.querySelectorAll('*')]) {
     if (!vis(el)) continue;
     const cs = getComputedStyle(el), at = name(el);
@@ -50,7 +52,7 @@ function lintIn(roots) {
       if ((bg[3] ?? 1) > 0 || cs.backgroundImage !== 'none') out.push(`filled: ${at} ${cs.backgroundColor}`);
     }
     if (['Top', 'Right', 'Bottom', 'Left'].some(k => cs[`border${k}Style`] === 'dashed') || cs.outlineStyle === 'dashed') out.push(`dashed: ${at}`);
-    if (!live(el) && (shadows(cs.boxShadow).some(glows) || (cs.filter.match(/drop-shadow\([^)]*\)[^)]*\)/g) || []).some(glows))) out.push(`glow: ${at} ${cs.boxShadow !== 'none' ? cs.boxShadow : cs.filter}`);
+    if (!live(el) && !plane(el) && (shadows(cs.boxShadow).some(glows) || (cs.filter.match(/drop-shadow\([^)]*\)[^)]*\)/g) || []).some(glows))) out.push(`glow: ${at} ${cs.boxShadow !== 'none' ? cs.boxShadow : cs.filter}`);
     const scrolls = /auto|scroll/.test(cs.overflowY + cs.overflowX) && (el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1);
     const bar = el.offsetWidth - el.clientWidth - parseFloat(cs.borderLeftWidth) - parseFloat(cs.borderRightWidth) > 0 || el.offsetHeight - el.clientHeight - parseFloat(cs.borderTopWidth) - parseFloat(cs.borderBottomWidth) > 0;
     if (scrolls && (cs.scrollbarWidth !== 'none' || bar)) out.push(`scrollbar: ${at}`);
