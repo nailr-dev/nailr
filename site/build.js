@@ -16,7 +16,7 @@ fs.cpSync(src('fonts'), out('demo/fonts'), { recursive: true });
 fs.cpSync(src('skins'), out('demo/skins'), { recursive: true });
 
 fs.mkdirSync(out('img'), { recursive: true });
-for (const f of ['cables.png', 'working.png', 'round-lands.png']) fs.copyFileSync(src(`docs/img/${f}`), out(`img/${f}`));
+for (const f of ['cables.png', 'working.png', 'round-lands.png', 'review-view.png']) fs.copyFileSync(src(`docs/img/${f}`), out(`img/${f}`));
 
 fs.mkdirSync(out('brand'), { recursive: true });
 for (const f of ['lockup-obsidian.svg', 'lockup-paper.svg', 'favicon.svg']) fs.copyFileSync(src(`brand/${f}`), out(`brand/${f}`));
