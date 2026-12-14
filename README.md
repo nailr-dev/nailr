@@ -19,14 +19,14 @@ Nailr captures local files, dev servers, PDFs, Markdown, CSVs, and images using 
 You need Node 20 or newer and Chrome, Edge or Brave. Nothing else to install:
 
 ```bash
-npx nailr page.html            # or a dev server: npx nailr http://localhost:3000
-npx nailr doctor               # check Node, the browser, skins and helpers
+npx @nailr/cli page.html            # or a dev server: npx @nailr/cli http://localhost:3000
+npx @nailr/cli doctor               # check Node, the browser, skins and helpers
 ```
 
 Install it once to type `nailr` (or the short `pin`) anywhere:
 
 ```bash
-npm install -g nailr
+npm install -g @nailr/cli
 nailr page.html --lint
 ```
 
@@ -68,13 +68,13 @@ Other agents can follow the same steps. `notes.md` ends with the exact command t
 Setup for Claude Code (CLI, `.mcp.json` or plugin), Cursor, Codex, VS Code, Windsurf and other clients: [docs/mcp-setup.md](docs/mcp-setup.md).
 
 ```bash
-claude mcp add nailr -- npx -y nailr mcp
+claude mcp add nailr -- npx -y @nailr/cli mcp
 ```
 
 Or in a project's `.mcp.json`:
 
 ```json
-{ "mcpServers": { "nailr": { "command": "npx", "args": ["-y", "nailr", "mcp"] } } }
+{ "mcpServers": { "nailr": { "command": "npx", "args": ["-y", "@nailr/cli", "mcp"] } } }
 ```
 
 | Tool | What it does |
@@ -137,7 +137,7 @@ Rules: the agent panel also edits `DESIGN.md` in that folder. Each `- ` line is 
 
 ## Customizing Nailr
 
-Run `npx nailr init` to create `nailr.config.json` (repo-level overrides `~/.nailr/config.json`):
+Run `npx @nailr/cli init` to create `nailr.config.json` (repo-level overrides `~/.nailr/config.json`):
 
 ```json
 {

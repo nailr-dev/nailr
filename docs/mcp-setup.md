@@ -5,7 +5,7 @@
 Every client below starts the same command:
 
 ```bash
-npx -y nailr mcp
+npx -y @nailr/cli mcp
 ```
 
 The server resolves a relative file path against the folder the client starts it in. Start the client in your project folder, or give the tools an absolute path.
@@ -17,13 +17,13 @@ Use one of these three ways.
 1. Add the server with the CLI:
 
    ```bash
-   claude mcp add nailr -- npx -y nailr mcp
+   claude mcp add nailr -- npx -y @nailr/cli mcp
    ```
 
 2. Or share it with the project. Put this in `.mcp.json` at the project root:
 
    ```json
-   { "mcpServers": { "nailr": { "command": "npx", "args": ["-y", "nailr", "mcp"] } } }
+   { "mcpServers": { "nailr": { "command": "npx", "args": ["-y", "@nailr/cli", "mcp"] } } }
    ```
 
 3. Or install the plugin. It adds the server and the `pin-review-loop` skill, which teaches the agent the whole loop:
@@ -38,7 +38,7 @@ Use one of these three ways.
 Put this in `.cursor/mcp.json` in the project, or in `~/.cursor/mcp.json` for every project:
 
 ```json
-{ "mcpServers": { "nailr": { "command": "npx", "args": ["-y", "nailr", "mcp"] } } }
+{ "mcpServers": { "nailr": { "command": "npx", "args": ["-y", "@nailr/cli", "mcp"] } } }
 ```
 
 ## Codex CLI
@@ -46,7 +46,7 @@ Put this in `.cursor/mcp.json` in the project, or in `~/.cursor/mcp.json` for ev
 Add the server with the CLI:
 
 ```bash
-codex mcp add nailr -- npx -y nailr mcp
+codex mcp add nailr -- npx -y @nailr/cli mcp
 ```
 
 Or put this in `~/.codex/config.toml`:
@@ -54,7 +54,7 @@ Or put this in `~/.codex/config.toml`:
 ```toml
 [mcp_servers.nailr]
 command = "npx"
-args = ["-y", "nailr", "mcp"]
+args = ["-y", "@nailr/cli", "mcp"]
 ```
 
 ## VS Code
@@ -62,7 +62,7 @@ args = ["-y", "nailr", "mcp"]
 Put this in `.vscode/mcp.json`. VS Code uses `servers`, not `mcpServers`:
 
 ```json
-{ "servers": { "nailr": { "type": "stdio", "command": "npx", "args": ["-y", "nailr", "mcp"] } } }
+{ "servers": { "nailr": { "type": "stdio", "command": "npx", "args": ["-y", "@nailr/cli", "mcp"] } } }
 ```
 
 ## Windsurf
@@ -70,12 +70,12 @@ Put this in `.vscode/mcp.json`. VS Code uses `servers`, not `mcpServers`:
 Put this in `~/.codeium/windsurf/mcp_config.json`:
 
 ```json
-{ "mcpServers": { "nailr": { "command": "npx", "args": ["-y", "nailr", "mcp"] } } }
+{ "mcpServers": { "nailr": { "command": "npx", "args": ["-y", "@nailr/cli", "mcp"] } } }
 ```
 
 ## Other MCP clients
 
-Any client that starts a stdio server works. Set the command to `npx` and the arguments to `-y nailr mcp`. The server reads one JSON-RPC message per line and writes one per line.
+Any client that starts a stdio server works. Set the command to `npx` and the arguments to `-y @nailr/cli mcp`. The server reads one JSON-RPC message per line and writes one per line.
 
 ## The tools
 
@@ -94,7 +94,7 @@ The loop: `pin_open`, then `pin_notes` with `wait_seconds`, then fix each pin an
 Run this in a terminal:
 
 ```bash
-echo '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"test","version":"1"}}}' | npx -y nailr mcp
+echo '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"test","version":"1"}}}' | npx -y @nailr/cli mcp
 ```
 
-The server prints one line with `"serverInfo":{"name":"nailr"` and then exits. If no line comes back, run `npx -y nailr doctor`.
+The server prints one line with `"serverInfo":{"name":"nailr"` and then exits. If no line comes back, run `npx -y @nailr/cli doctor`.

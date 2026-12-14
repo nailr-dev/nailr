@@ -7,7 +7,7 @@ description: Run a visual review loop with Nailr from the coding agent's side. O
 
 Nailr shows the human a rendered page. They drop pins on it and press Send. You get back `notes.md`: one block per pin with the note, the element under it, and its style. You make the changes and reply per pin. They check the next round.
 
-`nailr` below means `npx nailr` (or `node <clone>/pin.js` from a clone). Run `nailr doctor` once if capture fails.
+`nailr` below means `npx @nailr/cli` (or `node <clone>/pin.js` from a clone). Run `nailr doctor` once if capture fails.
 
 ## 1. Pick a mode
 

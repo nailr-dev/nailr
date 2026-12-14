@@ -3,7 +3,7 @@
 This plugin adds two things to Claude Code:
 
 - The `pin-review-loop` skill. It teaches the agent the review loop: open the page, read the pins, fix, reply, reload.
-- The `nailr` MCP server (`npx -y nailr mcp`) with five tools: `pin_open`, `pin_notes`, `pin_notify`, `pin_ask`, `pin_reload`.
+- The `nailr` MCP server (`npx -y @nailr/cli mcp`) with five tools: `pin_open`, `pin_notes`, `pin_notify`, `pin_ask`, `pin_reload`.
 
 Install it:
 
