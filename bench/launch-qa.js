@@ -93,7 +93,7 @@ async function startStay(file) {
       await page.click('#rc-close');
       await sleep(250);
       assert.equal(await page.locator('#st-reopen').isVisible(), true);
-      assert.equal(await page.locator('#top-orb').isVisible(), true);
+      assert.equal(await page.locator('#orb').isVisible(), true);
       await page.click('#st-reopen');
       await page.waitForSelector('#receipt.on');
       assert.deepEqual(errs, []);
