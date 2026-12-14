@@ -21,6 +21,7 @@ const USAGE = `usage: nailr <what | doctor | init | tui | mcp> [--wait] [--stay]
   --notify <what> "<status>": push live agent progress [--phase=reading|editing|checking|done] [--pin=N] [--file=name:+N:-M] [--suggest="..."]
   --ask <what> "<question>": ask the reviewer in the open --stay tab and print the answer [--pin=N] [--choice="..." up to 4] [--timeout=600]
   --reload <what>: re-capture <what> and hot-reload the next round in the open --stay tab
+  --plugins: run the JS lint plugins named in a repo nailr.config.json (never loaded without it; ~/.nailr/config.json plugins always run)
   --lint: flag contrast, broken images, fallback fonts, pill overload, overflow, tap targets, missing alt, heading skips, text clipping, and type bloat
   --live: open a real Chrome window (logins stick); browse to the state you mean, then press Snap
   --fresh-profile: with --live, use a throwaway Chrome profile instead of ~/.nailr/chrome`;
@@ -88,7 +89,7 @@ if (target === 'doctor') {
     console.log(`  browser   ${browser.exists ? `${browser.source} (${browser.path})` : 'not found (install Chrome/Edge/Brave or set PIN_CHROME_PATH)'}`);
     console.log(`  config    ${report.config.length ? report.config.join(', ') : 'defaults (run `nailr init` to create nailr.config.json)'}`);
     console.log(`  skins     ${skinList.join(', ') || 'none'}`);
-    console.log(`  plugins   ${report.plugins.length ? report.plugins.join(', ') : 'none'}`);
+    console.log(`  plugins   ${report.plugins.length ? report.plugins.join(', ') : 'none'}${cfg._blockedPlugins.length ? ` (${cfg._blockedPlugins.length} in nailr.config.json run only with --plugins)` : ''}`);
     console.log(`  macros    ${report.macros}`);
     console.log(`  pdf       ${report.pdfHelper ? 'pypdfium2 ready' : 'optional (not set up; opening a PDF prints the one-line setup)'}`);
     console.log(`  tui       ${report.tui ? '@json-render/tui ready (`nailr tui`)' : 'optional (not installed)'}`);
@@ -100,6 +101,7 @@ const cfgStartDir = (!paste && target && target !== '-' && !/^https?:\/\//.test(
   ? path.dirname(path.resolve(target))
   : process.cwd();
 const cfg = CFG.loadConfig(cfgStartDir, { trustDirPlugins: has('--plugins') });
+if (cfg._blockedPlugins.length && !notifyMode && !askMode && !reloadMode) console.error(`Skipped ${cfg._blockedPlugins.length} JS plugin(s) from nailr.config.json. A repo config can come from anyone: add --plugins to run them.`);
 const wait = has('--wait');
 const watch = has('--watch') || !!cfg.watch;
 const stay = has('--stay') || watch || !!cfg.stay;

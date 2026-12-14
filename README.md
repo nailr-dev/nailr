@@ -160,6 +160,8 @@ Drop any `<name>.css` file into `~/.nailr/skins/` matching the CSS custom proper
 
 ### Custom JS lint plugins
 
+Plugins named in a repo `nailr.config.json` (in the folder you run `nailr` from, or the reviewed file's folder) run only when you add `--plugins`, because a cloned repo can ship its own config. Plugins named in `~/.nailr/config.json` always run.
+
 Export `{ name, run({ pages, route, target, width }) }` and return findings:
 
 ```js

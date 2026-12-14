@@ -368,7 +368,7 @@ body.rq-on .pin-reply { display:none; }        /* the review queue shows the rep
 #pop.on.ghosted { opacity:.14; transition-duration:100ms; }
 #pop.on.shift-ghost { opacity:.16; pointer-events:none; transition-duration:90ms; }
 #pop.snap { transition:opacity var(--t-in) var(--ease); }
-#pop.list { width:416px; }
+#pop.list { width:432px; }   /* six filter tabs on one line, 16px apart */
 #pop.sized { max-height:none; }
 .grab { display:none; }
 
@@ -394,6 +394,10 @@ body.rq-on .pin-reply { display:none; }        /* the review queue shows the rep
 #pop.list #p-body { gap:0; padding:0; }
 #pop.list .sec + .rw { border-top:0; }
 #pop.list .rw { width:100%; text-align:left; }
+/* Six filter tabs can pass a phone's width: the row scrolls sideways. The hairline is an inset shadow so the scroll box does not clip the active beam. */
+#pop.list #p-tabs { flex:none; overflow-x:auto; overscroll-behavior-x:contain; border-bottom:0; box-shadow:inset 0 -1px 0 var(--hair); }
+#pop.list #p-tabs button { flex:none; }
+#pop.list #p-tabs button.on::after { bottom:0; }
 #pop.list .rw .note { color:var(--ink); overflow-wrap:anywhere; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; }
 #pop.list .rw .rep { display:flex; gap:6px; min-width:0; color:var(--ink-3); }
 #pop.list .rw .rep .t-mono { flex:none; line-height:1.45; }
@@ -563,6 +567,7 @@ body.rq-on .pin-reply { display:none; }        /* the review queue shows the rep
   #t-wipe, #n-mx, #file #name, #sig { display:none; }    /* so Send stays on screen at 390px */
   #orb { margin:0 4px; }
 }
+@media (max-width:600px) { #hist { right:16px; width:auto; } }   /* a phone: history takes the full width, so no strip of the page shows beside it */
 @media (max-width:600px) and (pointer:coarse) {
   #file { flex:1; max-width:none; }
   #pop, #pop.list { top:auto; left:6px; right:6px; bottom:calc(6px + var(--kb, 0px)); width:auto; max-height:min(72dvh, 520px); transform:translateY(24px); transform-origin:bottom center; }
@@ -1706,14 +1711,15 @@ function renderPop(openAnim = false) {
     // Header: title, one cell per note (lit when accepted, breathing while it waits for a check), plain-text actions.
     const shownAll = old.filter(o => o.state !== 're'), todo = old.filter(o => !o.state).length, allItems = [...shownAll, ...pins];
     const cells = allItems.map(x => `<s class="${live(x) ? '' : x.state === 'ok' ? 'on' : x.state ? '' : 'open'}"></s>`).join('');
-    H.innerHTML = `<h2 class="t-title">Notes</h2>${cells ? `<span class="cells" aria-hidden="true">${cells}</span>` : ''}<span class="acts"><button class="act dim" type="button" data-act="copymd" title="Copy notes as Markdown">Copy as text</button><button class="act dim" type="button" data-act="close" aria-label="Close (Esc)">Close<kbd>Esc</kbd></button></span>`;
-    // Filter tabs, each with its count.
-    const matchF = x => listFilter === 'todo' ? !live(x) && !x.state : listFilter === 'new' ? live(x) : true;
+    H.innerHTML = `<h2 class="t-title">Notes</h2>${cells ? `<span class="cells" aria-hidden="true">${cells}</span>` : ''}<span class="acts"><button class="act dim" type="button" data-act="copymd" title="Copy notes as Markdown">Copy Markdown</button><button class="act dim" type="button" data-act="close" aria-label="Close (Esc)">Close<kbd>Esc</kbd></button></span>`;
+    // Filter tabs, each with its count: by state, then by kind. A tab with nothing in it is left out.
+    const matchF = x => listFilter === 'todo' ? !live(x) && !x.state : listFilter === 'new' ? live(x) : WHAT[listFilter] ? x.kind === listFilter : true;
     const cnt = { all:allItems.length, todo, new:pins.length };
+    for (const k in WHAT) cnt[k] = allItems.filter(x => x.kind === k).length;
     if (!cnt[listFilter]) listFilter = 'all';
     T.hidden = allItems.length < 2; T.setAttribute('aria-label', 'Filter notes');
-    T.innerHTML = [['all', 'All'], ['todo', 'To check'], ['new', 'New']].filter(([k]) => k === 'all' || cnt[k])
-      .map(([k, lab]) => `<button type="button" class="${listFilter === k ? 'on' : ''}" data-act="filter" data-f="${k}" aria-pressed="${listFilter === k}">${lab}<b>${two(cnt[k])}</b></button>`).join('');
+    T.innerHTML = [['all', 'All'], ['todo', 'To check'], ['new', 'New'], ...Object.entries(WHAT)].filter(([k]) => k === 'all' || cnt[k])
+      .map(([k, lab]) => `<button type="button" class="${WHAT[k] ? k : ''}${listFilter === k ? ' on' : ''}" data-act="filter" data-f="${k}" aria-pressed="${listFilter === k}">${lab}<b>${two(cnt[k])}</b></button>`).join('');
     // Body: queued notes and staged rules, notices, then rows under their section label, then the overall note.
     const shown = shownAll.filter(matchF), liveShown = pins.filter(matchF);
     const tagOf = o => o.state === 'ok' ? '<span class="tag ok">ACCEPTED</span>' : o.keepBroken ? '<span class="tag bad">KEEP BROKEN</span>' : `<span class="tag">${o.kind === 'keep' ? 'HOLDING' : 'TO CHECK'}</span>`;
@@ -2435,23 +2441,37 @@ function mark(ctx, p, n, s, X, Y) {
 // PNG data URLs for /save. `toBlob` encodes off the main thread, so Send stays under the 50ms task budget (LANGUAGE.md §5).
 // A zero-size canvas (a page picture that never loaded) gives no blob: answer 'data:,' as `toDataURL` did.
 const png = c => !c.width || !c.height ? Promise.resolve('data:,') : new Promise((ok, no) => c.toBlob(b => { if (!b) return no(new Error('encode')); const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(b); }, 'image/png'));
+// One canvas per task, and each page picture decoded off the main thread first: `createImageBitmap` of the fetched file
+// decodes in the background (of the <img> it decodes in the task). Drawing the <img> decoded it inside `toBlob`, and one
+// task for every canvas held Send past the 50ms budget (LANGUAGE.md §5). Demo Mode cannot fetch from file://: the <img> then.
+const nextTask = () => new Promise(r => setTimeout(r));
 async function pictures() {
-  const marked = sheets.map((sheet, page) => {
-    if (!pins.some(p => p.page === page)) return null;
-    const img = sheet.querySelector('img'), k = Math.min(1, 2200 / img.naturalWidth, 8000 / img.naturalHeight);
+  const marked = [], crops = [], bmps = new Map();
+  const bmp = page => {
+    const img = sheets[page].querySelector('img');
+    if (!bmps.has(page)) bmps.set(page, fetch(img.currentSrc || img.src).then(r => r.ok ? r.blob() : Promise.reject()).then(b => createImageBitmap(b)).catch(() => img));
+    return bmps.get(page);
+  };
+  for (const [page, sheet] of sheets.entries()) {
+    if (!pins.some(p => p.page === page)) { marked.push(null); continue; }
+    const img = sheet.querySelector('img'), src = await bmp(page); await nextTask();
+    const k = Math.min(1, 2200 / img.naturalWidth, 8000 / img.naturalHeight);
     const c = canvas(img.naturalWidth * k, img.naturalHeight * k), ctx = c.getContext('2d'), s = Math.max(1, c.width / 1100);
-    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height); ctx.drawImage(img, 0, 0, c.width, c.height);
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height); ctx.drawImage(src, 0, 0, c.width, c.height);
     pins.forEach((p, i) => p.page === page && mark(ctx, p, i + 1, s, v => v * c.width, v => v * c.height));
-    return png(c);
-  });
-  const crops = pins.map((p, i) => {
+    marked.push(png(c));
+  }
+  for (const [i, p] of pins.entries()) {
+    const src = await bmp(p.page); await nextTask();
     const img = sheets[p.page].querySelector('img'), W = img.naturalWidth || 1100, H = img.naturalHeight || 800, r = cropOf(W, H, p);
     const c = canvas(r.w, r.h), ctx = c.getContext('2d');
-    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, r.w, r.h); ctx.drawImage(img, -r.left, -r.top, W, H);
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, r.w, r.h); ctx.drawImage(src, -r.left, -r.top, W, H);
     mark(ctx, p, i + 1, r.s, v => v * W - r.left, v => v * H - r.top);
-    return png(c);
-  });
-  return { marked: await Promise.all(marked), crops: await Promise.all(crops) };
+    crops.push(png(c));
+  }
+  const out = { marked: await Promise.all(marked), crops: await Promise.all(crops) };
+  for (const b of bmps.values()) (await b).close?.();
+  return out;
 }
 
 const asMarkdown = () => {
@@ -2492,6 +2512,7 @@ async function send() {
     controls(); link(); draw();
     let copied = false;
     if (!waiting) try { await navigator.clipboard.writeText(line); copied = true; } catch {}
+    await nextTask();   // the card in its own task, after the page is drawn: together they passed the 50ms budget
     receipt(path, line, copied);
   } catch {
     sending = false; down = true; flown.clear(); controls(); link(); draw();
