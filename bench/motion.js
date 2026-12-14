@@ -217,6 +217,7 @@ const settled = pg => pg.waitForFunction(() => !document.querySelector('#status 
       // A new status line ("Fix noted") gets one light pass: a sheen on the text's ::after, transform and opacity only,
       // 900ms on the language curve. Then it is still. The line comes back to its rest text 1400ms after the pin.
       await cp.mouse.click(b.x + b.width * .15, b.y + b.width * .05); await cp.waitForSelector('#pop.on');
+      await cp.waitForFunction(() => document.querySelector('#status .st-line.ps')?.textContent === 'Fix noted', null, { timeout: 5000 });   // the line decodes first, then the pass
       const ps = await cp.evaluate(() => { const l = document.querySelector('#status .st-line'), a = l?.getAnimations({ subtree: true }).find(x => x.effect.pseudoElement === '::after'), t = a?.effect.getTiming();
         return { text: l?.textContent, on: !!l?.classList.contains('ps'), dur: t?.duration, ease: t?.easing, props: a ? [...new Set(a.effect.getKeyframes().flatMap(k => Object.keys(k).filter(p => !['offset', 'easing', 'composite', 'computedOffset'].includes(p))))].sort().join() : '' }; });
       assert.equal(ps.text, 'Fix noted'); assert.ok(ps.on, 'the new status line got no light pass');
@@ -528,7 +529,8 @@ const settled = pg => pg.waitForFunction(() => !document.querySelector('#status 
       await pg.mouse.click(ib.x + 120 * k, ib.y + 186 * k); await pg.keyboard.type('Ada'); await sleep(600); await shot(pg, 'use-typed');
       const reloaded = pg.waitForEvent('load', { timeout: 30000 });
       await pg.click('#sw-pin');
-      await reloaded; await pg.waitForSelector('#paper.in'); await settled(pg);
+      await reloaded; await pg.waitForSelector('#paper.in');
+      await pg.waitForFunction(() => /Snapped\. 1 note moved with its element\./.test(document.querySelector('#status').textContent), null, { timeout: 5000 }); await settled(pg);   // decoded
       const st = (await pg.textContent('#status')).trim();
       assert.match(st, /Snapped\. 1 note moved with its element\./);
       const tags = await pg.evaluate(() => boxes[0].map(b => b[4]));

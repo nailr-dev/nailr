@@ -89,8 +89,8 @@ textarea { font:inherit; color:inherit; }
 #top-rail { position:absolute; left:0; right:0; bottom:-1px; height:2px; display:flex; gap:4px; pointer-events:none; opacity:0; transition:opacity var(--t-in) var(--ease); }
 #top-rail.on { opacity:1; }
 #top-rail .seg { flex:1; height:2px; border-radius:0; background:var(--hair); transition:background 240ms var(--ease), opacity 240ms var(--ease); }
-#top-rail .seg.pin { background:var(--ink-2); }
-#top-rail .seg.pin.hi { background:var(--c, var(--ink)); }
+#top-rail .seg.noted { background:var(--ink-2); }
+#top-rail .seg.noted.hi { background:var(--c, var(--ink)); }
 #top-rail .seg.work { background-color:var(--cyan); background-image:var(--grain-rich), var(--work-bar); background-size:128px 128px, 200% 100%; background-blend-mode:overlay, normal; animation:bar-flow 2.2s linear infinite; }
 #top-rail .seg.work.live { box-shadow:0 0 8px color-mix(in srgb, var(--cyan) 70%, transparent); }
 #top-rail .seg.ask { background:var(--ask); }
@@ -174,7 +174,7 @@ textarea { font:inherit; color:inherit; }
 .btn:disabled { opacity:.38; }
 
 /* Send CTA: the one solid electric cyan block in Obsidian (obsidian + cyan dot on Studio Paper) */
-#send { position:relative; overflow:hidden; margin-left:2px; background:var(--cta-bg); color:var(--cta-ink); font-weight:500; font-variant-numeric:tabular-nums; }
+#send { position:relative; overflow:hidden; background:var(--cta-bg); color:var(--cta-ink); font-weight:500; font-variant-numeric:tabular-nums; }
 #send.ready-sweep::after { content:""; position:absolute; inset:0; width:46%; background:linear-gradient(90deg, transparent, rgba(255,255,255,.55), transparent); pointer-events:none; animation:cta-sweep 520ms var(--ease) 1; }
 @media (hover:hover) { #send:hover:not(:disabled) { filter:brightness(1.08); box-shadow:0 0 18px color-mix(in srgb, var(--cyan) 36%, transparent); } }
 /* B+ plane on the one primary CTA, only while it can be pressed. Disabled, sending and sent stay flat. */
@@ -689,8 +689,6 @@ body.rq-on .pin-reply { display:none; }        /* the review queue shows the rep
 :is(.lang .ps, .ps.lang):not(.pn)::after { right:auto; width:60%; min-width:48px; transform:translateX(-100%); mix-blend-mode:screen; animation-duration:1100ms;
   background:linear-gradient(90deg, transparent, color-mix(in srgb, var(--cyan) 65%, var(--hot) 35%) 50%, transparent); }
 .light :is(.lang .ps, .ps.lang):not(.pn)::after { mix-blend-mode:multiply; background:linear-gradient(90deg, transparent, color-mix(in srgb, var(--cyan) 42%, transparent) 50%, transparent); }
-  background:linear-gradient(90deg, transparent, var(--hot) 50%, transparent); }
-.light :is(.lang .ps, .ps.lang):not(.pn)::after { background:linear-gradient(90deg, transparent, var(--cyan) 50%, transparent); }
 
 /* Waiting card, agent panel, review file and shortcuts (design/LANGUAGE.md §2): each one is a `.pn.lang` panel.
    Text fields are recessed (`.in`); a field and its action sit in one `.form` row. */
@@ -2596,7 +2594,7 @@ const Meter = (() => {
     const n = working ? (PH[phase] || 1) : Math.min(segs.length, pinN);
     segs.forEach((s, i) => {
       const lit = i < n, head = lit && i === n - 1;
-      s.classList.toggle('pin', !working && lit);
+      s.classList.toggle('noted', !working && lit);   // not `pin`: draw() removes every .pin
       s.classList.toggle('hi', !working && head && !!hiKind);
       s.classList.toggle('work', working && phase !== 'asking' && lit);
       s.classList.toggle('ask', working && phase === 'asking' && lit);

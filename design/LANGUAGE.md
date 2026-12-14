@@ -174,7 +174,7 @@ Every surface in `ui.html` is built exclusively from these parts. Each part has 
 ### Status line (`#status`, `.st-line`)
 - **Anatomy:** Sits in the top rail beside the file/round readout. `12.5px` sans `450` (bold segments `600` in `--ink`, default `--ink-2`), `line-height: 1.25`.
 - **Layout:** Never clipped with `text-overflow: ellipsis` on desktop. Gets priority flex space in the top rail (`flex: 1 1 auto; min-width: 0`); if a message is longer than the rail slot, secondary rail items yield first or the line wraps cleanly up to 2 lines without cutting words.
-- **States:** Default (`--ink-2`); asking (`--ask`); alarm (`--alarm`). On every new status message, plays one left-to-right light pass (`pass(el)`, `900ms`) across the text, then settles completely still.
+- **States:** Default (`--ink-2`); asking (`--ask`); alarm (`--alarm`). On every new status message, plays a `360ms` character decode followed by one left-to-right light pass (`pass(el)`, `1100ms`) across the text, then settles completely still.
 - **Don'ts:** Never truncate a live status line into an unreadable fragment. Never loop the light pass while idle.
 
 ---
