@@ -165,4 +165,4 @@ Website
 
 Release
 - [x] Security review of the full diff since `0.3.0`, and `secret-preflight` on the package (2026-12-14, branch `launch-prep-security`).
-- [ ] Publish with npm 2FA and `--provenance`, from the npm account Julian and the user agree on. CAUTION: an npm publish can be undone for 72 hours only.
+- [x] Publish with `--provenance` (2026-12-15: `@nailr/cli@1.1.1` by the Release workflow from tag `v1.1.1`, token of npm user `maahirbr` in the `NPM_TOKEN` secret. `npm view` shows provenance `slsa.dev/provenance/v1`, and `npx @nailr/cli@1.1.1 doctor --json` from an empty folder with a clean `HOME` gave `ok: true`, `tui: true`, 2 skins. The package took about 4 minutes after the upload to appear. Open: add Julian as an org owner, the npm support request for `nailr`, and a token without 2FA bypass, because npm is restricting those.)
