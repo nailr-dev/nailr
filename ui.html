@@ -3395,7 +3395,8 @@ const Demo = (() => {
     await Promise.all(['500 14px "Hubot Sans"', '600 14px "Hubot Sans"', '500 12px "Geist Mono"'].map(f => document.fonts.load(f).catch(() => {})));
     const now = sheet(2), was = sheet(1), plot = { x:(L + 44) / W, y:466 / H, w:(R - L - 44) / W, h:264 / H };
     const pinsWas = [
-      { n:1, kind:'fix', ...plot, element:{ tag:'svg' }, note:'Bars are too heavy. Use one ink and lighter gridlines.', reply:'Bars are now one ink at 22px wide, and the gridlines dropped to 7% black.', unchanged:true, visualChanged:true },
+      { n:1, kind:'fix', ...plot, element:{ tag:'svg' }, note:'Bars are too heavy. Use one ink and lighter gridlines. Axis labels at least 11px.', reply:'Bars are now one ink at 22px wide, the gridlines dropped to 7% black, and the week labels are 11px.', unchanged:true, visualChanged:true,
+        want:[{ prop:'font-size', op:'min', value:'11px' }], ev:{ want:[{ prop:'font-size', op:'min', value:'11px', goal:'at least 11px', seen:'11px', ok:true }] } },
       { n:2, kind:'keep', element:{ tag:'div', cls:'stat' }, x:(L + 239) / W, y:304 / H, w:210 / W, h:76 / H, note:'Keep this row exactly as it is.', reply:'', unchanged:true, visualChanged:true, keepBroken:true },
       { n:3, kind:'ask', element:{ tag:'rect' }, x:(L + 44 + 9 * 70.15) / W, y:560 / H, w:140 / W, h:150 / H, note:'Why do weeks 36 and 37 dip?', reply:'The Rotterdam lane closed from 2 to 10 September. A footnote under the chart now says so.', unchanged:true, visualChanged:true },
     ].map(p => ({ ...p, page:0, id:`r1-p${p.n}`, originRound:1, origN:p.n, keepBroken:!!p.keepBroken, status:p.kind === 'keep' ? 'locked' : 'open' }));
