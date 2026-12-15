@@ -151,12 +151,43 @@ test('drift: a change beside a last-round FIX pin carries that pin\'s number; on
   assert.deepEqual(r.drift.items.map(d => [d.kind, d.beside]), [['text', '3'], ['style', undefined]]);
 });
 test('drift: the notes tell the agent a fix may change what sits around its pin, and to say so in its reply', () => {
-  const md = F.formatNotesMd({ title: 'app', round: 1, overall: '', pins: [{ n: 1, kind: 'fix', note: 'Put the prices in a box' }], repliesPath: 'r.json', again: 'x' });
+  const md = F.formatNotesMd({ title: 'app', round: 1, overall: '', pins: [{ n: 1, kind: 'fix', note: 'Put the prices in a box' }], repliesPath: 'r.json', again: 'x', rulesPath: 'DESIGN.md', rulesCount: 5 });
   assert.match(md, /A FIX may change what sits around its pin when the note needs it/);
   assert.match(md, /Say what else you changed in that pin's reply/);
   assert.match(md, /KEEP AS IS = leave it untouched/);     // Keep stays strict
   assert.ok(md.indexOf('A FIX may change') < md.indexOf('## Pin 1'), 'the rule must come before the pins');
 });
+test('earned freedom: the agent\'s room grows with the rules file, and the notes say what that room allows', () => {
+  assert.deepEqual([0, 4, 5, 14, 15, 400].map(n => F.freedom(n).level), [1, 1, 2, 2, 3, 3]);
+  assert.deepEqual(F.freedom(2).next, { name: 'Around the pin', at: 5, more: 3 }); assert.deepEqual(F.freedom(5).next, { name: 'Free hand', at: 15, more: 10 }); assert.equal(F.freedom(15).next, null);
+  assert.equal(F.freedom(undefined).level, 1); assert.equal(F.freedom(-3).level, 1); assert.equal(F.freedom('7').level, 2);
+  const notes = n => F.formatNotesMd({ title: 'app', round: 1, overall: '', pins: [{ n: 1, kind: 'fix', note: 'Put the prices in a box' }], repliesPath: 'r.json', again: 'x', rulesPath: 'DESIGN.md', rulesCount: n });
+  assert.match(notes(0), /A FIX changes only what its pin points at\. Leave everything else as it is\./); assert.ok(!/may change what sits around/.test(notes(0)), 'no rules yet: the agent has not earned room around a pin');
+  assert.match(notes(5), /A FIX may change what sits around its pin when the note needs it/); assert.ok(!/other parts of the page/.test(notes(5)));
+  assert.match(notes(15), /You may also change other parts of the page where one of the reviewer's standing rules calls for it/); assert.match(notes(15), /KEEP AS IS spots stay untouched/);
+  // An agent can write to the rules file, so what it reads never says what opens more room.
+  for (const f of F.FREEDOM) assert.ok(!/unlock|level|more rules|\d/i.test(f.rule + f.drift), f.name + ' tells the agent how room is earned');
+  // The tab keeps its own copy of the levels: same numbers, same names.
+  const ui = fs.readFileSync(path.join(__dirname, '..', 'ui.html'), 'utf8'), ROOM = new Function('return ' + /const ROOM = (\[\[.*\]\]);/.exec(ui)[1])();
+  assert.deepEqual(ROOM.map(r => [r[0], r[1]]), F.FREEDOM.map(f => [f.at, f.name]));
+  assert.ok(ui.includes('id="ag-room"') && ui.includes('Rules to go:'), 'the agent panel does not show the room');
+});
+test('pin.js server: earned freedom: the rules file sets the room in notes.md, the round keeps the room it was sent with, reload reports it', async () => {
+  const d = tmpdir(), f = path.join(d, 'report.html'), rules = n => fs.writeFileSync(path.join(d, 'DESIGN.md'), '# Design rules\n\n' + Array.from({ length: n }, (_, i) => `- Rule ${i + 1}.`).join('\n') + '\n');
+  fs.copyFileSync(fx('report.html'), f); rules(5);
+  const s = await startPin(f, ['--stay'], {}, d);
+  try {
+    assert.equal(json(await call(s, 'GET', '/info')).rules.list.length, 5);
+    const saved = await call(s, 'POST', '/save', { marked: [tinyPng], overall: '', checked: {}, pins: [{ page: 0, kind: 'fix', note: 'Make the heading calmer.', x: 0.1, y: 0.05, w: 0, h: 0, crop: tinyPng }] });
+    assert.equal(saved.status, 200);
+    const dir = path.dirname(json(saved).path);
+    assert.match(fs.readFileSync(path.join(dir, 'notes.md'), 'utf8'), /A FIX may change what sits around its pin when the note needs it/);
+    assert.equal(JSON.parse(fs.readFileSync(path.join(dir, 'pins.json'), 'utf8')).room, 2);
+    rules(20);     // rules saved after Send do not change how the sent round is read
+    assert.equal(json(await call(s, 'POST', '/reload', {})).room.level, 2);
+    assert.equal(json(await call(s, 'GET', '/info')).lastRoom, 2);
+  } finally { s.p.kill('SIGTERM'); fs.rmSync(d, { recursive: true, force: true }); }
+}, 'browser', true);
 test('drift: the tab tags a change with the pin it came with and no longer calls it a violation', () => {
   const ui = fs.readFileSync(path.join(__dirname, '..', 'ui.html'), 'utf8');
   assert.match(ui, /\$\{lab\} · with \$\{id\}/);
@@ -431,9 +462,9 @@ test('capture: the ready tab of a warm browser is a new context each round, at t
 }, 'browser');
 
 // ---------- browser: the real server, two rounds ----------
-function startPin(file, extra = [], env = {}) {
+function startPin(file, extra = [], env = {}, cwd) {
   return new Promise((resolve, reject) => {
-    const p = spawn(process.execPath, [path.join(root, 'pin.js'), file, '--no-open', '--wait', ...extra], { env: { ...process.env, ...env } });
+    const p = spawn(process.execPath, [path.join(root, 'pin.js'), file, '--no-open', '--wait', ...extra], { env: { ...process.env, ...env }, cwd });
     let out = '', err = '';
     p.stdout.on('data', d => { out += d; const m = /Pin here: (http:\/\/127\.0\.0\.1:(\d+)\/\?t=(\w+))/.exec(out); if (m && !p.ready) { p.ready = true; resolve({ p, url: m[1], port: +m[2], token: m[3], out: () => out, err: () => err }); } });
     p.stderr.on('data', d => { err += d; });
@@ -1084,7 +1115,7 @@ test('nailr mcp end to end: open, wait for Send, notes carry runtime errors + so
     assert.match(reload.text, /Round 2 is in the reviewer's tab/);
     assert.match(reload.text, /Pin 1 \(fix\): FIXED\n  Claim not met: color was claimed as #ff0000, the page measures #111111/);
     assert.match(reload.text, /Pin 2 \(ask\): ANSWERED/); assert.match(reload.text, /Pin 3 \(fix\): UNCHANGED: nothing measurable changed/);
-    assert.match(reload.text, /Drift: 1 change outside the pinned spots \(1 deleted\):\n  deleted <button> \(beside pin 3\)\nA change beside a FIX pin may stay when that pin's note needed it/, 'the deleted button is drift, and the agent is told which element and which pin it sits beside: ' + reload.text);
+    assert.match(reload.text, /Drift: 1 change outside the pinned spots \(1 deleted\):\n  deleted <button> \(beside pin 3\)\nRevert every change outside the pinned spots, or say in replies\.json why a note could not be met without it\./, 'the deleted button is drift, and the agent is told which element and which pin it sits beside: ' + reload.text);
     assert.match(reload.text, /Runtime errors on the new page: none\./); assert.match(reload.text, /replies\.json has no reply for pin 3/);
     assert.deepEqual(r.counts, { FIXED: 1, ANSWERED: 1, UNCHANGED: 1 }); assert.equal(r.drift.kinds.deleted, 1);
     assert.equal(JSON.parse((await c.tool('pin_notes', { target })).text.split('\n---\n').at(-1)).status, 'already answered (replies.json exists)');

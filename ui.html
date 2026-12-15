@@ -951,6 +951,8 @@ body.rq-on .pin-reply { display:none; }        /* the review queue shows the rep
       <div class="sec">Rules the agent must follow<span class="r" id="ag-rpath">DESIGN.md</span></div>
       <div class="ag-sec"><div id="ag-rules"></div>
         <form class="form" id="ag-rform"><input class="in" id="ag-rin" type="text" placeholder="Add a rule, like: never change the copy" autocomplete="off" maxlength="400" aria-label="New rule"><button class="act" type="submit">Add</button></form></div>
+      <div class="sec">Room the agent has<span class="r" id="ag-roomlv"></span></div>
+      <div class="ag-sec"><div class="ro ag-kv" id="ag-room"></div><p class="ag-note" id="ag-roomsay"></p></div>
       <div class="sec">This round</div>
       <div class="ag-sec"><div class="ro ag-kv"><span>Round:<b id="ag-round">01</b></span><span>Last step:<b id="ag-last">none</b></span><span>Elapsed:<b id="ag-time">0:00</b></span></div></div>
     </div>
@@ -997,6 +999,10 @@ const token = v => getComputedStyle(document.documentElement).getPropertyValue(v
 const keep = { get:k => { try { return localStorage.getItem('pq.' + k); } catch { return null; } }, set:(k, v) => { try { localStorage.setItem('pq.' + k, v); } catch {} } };
 const WHAT = { fix:'Fix', ask:'Explain', keep:'Keep' };
 const HINT = { fix:'What is wrong here?', ask:'What should the agent explain?', keep:'What should stay as it is?' };
+// Earned freedom (lib/format.js FREEDOM; a test keeps the two in step): rules needed, name, and what the agent may do.
+const ROOM = [[0, 'On the pin', 'The agent changes only what a pin points at.'], [5, 'Around the pin', 'The agent may change what sits around a pin when the note needs it.'], [15, 'Free hand', 'The agent may change what sits around a pin, and other parts of the page that your rules cover.']];
+const roomOf = n => ROOM.findLastIndex(r => n >= r[0]) + 1;
+let roomSeen = 0;
 const RADAR = { style:'Restyled', text:'New text', moved:'Moved', deleted:'Removed' };
 const two = n => String(n).padStart(2, '0');
 const oldId = o => `R${o.originRound || (info.round - 1)}·${o.origN ?? o.n}`;
@@ -1892,7 +1898,7 @@ $('#pop').onclick = e => {
       const k = 'staged.' + (info.name || ''), list = storeJson.get(k, []);
       a.disabled = true; a.textContent = 'Saving…';
       let savedN = 0;
-      for (const item of list) { try { const r = await call('/rule', { pin: item, target: 'design' }); if (r.added) { rules++; savedN++; } } catch {} }
+      for (const item of list) { try { const r = await call('/rule', { pin: item, target: 'design' }); ruleSaved(r); if (r.added) { rules++; savedN++; } } catch {} }
       storeJson.set(k, []); notice(savedN ? `Saved ${savedN} ${savedN === 1 ? 'rule' : 'rules'} to DESIGN.md.` : 'Rules already in DESIGN.md.');
       renderPop(false);
     },
@@ -1948,7 +1954,7 @@ async function saveRule(p, btn) {
   btn.disabled = true;
   try {
     const body = live(p) ? { pin:{ page:p.page, x:p.x, y:p.y, w:p.w, h:p.h, kind:p.kind, note:p.note }, target:'design' } : { n:p.n, target:'design' };
-    const r = await call('/rule', body);
+    const r = await call('/rule', body); ruleSaved(r);
     if (r.added) rules++;
     btn.textContent = r.added ? 'Saved' : 'In DESIGN.md';
   } catch { btn.textContent = 'Retry'; btn.disabled = false; }
@@ -2938,10 +2944,15 @@ const SignalStrip = (() => {
 // Agent panel: click the companion (or press G). Which harness gets the notes, whether Send starts it, and the rules file it must follow.
 const HARNESSES = [['claude', 'Claude Code', 'claude -p'], ['codex', 'Codex', 'codex exec'], ['gemini', 'Gemini CLI', 'gemini -p'], ['manual', 'Manual', 'copy the path']];
 let agentOpen = false, agentCfg = null, rulesInfo = { path:'DESIGN.md', list:[] }, ruleEdit = -1;
+// A rule that takes the file past a level opens more room: say so once, at the moment it happens.
+function roomNote() { const lv = roomOf(rulesInfo.list.length); if (roomSeen && lv > roomSeen) notice(`More room for the agent: ${ROOM[lv - 1][1].toLowerCase()}. ${ROOM[lv - 1][2]}`); roomSeen = lv; }
+// A rule saved from a pin (the /rule answer): count it, so the room keeps up without a reload.
+function ruleSaved(r) { if (!r?.added || !r.line) return; rulesInfo.list = [...rulesInfo.list, String(r.line).replace(/^- /, '')]; roomNote(); if (agentOpen) renderAgent(); }
 const autoOn = () => !!(agentCfg?.auto && agentCfg.can && agentCfg.harness !== 'manual' && agentCfg.found?.[agentCfg.harness]);
 function agentInit() {
   agentCfg = info.agent || { harness:'manual', auto:false, model:{}, effort:{}, found:{ claude:true, codex:true, gemini:false }, can:true, preview:'', efforts:{ claude:['low', 'medium', 'high'], codex:['low', 'medium', 'high'], gemini:[] }, ...storeJson.get('agent', {}) };
   rulesInfo = info.rules || { path:'DESIGN.md', list:storeJson.get('rules', []) };
+  roomSeen = roomOf(rulesInfo.list.length);
   $('#ag-opts').insertAdjacentHTML('beforeend', HARNESSES.map(([id, nm, cmd]) => `<button class="ag-opt" type="button" role="radio" data-h="${id}"><i class="sq"></i>${nm}<span class="t-mono">${cmd}</span><span class="tag"></span></button>`).join(''));
   $('#ag-opts').onclick = e => { const o = e.target.closest('.ag-opt'); if (o && !o.disabled && o.dataset.h !== agentCfg.harness) saveAgent({ harness:o.dataset.h }, true); };
   $('#ag-auto').onclick = () => saveAgent({ auto:!agentCfg.auto });
@@ -2976,7 +2987,7 @@ async function ruleOp(op) {
     if (op.add !== undefined) l.push(op.add); else if (op.remove !== undefined) l.splice(op.remove, 1); else if (op.text) l[op.edit] = op.text;
     rulesInfo.list = l; storeJson.set('rules', l);
   } else { try { rulesInfo = await call('/rules', op); } catch { notice('The rule was not saved: the pin command has stopped.', true); } }
-  renderAgent();
+  roomNote(); renderAgent();
   if (op.add !== undefined) $('#ag-rules').scrollTop = 1e6;
 }
 function renderAgent(moved) {
@@ -2998,6 +3009,10 @@ function renderAgent(moved) {
   $('#ag-note').textContent = manual ? 'Send saves the notes and copies the path. You paste it into your agent.' : !a.can ? 'Run pin with --stay to let Send start the agent.' : on ? 'Send runs this command on your machine. It can edit files in this folder. The tab shows its steps.' : 'Off: Send saves the notes. The agent that opened this tab picks them up.';
   $('#ag-tag').textContent = demo ? 'DEMO' : sent && waiting ? 'WORKING' : on ? 'AUTO-START' : waiting ? 'WAITING' : 'MANUAL'; $('#ag-tag').className = 'tag' + (on || (sent && waiting) ? ' live' : '');
   $('#ag-rpath').innerHTML = dots(`${rulesInfo.path} · ${rulesInfo.list.length}`);
+  const lv = roomOf(rulesInfo.list.length), nx = ROOM[lv];
+  $('#ag-roomlv').textContent = `Level ${lv} of ${ROOM.length}`;
+  $('#ag-room').innerHTML = `<span>Now:<b>${ROOM[lv - 1][1].toUpperCase()}</b></span>` + (nx ? `<span>Next:<b>${nx[1].toUpperCase()}</b></span><span>Rules to go:<b>${nx[0] - rulesInfo.list.length}</b></span>` : '');
+  $('#ag-roomsay').textContent = ROOM[lv - 1][2];
   $('#ag-rules').innerHTML = rulesInfo.list.map((r, i) => `<div class="ag-rule" data-i="${i}"><i class="sq"></i>${i === ruleEdit ? `<input id="ag-redit" class="in" value="${esc(r)}" maxlength="400" aria-label="Edit rule">` : `<button type="button" class="tx" title="${esc(r)}">${esc(r.replace(/\*\*/g, ''))}</button>`}<button type="button" class="rm" aria-label="Remove rule">×</button></div>`).join('')
     || `<p class="ag-note" style="margin:0 8px">No rules yet. A rule goes into every round's notes for the agent.</p>`;
   const ed = $('#ag-redit');
@@ -3129,7 +3144,7 @@ function renderTray() {
       const payload = { page: p.page, x: p.x, y: p.y, w: p.w, h: p.h, kind: p.kind, note: p.note.trim() };
       if ((info.stay || demo) && !down) {
         b.disabled = true;
-        try { const r = await call('/rule', { pin: payload, target: 'design' }); if (r.added) rules++; b.textContent = r.added ? 'Saved' : 'In DESIGN.md'; return; } catch {}
+        try { const r = await call('/rule', { pin: payload, target: 'design' }); ruleSaved(r); if (r.added) rules++; b.textContent = r.added ? 'Saved' : 'In DESIGN.md'; return; } catch {}
       }
       const sKey = 'staged.' + (info.name || ''), list = storeJson.get(sKey, []);
       if (!list.some(r => r.note === payload.note)) { list.push(payload); storeJson.set(sKey, list); }
@@ -3521,10 +3536,11 @@ const Demo = (() => {
     };
     n.append(btn); s.append(n);
   };
+  const sentAt = info.lastRoom || roomOf((info.rules?.list || storeJson.get('rules', [])).length);     // the room last round was sent with
   (info.unrequested || []).forEach(u => {
     // A fix may change what sits around its pin. `near` names the last-round Fix pin this change sits beside: it came with that pin.
     const lab = RADAR[u.kind] || u.kind, by = u.near != null && (info.last?.pins || []).find(o => o.n === u.near), id = by ? oldId(by) : '';
-    mk(u, 'radar', id ? `${lab} · with ${id}` : lab, id ? `Came with ${id}: look it over` : 'Away from every pin: look it over',
+    mk(u, 'radar', id ? `${lab} · with ${id}` : lab, id ? (sentAt > 1 ? `Came with ${id}: look it over` : `Beside ${id}, outside its pin: look it over`) : sentAt > 2 ? 'Away from every pin: check it follows one of your rules' : 'Away from every pin: look it over',
       `Put this back the way it was (${lab.toLowerCase()}, ${id ? `it changed along with ${id}` : 'no note asked for it'}).`);
   });
   (info.lint || []).forEach(l => {

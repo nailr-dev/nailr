@@ -7,7 +7,8 @@
 
 ### Changed
 - **A landed round shows the new page clean.** The frames of last round's pins are drawn as the round lands, then fade and rest hidden. Only the small result badges stay. Point at a badge, move keyboard focus to it or open its pin, and that pin's frame is back. A broken Keep keeps its red frame. Result badges no longer sit on top of each other.
-- **A fix may change what sits around its pin.** `notes.md` now tells the agent so, and asks it to name those changes in the pin's reply. Drift no longer treats each of them as a mistake: a change within 120px of a last-round Fix pin is tagged with that pin ("New text · with R1·3"), and `pin_reload` tells the agent "beside pin 3" or "away from every FIX pin". The one-click note on a drift tag asks for the change to be put back. Keep pins are as strict as before.
+- **Earned freedom.** The agent's room grows with the reviewer's rules file. Under 5 rules: on the pin (a fix changes only what its pin points at). From 5: around the pin. From 15: free hand (other parts of the page too, where a rule covers it). `notes.md` and `pin_reload` state what the room allows, the agent panel shows the level and the rules still needed, and the tab says so when a saved rule opens more room. A round keeps the room it was sent with.
+- **Drift names the pin a change came with.** Drift no longer treats every change outside a pin as a mistake: a change within 120px of a last-round Fix pin is tagged with that pin ("New text · with R1·3"), and `pin_reload` tells the agent "beside pin 3" or "away from every FIX pin". The one-click note on a drift tag asks for the change to be put back. Keep pins are as strict as before.
 
 ## 1.1.1: first npm release, as `@nailr/cli`
 

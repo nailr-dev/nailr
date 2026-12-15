@@ -374,6 +374,7 @@ const macros = () => {
       // The agent panel: what is installed, the saved choice, the exact command, and the reviewer's rules file.
       agent: { ...agent, found: A.found(), can: stay, preview: A.preview(agent), efforts: Object.fromEntries(Object.entries(A.HARNESS).map(([k, h]) => [k, h.efforts])) },
       rules: { path: path.relative(process.cwd(), rulesFile), list: F.readRules(rulesFile) },
+      lastRoom: lastR?.room || 0,     // the room last round was sent with (0: a round from before rooms)
       name: file ? path.basename(file) : target, wait, stay, watch, lint, width, live, canUse: canUse && !live, route, round: rounds().length + 1,
       pages: pages.map(p => ({ w: p.w || 0, joined: !!p.joined, boxes: p.boxes.map(b => [...[b.x, b.y, b.w, b.h].map(r4), b.tag || '']) })),
       draft, last: last && { ...last, pins: last.pins.map(({ pix, anchor, was, ...p }) => ({ ...p, ev: evidence({ ...p, anchor, was }) })) }, history,
@@ -435,6 +436,7 @@ const macros = () => {
     fs.writeFileSync(`${dir}/notes.md`, md);
     fs.writeFileSync(`${dir}/pins.json`, JSON.stringify({
       schema: 2, round, target: file || target, route, live, hash, overall,
+      room: F.freedom(F.readRules(rulesFile).length).level,     // the agent's room when these notes were sent: rules saved later do not change how this round is read
       boxes: D.boxesForRound(pages),
       pins: pins.map((p, i) => ({
         n: i + 1, id: `r${round}-p${i + 1}`, originRound: round, page: p.page, kind: p.kind, status: p.kind === 'keep' ? 'locked' : 'open', note: p.note,
@@ -687,7 +689,7 @@ const macros = () => {
         await reloadRound();
         // How the round landed, in the review queue's words, for the agent that asked (pin_reload, --reload --json).
         const landed = X.roundResults(ledger.map(o => { const ev = evidence(o); return { ...o, label: labelOf(o), claims: ev.claims, want: ev.want }; }), unrequested);
-        send('application/json', JSON.stringify({ ok: true, round: rounds().length + 1, hash, timing, ...landed, replyWarning, runtime: F.runtimeSummary(runtime) }));
+        send('application/json', JSON.stringify({ ok: true, round: rounds().length + 1, hash, timing, ...landed, room: { level: lastR?.room || F.freedom(F.readRules(rulesFile).length).level }, replyWarning, runtime: F.runtimeSummary(runtime) }));
       } catch (e) { res.writeHead(500); res.end(e.message); }
     });
     if (u.pathname === '/save') return body(d => {

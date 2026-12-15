@@ -493,9 +493,10 @@ const settled = pg => pg.waitForFunction(() => !document.querySelector('#status 
       assert.match(await pg.textContent('#ag-cmd'), /^claude -p .* --permission-mode acceptEdits .* --model claude-haiku-5-5 --effort low$/);
       // VISUAL RULE 9: a label and its value are 6px apart, and pairs are at least 16px apart.
       const gaps = await pg.$$eval('.ag-kv span', n => n.map(sp => { const r = document.createRange(), t = sp.firstChild; r.setStart(t, 0); r.setEnd(t, t.textContent.trimEnd().length); return Math.round(sp.querySelector('b').getBoundingClientRect().left - r.getBoundingClientRect().right); }));
-      assert.deepEqual(gaps, [6, 6, 6], 'label to value gaps in the readout: ' + gaps);
-      const pairs = await pg.$$eval('.ag-kv span', n => n.slice(1).map((sp, i) => Math.round(sp.getBoundingClientRect().left - n[i].getBoundingClientRect().right)));
-      assert.ok(pairs.every(g => g >= 16), 'readout pairs are too close: ' + pairs);
+      assert.deepEqual(gaps, [6, 6, 6, 6, 6, 6], 'label to value gaps in the two readouts (the agent\'s room, then this round): ' + gaps);
+      // Pairs side by side in one readout: the panel has two (the agent's room, this round), and a pair that wrapped starts a new line.
+      const pairs = await pg.$$eval('.ag-kv span', n => n.slice(1).map((sp, i) => { const a = n[i].getBoundingClientRect(), b = sp.getBoundingClientRect(); return sp.parentNode === n[i].parentNode && Math.abs(a.top - b.top) < 2 ? Math.round(b.left - a.right) : null; }).filter(g => g !== null));
+      assert.ok(pairs.length >= 4 && pairs.every(g => g >= 16), 'readout pairs are too close: ' + pairs);
       assert.deepEqual(await offScale(pg, '#top, #agent'), [], 'gaps off the spacing scale');
       await pg.keyboard.press('Escape'); await sleep(300); await pg.keyboard.press('n'); await pg.waitForSelector('#pop.on'); await sleep(400);
       assert.deepEqual(await offScale(pg, '#pop'), [], 'gaps off the spacing scale in the notes card');
