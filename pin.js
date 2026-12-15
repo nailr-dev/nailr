@@ -330,7 +330,7 @@ const macros = () => {
       cssWas: p.element?.css || null, cssNow: now?.css || null,
       textWas: String(p.anchor?.text ?? '').slice(0, 600), textNow: String(now?.text ?? '').slice(0, 600),
     };
-    return { ...ev, facts: X.facts(ev), claims: X.check(p.changes, { ...ev, textNow: now ? ev.textNow : undefined }) };
+    return { ...ev, facts: X.facts(ev), claims: X.check(p.changes, { ...ev, textNow: now ? ev.textNow : undefined }), want: p.kind === 'fix' ? X.measure(p.want, { cssNow: now?.css || null }) : [] };
   };
 
   async function loadState(given) {
@@ -409,7 +409,7 @@ const macros = () => {
         };
       });
       return {
-        n, kind: p.kind, note: p.note, ref, element: elementOf(p), route, view: F.viewLine(view), extraTargets,
+        n, kind: p.kind, note: p.note, want: p.kind === 'fix' ? X.cleanWant(p.want) : [], ref, element: elementOf(p), route, view: F.viewLine(view), extraTargets,
         followUp: old && { label: labelOf(old), note: old.note, reply: old.reply },
         source: lines.length ? `${from === to ? `line ${from}` : `lines ${from} to ${to}`} of ${path.basename(file)}` : '',
         under: boxes, near,
@@ -438,7 +438,7 @@ const macros = () => {
       boxes: D.boxesForRound(pages),
       pins: pins.map((p, i) => ({
         n: i + 1, id: `r${round}-p${i + 1}`, originRound: round, page: p.page, kind: p.kind, status: p.kind === 'keep' ? 'locked' : 'open', note: p.note,
-        ref: blocks[i].ref, from: p.from || null, x: p.x, y: p.y, w: p.w, h: p.h, extra: p.extra?.length ? p.extra : undefined,
+        ref: blocks[i].ref, from: p.from || null, x: p.x, y: p.y, w: p.w, h: p.h, extra: p.extra?.length ? p.extra : undefined, want: blocks[i].want.length ? blocks[i].want : undefined,
         pix: pixAt(p.page, D.pinRect(pages[p.page].boxes, p, D.pageAspect(pages[p.page]))), element: blocks[i].element, anchor: D.anchorOf(pages, p),
       })),
       carried,
@@ -686,7 +686,7 @@ const macros = () => {
       try {
         await reloadRound();
         // How the round landed, in the review queue's words, for the agent that asked (pin_reload, --reload --json).
-        const landed = X.roundResults(ledger.map(o => ({ ...o, label: labelOf(o), claims: evidence(o).claims })), unrequested);
+        const landed = X.roundResults(ledger.map(o => { const ev = evidence(o); return { ...o, label: labelOf(o), claims: ev.claims, want: ev.want }; }), unrequested);
         send('application/json', JSON.stringify({ ok: true, round: rounds().length + 1, hash, timing, ...landed, replyWarning, runtime: F.runtimeSummary(runtime) }));
       } catch (e) { res.writeHead(500); res.end(e.message); }
     });

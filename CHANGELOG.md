@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- **Done when.** A Fix note can say what done looks like in words the page can be measured against (`contrast at least 4.5:1`, `padding to 16px`). The note card reads the target back before Send, `notes.md` tells the agent, and the next round reads `PASS` or `FAIL` with the measured value in the tab, the review view, the review file, `pin_reload` and `--reload --json`. Before this, any change under a pin read `FIXED`, also one that missed what the note asked for. A pin with no target is judged as before.
+
 ## 1.1.1: first npm release, as `@nailr/cli`
 
 ### Changed

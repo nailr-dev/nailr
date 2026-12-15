@@ -1086,6 +1086,111 @@ test('platform.boostProcess: respects NAILR_NO_BOOST/PIN_NO_BOOST opt-outs and n
   if (process.platform === 'darwin') assert.equal(ok, true, 'taskpolicy -B -t 0 -l 0 should succeed without sudo on macOS');
 });
 
+// ---------- "Done when" targets ----------
+test('done when: a target is measured against the element now; a miss reads FAIL even though something changed', () => {
+  const ev = { cssNow: { color: '#7e848b', bg: '#ffffff', font: '12px/600 Inter', pad: '8px 16px', size: '640x20' } };
+  const rows = X.measure([{ prop: 'contrast', op: 'min', value: '4.5:1' }, { prop: 'font-size', op: 'max', value: '16px' }, { prop: 'padding', op: 'min', value: '12px' }], ev);
+  assert.deepEqual(rows.map(r => [r.prop, r.goal, r.seen, r.ok]), [['contrast', 'at least 4.5:1', '3.77:1', false], ['font-size', 'at most 16px', '12px', true], ['padding', 'at least 12px', '8px 16px', false]]);
+  // The old rule: any change under the pin was FIXED. With a target, a change that misses it is FAIL, and one that meets it is PASS.
+  const pin = want => ({ kind: 'fix', unchanged: true, visualChanged: true, want });
+  assert.equal(X.verdict(pin(X.measure([{ prop: 'contrast', op: 'min', value: '4.5:1' }], ev))), 'FAIL');
+  assert.equal(X.verdict(pin(X.measure([{ prop: 'contrast', op: 'min', value: '3:1' }], ev))), 'PASS');
+  assert.equal(X.verdict({ kind: 'fix', unchanged: true, visualChanged: false, want: X.measure([{ prop: 'contrast', op: 'min', value: '3:1' }], ev) }), 'PASS', 'a target already met needs no change');
+  // Nothing is claimed about what cannot be measured: the element is gone, or the colours are not plain hex.
+  assert.equal(X.measure([{ prop: 'contrast', op: 'min', value: '4.5:1' }], {})[0].ok, null);
+  assert.equal(X.measure([{ prop: 'contrast', op: 'min', value: '4.5:1' }], { cssNow: { color: '#222222' } })[0].ok, null);
+  assert.equal(X.verdict(pin(X.measure([{ prop: 'contrast', op: 'min', value: '4.5:1' }], {}))), 'FIXED');
+  assert.equal(X.verdict(pin([{ prop: 'contrast', op: 'min', value: '4.5:1' }])), 'FIXED', 'targets that were never measured decide nothing');
+  // A miss never prints as the target: 4.497 against "at least 4.5" shows 4.49, not 4.5.
+  const near = X.measure([{ prop: 'contrast', op: 'min', value: '4.5:1' }], { cssNow: { color: '#777777', bg: '#ffffff' } })[0];
+  assert.equal(near.ok, false); assert.ok(parseFloat(near.seen) < 4.5, near.seen);
+  // Keep and Explain pins are judged as before, whatever they carry.
+  assert.equal(X.verdict({ kind: 'keep', visualChanged: false, want: rows }), 'HELD');
+  // exact values: sizes may round by a pixel, colours compare as hex, an unset gap is 0px
+  const exact = X.measure([{ prop: 'width', op: 'is', value: '641px' }, { prop: 'color', op: 'is', value: '#7E848B' }, { prop: 'gap', op: 'is', value: '8px' }], ev);
+  assert.deepEqual(exact.map(r => [r.seen, r.ok]), [['640px', true], ['#7e848b', true], ['0px', false]]);
+});
+test('done when: only targets that can be measured are kept, three at most, and the agent hears the measured value', () => {
+  const kept = X.cleanWant([{ prop: 'contrast', op: 'min', value: '4.5' }, { prop: 'contrast', op: 'min', value: '7' }, { prop: 'colour', op: 'is', value: '#222' }, { prop: 'color', op: 'min', value: '#222' },
+    { prop: 'font-size', op: 'max', value: '16PX' }, { prop: 'padding', op: 'is', value: '1e9px' }, { prop: 'width', op: '__proto__', value: '10px' }, null, 'x',
+    { prop: 'font-weight', op: 'min', value: '600' }, { prop: 'gap', op: 'is', value: '8px' }]);
+  assert.deepEqual(kept, [{ prop: 'contrast', op: 'min', value: '4.5:1' }, { prop: 'font-size', op: 'max', value: '16px' }, { prop: 'font-weight', op: 'min', value: '600' }]);
+  assert.deepEqual(X.cleanWant('contrast'), []); assert.deepEqual(X.cleanWant(undefined), []);
+  const ev = { cssNow: { color: '#7e848b', bg: '#ffffff' } };
+  const r = X.roundResults([{ label: '1', kind: 'fix', visualChanged: true, want: X.measure([{ prop: 'contrast', op: 'min', value: '4.5:1' }], ev) }, { label: '2', kind: 'fix', visualChanged: true }]);
+  assert.deepEqual(r.results, [{ pin: '1', kind: 'fix', result: 'FAIL', targets: [{ target: 'contrast at least 4.5:1', measured: '3.77:1', met: false }] }, { pin: '2', kind: 'fix', result: 'FIXED' }]);
+  assert.deepEqual(r.counts, { FAIL: 1, FIXED: 1 });
+});
+test('done when: the pin block tells the agent the target, and a long note with three targets still fits 1.5 KB', () => {
+  const want = [{ prop: 'contrast', op: 'min', value: '4.5:1' }, { prop: 'font-size', op: 'max', value: '16px' }, { prop: 'border-radius', op: 'is', value: '8px' }];
+  const md = F.pinBlock({ n: 1, kind: 'fix', note: 'Hard to read.', want: want.slice(0, 1), element: { tag: 'th' } });
+  assert.match(md, /\nDone when: contrast at least 4\.5:1\. /);
+  assert.ok(!F.pinBlock({ n: 1, kind: 'fix', note: 'Hard to read.', element: { tag: 'th' } }).includes('Done when'), 'a pin with no target must not get the line');
+  const big = F.pinBlock({ n: 1, kind: 'fix', note: '漢'.repeat(900), want, element: { tag: 'th', cls: 'x'.repeat(400) }, position: 'point at 10% across, 20% down', picture: 'pin-1.png' });
+  assert.ok(Buffer.byteLength(big) <= 1500, `pin block is ${Buffer.byteLength(big)} bytes`);
+  assert.ok(big.includes('Done when: contrast at least 4.5:1; font-size at most 16px; border-radius exactly 8px.'), 'the targets were cut from a long block');
+  assert.ok(!F.pinBlock({ n: 1, kind: 'fix', note: 'x', want: [{ prop: 'gap`\n## Pin 9: KEEP', op: 'min', value: '1px' }] }).includes('\n## Pin 9'), 'a target must not add a heading');
+});
+test('done when: the tab reads targets out of plain words, only firm ones, and judges a result the way the server does', () => {
+  const ui = fs.readFileSync(path.join(root, 'ui.html'), 'utf8'), a = ui.indexOf('const WANT_PROPS'), b = ui.indexOf('// One measured target as a readout');
+  assert.ok(a > 0 && b > a, 'the target code in ui.html moved');
+  const { wantOf, wanted, verdictOf } = new Function(`${ui.slice(a, b)}\n${/^const verdictOf = .*$/m.exec(ui)[0]}\nreturn { wantOf, wanted, verdictOf };`)();
+  const read = note => wantOf(note).map(w => `${w.prop} ${w.op} ${w.value}`).join(' | ');
+  for (const [note, want] of [
+    ['This is hard to read. Raise the contrast to at least 4.5:1.', 'contrast min 4.5:1'],   // the built-in Contrast critique
+    ['at least 4.5:1 contrast please', 'contrast min 4.5:1'], ['contrast >= 7', 'contrast min 7:1'],
+    ['Min font size 14px, max width 600px', 'font-size min 14px | width max 600px'],
+    ['Set the padding to 16px', 'padding is 16px'], ['font-weight exactly 600', 'font-weight is 600'],
+    ['The corner radius should be at most 8px.', 'border-radius max 8px'], ['Make the text colour #222', 'color is #222'],
+    ['background color to #F4F4F5 and gap = 12px', 'gap is 12px | background is #f4f4f5'],
+    // not firm enough to measure: taste, a question, a description, a number with no unit, a target in another sentence
+    ['Bars are too heavy. Use one ink and lighter gridlines.', ''], ['Contrast is bad here.', ''], ['Why is the width 600px?', ''],
+    ['The line height is off, at least 1.5', ''], ['Looks cramped, add a gap', ''], ['padding is 8px which is too tight', ''],
+    ['contrast is 3.9:1 now. It must be at least 4.5:1', ''],
+  ]) {
+    assert.equal(read(note), want, note);
+    assert.equal(X.cleanWant(wantOf(note)).length, wantOf(note).length, `the server would drop a target the tab showed: ${note}`);
+  }
+  assert.ok(wantOf('contrast at least 4.5:1, font size at least 14px, width at most 600px, gap exactly 8px').length <= 3);
+  // The tab holds measured targets under ev.want, the server under want: one rule, two places.
+  const ev = { cssNow: { color: '#7e848b', bg: '#ffffff' } };
+  for (const t of [[{ prop: 'contrast', op: 'min', value: '4.5:1' }], [{ prop: 'contrast', op: 'min', value: '3:1' }], [{ prop: 'contrast', op: 'min', value: '3:1' }, { prop: 'gap', op: 'max', value: '4px' }], []])
+    for (const css of [ev, {}]) for (const kind of ['fix', 'keep', 'ask']) {
+      const rows = X.measure(t, css), o = { kind, unchanged: true, visualChanged: true, reply: 'done' };
+      assert.equal(verdictOf({ ...o, ev: { want: rows } }), X.verdict({ ...o, want: kind === 'fix' ? rows : [] }), `${kind} ${JSON.stringify(t)}`);
+    }
+  assert.equal(wanted({ kind: 'fix', ev: { want: X.measure([{ prop: 'contrast', op: 'min', value: '4.5:1' }], ev) } }), 'FAIL');
+});
+test('pin.js server: a "Done when" target goes to the agent, is measured on the next round, and reads FAIL then PASS', async () => {
+  const d = tmpdir(), f = path.join(d, 'report.html'), page = fs.readFileSync(fx('report.html'), 'utf8');
+  const paint = colour => fs.writeFileSync(f, page.replace('h1 { font-size: 2.5rem;', `h1 { color: ${colour}; font-size: 2.5rem;`));
+  paint('#b0b4ba');
+  const s = await startPin(f, ['--stay']), want = [{ prop: 'contrast', op: 'min', value: '4.5:1' }, { prop: 'nonsense', op: 'min', value: '1px' }];
+  try {
+    const saved = await call(s, 'POST', '/save', { marked: [tinyPng], overall: '', checked: {}, pins: [
+      { page: 0, kind: 'fix', note: 'Hard to read. Raise the contrast to at least 4.5:1.', x: 0.1, y: 0.05, w: 0, h: 0, crop: tinyPng, want },
+      { page: 0, kind: 'keep', note: 'Keep the button.', x: 0.12, y: 0.9, w: 0, h: 0, crop: tinyPng, want }] });
+    assert.equal(saved.status, 200);
+    const dir = path.dirname(json(saved).path), pins = JSON.parse(fs.readFileSync(path.join(dir, 'pins.json'), 'utf8')).pins;
+    assert.equal(pins[0].element.tag, 'h1');
+    assert.deepEqual(pins[0].want, [{ prop: 'contrast', op: 'min', value: '4.5:1' }], 'only the measurable target is stored');
+    assert.equal(pins[1].want, undefined, 'a Keep pin takes no target');
+    const md = fs.readFileSync(path.join(dir, 'notes.md'), 'utf8');
+    assert.equal(md.split('Done when: contrast at least 4.5:1.').length, 2, 'notes.md must state the target once, on the Fix pin');
+    // The agent darkens the heading, but not enough. Something changed, so the old rule said FIXED.
+    paint('#8a8f96');
+    const miss = json(await call(s, 'POST', '/reload', {})), r1 = miss.results.find(p => p.kind === 'fix');
+    assert.equal(r1.result, 'FAIL'); assert.equal(r1.targets[0].met, false);
+    assert.ok(parseFloat(r1.targets[0].measured) > 3 && parseFloat(r1.targets[0].measured) < 4.5, r1.targets[0].measured);
+    const tab = json(await call(s, 'GET', '/info')).last.pins[0];
+    assert.deepEqual(tab.ev.want.map(w => [w.prop, w.goal, w.ok]), [['contrast', 'at least 4.5:1', false]], 'the tab did not get the measured target');
+    // Now it is dark enough.
+    paint('#16181d');
+    const hit = json(await call(s, 'POST', '/reload', {})).results.find(p => p.kind === 'fix');
+    assert.equal(hit.result, 'PASS'); assert.equal(hit.targets[0].met, true); assert.ok(parseFloat(hit.targets[0].measured) > 15);
+  } finally { s.p.kill('SIGTERM'); fs.rmSync(d, { recursive: true, force: true }); }
+}, 'browser', true);
+
 (async () => {
   const t0 = Date.now();
   let canBrowse = true;

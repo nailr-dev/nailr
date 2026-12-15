@@ -276,6 +276,7 @@ body.using #paper, body.using .wires { display:none; }
 .pin.old.k-ask, .wash.old.k-ask { --c:var(--ask); }
 .pin.old.broken em { color:#fff; }
 .pin.old.nil em { color:rgba(242,242,242,.5); }
+.pin.old.miss em { color:var(--alarm); }
 /* A round lands: the old page stays under the sweep line, frames are drawn node by node, badges slide in with their verdict. */
 #paper.landing .vel { clip-path:inset(var(--ly, 0px) 0 0 0); }
 /* `.wait` is the same state for a pin below the fold: it lands when it is first scrolled into view. */
@@ -1475,7 +1476,7 @@ function draw(fresh) {
     const sheet = sheets[p.page]; if (!sheet) return;
     const box = spot(p), grp = box && p.state !== 'ok' ? packOf(p) : null, sel = p === current ? ' sel' : '', o = box || p, key = [p.page, o.x, o.y].join();
     let wash = null;
-    const isOld = look.startsWith('old'), verdict = isOld ? verdictOf(p) : '', nil = /^(UN|NO|CH)/.test(verdict) ? ' nil' : '', liveCls = p === livePin ? ' live' : '';
+    const isOld = look.startsWith('old'), verdict = isOld ? verdictOf(p) : '', nil = /^(UN|NO|CH)/.test(verdict) ? ' nil' : verdict === 'FAIL' ? ' miss' : '', liveCls = p === livePin ? ' live' : '';
     const wt = lateLand.has(p) ? ' wait' : '', bare = isOld && (landing || wt);   // not landed yet: frame lines to draw, no result word
     if (box) { wash = el('div', `wash ${look}${wt}${sel}${liveCls}${fresh === p && !still.matches ? ' fresh' : ''}`); wash.innerHTML = CORNERS + (bare ? LINES : ''); place(wash, box); sheet.append(wash); if (liveCls) wash.style.setProperty('--h', wash.offsetHeight + 'px'); }
     const b = el('button', `pin ${look}${wt}${nil}${sel}${liveCls}${flown.has(p) ? ' flown' : ''}${fresh === p && !still.matches ? ' fresh' : ''}`, label);
@@ -1563,7 +1564,36 @@ function controls() {
 }
 
 // Accept pass. Only results that were measured as passed can be accepted in one click: FIXED, ANSWERED, HELD.
-const PASSED = new Set(['FIXED', 'ANSWERED', 'HELD']);
+const PASSED = new Set(['FIXED', 'PASS', 'ANSWERED', 'HELD']);
+// "Done when": a Fix note can say what done looks like in words the page can be measured against ("contrast at least
+// 4.5:1", "padding to 16px"). wantOf reads those targets out of the note, the composer shows them before Send, and the
+// server measures each one on the next round (cleanWant and measure in lib/facts.js accept exactly this shape).
+const WANT_PROPS = [['contrast', 'contrast'], ['font-size', 'font[- ]size|text size|type size'], ['font-weight', 'font[- ]weight|weight'], ['border-radius', 'border[- ]radius|corner radius|radius'],
+  ['padding', 'padding'], ['margin', 'margin'], ['gap', 'gap'], ['width', 'width'], ['height', 'height']];
+const WANT_OPS = [['min', 'at least|no less than|minimum|min|>=|≥'], ['max', 'at most|no more than|maximum|max|<=|≤'], ['is', 'exactly|=|to']];
+const WANT_SAY = { min:'at least', max:'at most', is:'exactly' };
+const wantNum = prop => (prop === 'contrast' ? '(\\d{1,2}(?:\\.\\d{1,2})?)(?::1)?(?![\\d:px%])' : prop === 'font-weight' ? '([1-9]00)(?![\\d.px%])' : '(\\d{1,4}(?:\\.\\d{1,2})?) ?px\\b');
+function wantOf(note) {
+  const t = ' ' + String(note || '').toLowerCase().replace(/\s+/g, ' ') + ' ', out = [];
+  for (const [prop, names] of WANT_PROPS) {
+    const num = wantNum(prop), unit = v => (prop === 'contrast' ? `${+v}:1` : prop === 'font-weight' ? v : `${+v}px`);
+    for (const [op, words] of WANT_OPS) {
+      // "contrast to at least 4.5:1", "at least 4.5:1 contrast", "max width 600px"
+      const m = new RegExp(`[^a-z](?:${names})[^.;\\n]{0,24}?[^a-z=<>≥≤](?:${words}) ?${num}`).exec(t)
+        || new RegExp(`[^a-z=<>≥≤](?:${words}) ?${num} ?(?:of )?(?:${names})[^a-z]`).exec(t)
+        || (op !== 'is' && new RegExp(`[^a-z](?:${words}) (?:${names}) ?(?:of |to |is |: ?)?${num}`).exec(t));
+      if (m) { out.push({ prop, op, value:unit(m[1]) }); break; }   // one target for each property, the firmest wording first
+    }
+  }
+  const hex = /[^a-z](background|colou?r)[^.;\n#]{0,16}?(#(?:[0-9a-f]{6}|[0-9a-f]{3}))(?![0-9a-f])/.exec(t);
+  if (hex) out.push({ prop:/^b/.test(hex[1]) ? 'background' : 'color', op:'is', value:hex[2] });
+  return out.slice(0, 3);
+}
+const wantSay = w => `${w.prop} ${WANT_SAY[w.op]} ${w.value}`;
+// PASS or FAIL for a Fix pin whose targets were all measured (`wanted` in lib/facts.js: keep the two in step).
+const wanted = o => { const w = o.kind === 'fix' ? (o.ev?.want || []) : []; return w.some(x => x.ok === false) ? 'FAIL' : w.length && w.every(x => x.ok === true) ? 'PASS' : ''; };
+// One measured target as a readout and a tag, for the note card and the review view.
+const wantRow = w => `<span>Done when ${esc(w.prop)}:<b>${esc(w.goal)}</b></span>` + (w.ok === true ? `<span class="tag ok">MEASURED ${esc(w.seen)}</span>` : w.ok === false ? `<span class="tag bad">MEASURED ${esc(w.seen || '(none)')}</span>` : '<span class="tag">NOT MEASURED</span>');
 const passedPins = () => old.filter(o => !o.state && PASSED.has(verdictOf(o)) && !lied(o));   // a claim that the page contradicts needs a look
 // Review view. After a round lands, its results wait behind the Review button (Q). The view is its own screen:
 // every result on the left, open first and then decided, so an earlier decision can be opened again and undone.
@@ -1599,7 +1629,7 @@ function rqWipe(o) {
 // One result as `.lang` parts. Every action is plain text; the verdict is one outline tag.
 const rqTag = o => { const v = verdictOf(o);
   return o.state === 'ok' ? '<span class="tag ok">ACCEPTED</span>' : o.state === 're' ? '<span class="tag">RE-PINNED</span>'
-    : `<span class="tag${PASSED.has(v) ? ' ok' : v === 'BROKEN' || v === 'UNCHANGED' ? ' bad' : ''}">${v}</span>`; };
+    : `<span class="tag${PASSED.has(v) ? ' ok' : v === 'BROKEN' || v === 'UNCHANGED' || v === 'FAIL' ? ' bad' : ''}">${v}</span>`; };
 function rqCard(o) {
   const v = verdictOf(o), ev = o.ev || {}, facts = rqFacts(o), pass = PASSED.has(v);
   const none = o.kind === 'keep' ? (v === 'HELD' ? 'The picture here is the same as when you pinned it.' : 'The picture here changed.') : 'No style or text change measured here.';
@@ -1611,6 +1641,7 @@ function rqCard(o) {
   const pair = (k, a, b) => `<span>${esc(k)}:<b>${a ? esc(a) + ' → ' : ''}${esc(b)}</b></span>`;
   return `<div class="card" style="--c:var(--${o.kind})"><div class="top"><span class="bd">${esc(rqLabel(o))}</span><h2 class="t-review">${esc(o.note || 'No note')}</h2>${rqTag(o)}</div>`
     + rqWipe(o)
+    + (o.kind === 'fix' && ev.want?.length ? `<div class="claims">${ev.want.map(w => `<div class="ro">${wantRow(w)}</div>`).join('')}</div>` : '')
     + (facts.length ? `<div class="ro facts">${facts.map(([k, a, b]) => pair(k, a, b)).join('')}</div>` : `<p class="t-body">${none}</p>`)
     + (ev.claims?.length ? `<div class="claims">${ev.claims.map(c => `<div class="ro">${pair(c.prop, c.was, c.now || '(none)')}`
       + (c.ok === true ? '<span class="tag ok">MATCHES</span>' : c.ok === false ? `<span class="tag bad">MEASURED ${esc(c.seenNow || '(none)')}</span>` : '<span class="tag">NOT MEASURED</span>') + '</div>').join('')}</div>` : '')
@@ -1699,7 +1730,7 @@ function acceptAll() {
 }
 
 // The one-word result on an earlier-round badge. It reports what was measured: a reply, changed pixels or text, a held or broken Keep.
-const verdictOf = o => o.state === 'ok' ? 'OK' : o.keepBroken ? 'BROKEN' : o.kind === 'keep' ? (o.visualChanged === false ? 'HELD' : 'CHECK') : o.kind === 'ask' ? (o.reply ? 'ANSWERED' : 'NO REPLY') : (o.unchanged === false || o.visualChanged ? 'FIXED' : 'UNCHANGED');
+const verdictOf = o => o.state === 'ok' ? 'OK' : o.keepBroken ? 'BROKEN' : o.kind === 'keep' ? (o.visualChanged === false ? 'HELD' : 'CHECK') : o.kind === 'ask' ? (o.reply ? 'ANSWERED' : 'NO REPLY') : wanted(o) || (o.unchanged === false || o.visualChanged ? 'FIXED' : 'UNCHANGED');
 const LINES = `<i class="ln t"></i><i class="ln r"></i><i class="ln b"></i><i class="ln l"></i>`;
 function proofOf(o) {
   if (o.keepBroken) return ['alarm', 'Keep broken: this area changed since you pinned it.'];
@@ -1766,6 +1797,7 @@ function renderPop(openAnim = false) {
       <div id="refbox" hidden><img id="refimg" alt="Pasted reference"><span>Reference attached</span><button class="act dim" type="button" data-act="refx">Remove</button></div>
       <textarea id="note" rows="2" aria-label="Note"></textarea>
       <div class="ro">${n ? '<span>Shift+click to add or remove</span>' : '<span>Type<b>/</b>for critiques</span>'}<span>Kind:<b>${mac ? '⌥' : 'Alt+'}1–3</b></span></div>
+      <div class="ro" id="want" title="Measured on the next round: the result reads PASS or FAIL" hidden></div>
     </div>`;
     F.hidden = false;
     F.innerHTML = `<span class="acts"><button class="act dim" type="button" data-act="paste" title="Attach a reference picture">Ref</button><button class="act dim" type="button" data-act="rule" ${p.note.trim() ? '' : 'disabled'}>Save rule</button><button class="act dim" type="button" data-act="remove">Delete</button></span>
@@ -1774,10 +1806,10 @@ function renderPop(openAnim = false) {
   } else {
     // Earlier round: the note, the agent's reply, the evidence as one clean wipe, the measured facts and the checked claims.
     const p = current, [cls, proof] = proofOf(p) || [], v = verdictOf(p), word = v === 'OK' ? 'ACCEPTED' : v;
-    const tone = PASSED.has(v) || v === 'OK' ? ' ok' : v === 'BROKEN' || v === 'UNCHANGED' ? ' bad' : '';
+    const tone = PASSED.has(v) || v === 'OK' ? ' ok' : v === 'BROKEN' || v === 'UNCHANGED' || v === 'FAIL' ? ' bad' : '';
     H.innerHTML = `<span class="bd" style="--c:var(--${p.keepBroken ? 'alarm' : p.kind})">${esc(oldId(p))}</span>${p.element?.tag ? `<span class="t-mono">${esc(p.element.tag.toLowerCase())}</span>` : ''}<span class="tag${tone}">${word}</span>${ctl}`;
-    const facts = rqFacts(p), claims = p.ev?.claims || [];
-    const ro = facts.length || claims.length ? `<div class="ro">${facts.map(([k, a, z]) => `<span>${esc(k)}:<b>${esc(a)} → ${esc(z)}</b></span>`).join('')}`
+    const facts = rqFacts(p), claims = p.ev?.claims || [], want = p.kind === 'fix' ? p.ev?.want || [] : [];
+    const ro = facts.length || claims.length || want.length ? `<div class="ro">${want.map(wantRow).join('')}${facts.map(([k, a, z]) => `<span>${esc(k)}:<b>${esc(a)} → ${esc(z)}</b></span>`).join('')}`
       + claims.map(c => `<span>${esc(c.prop)}:<b>${c.was ? `${esc(c.was)} → ` : ''}${esc(c.now || '(none)')}</b></span>${c.ok === true ? '<span class="tag ok">MATCHES</span>' : c.ok === false ? `<span class="tag bad">MEASURED ${esc(c.seenNow || '(none)')}</span>` : '<span class="tag">NOT MEASURED</span>'}`).join('') + '</div>' : '';
     B.innerHTML = `<p class="t-title p-note">${esc(p.note) || 'No note'}</p>
       <div class="t-body p-reply"><span class="t-mono">Agent<i class="sep"></i>Round ${p.originRound || info.round - 1} → ${info.round}</span><span>${p.reply ? esc(p.reply) : 'No reply from the agent yet.'}</span></div>
@@ -1916,7 +1948,9 @@ function wireComposer(isPin) {
   const rb = $('#refbox');
   if (rb) { rb.hidden = !p?.ref; if (p?.ref) $('#refimg').src = src('/ref/' + p.ref); }
   const fit = () => { ta.style.height = ''; if (ta.scrollHeight > ta.clientHeight) ta.style.height = ta.scrollHeight + 'px'; placePop(true); };
-  fit();
+  // What the next round will measure, said back before Send. Only a Fix note sets targets.
+  const showWant = () => { const w = $('#want'); if (!w) return; const list = p?.kind === 'fix' ? wantOf(p.note) : []; w.hidden = !list.length; w.innerHTML = list.map(x => `<span>Done when:<b>${esc(wantSay(x))}</b></span>`).join(''); };
+  showWant(); fit();
   ta.oninput = e => {
     if (p) {
       p.note = e.target.value; p.fresh = false;
@@ -1925,7 +1959,7 @@ function wireComposer(isPin) {
     } else {
       overall = e.target.value;
     }
-    changed(); fit(); slash(); controls();
+    changed(); showWant(); fit(); slash(); controls();
   };
   ta.onkeydown = e => {
     if (p && e.altKey && ['1', '2', '3'].includes(e.key)) {
@@ -1978,7 +2012,7 @@ addEventListener('paste', e => {
 });
 
 let timer;
-const plain = () => pins.map(({ page, kind, note, x, y, w, h, from, ref, extra }) => ({ page, kind, note, x, y, w, h, from, ref: ref || null, extra: extra?.length ? extra : undefined }));
+const plain = () => pins.map(({ page, kind, note, x, y, w, h, from, ref, extra }) => { const want = kind === 'fix' ? wantOf(note) : []; return { page, kind, note, x, y, w, h, from, ref: ref || null, extra: extra?.length ? extra : undefined, want: want.length ? want : undefined }; });
 const ghosts = () => Object.fromEntries(old.filter(o => o.state).map(o => [o.n, o.state]));
 let draftDue = false;   // a change waits in the 300ms timer; pagehide sends it so a reload right after an edit keeps it
 function changed() {
