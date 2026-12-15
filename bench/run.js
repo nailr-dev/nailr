@@ -186,7 +186,7 @@ test('pin.js server: earned freedom: the rules file sets the room in notes.md, t
     rules(20);     // rules saved after Send do not change how the sent round is read
     assert.equal(json(await call(s, 'POST', '/reload', {})).room.level, 2);
     assert.equal(json(await call(s, 'GET', '/info')).lastRoom, 2);
-  } finally { s.p.kill('SIGTERM'); fs.rmSync(d, { recursive: true, force: true }); }
+  } finally { s.p.kill('SIGTERM'); fs.rmSync(d, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); }
 }, 'browser', true);
 test('drift: the tab tags a change with the pin it came with and no longer calls it a violation', () => {
   const ui = fs.readFileSync(path.join(__dirname, '..', 'ui.html'), 'utf8');
@@ -537,7 +537,7 @@ test('pin.js server: security, /info, /ref, /rule, /save, then Round 2 with ledg
     const pj = JSON.parse(fs.readFileSync(path.join(path.dirname(saved.path), 'pins.json'), 'utf8'));
     assert.deepEqual(pj.carried.map(c => [c.id, c.status]), [['r1-p1', 'accepted'], ['r1-p2', 'locked']]);
     assert.match(fs.readFileSync(saved.path, 'utf8'), /Standing KEEP pins[\s\S]*WARNING/);
-  } finally { s2.p.kill(); fs.rmSync(d, { recursive: true, force: true }); }
+  } finally { s2.p.kill(); fs.rmSync(d, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); }
 }, 'browser', true);
 
 test('pin -: rejects empty or blank piped input without touching the clipboard', () => {
