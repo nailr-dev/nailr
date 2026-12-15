@@ -218,6 +218,11 @@ body.using #paper, body.using .wires { display:none; }
 .wash.sel { background:color-mix(in srgb, var(--c) 12%, transparent); box-shadow:inset 0 0 0 1.25px var(--c); }
 .wash.old { --c:var(--cyan); background:color-mix(in srgb, var(--cyan) 5%, transparent); box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--cyan) 32%, transparent); }
 .wash.old.sel { background:color-mix(in srgb, var(--cyan) 10%, transparent); box-shadow:inset 0 0 0 1.25px var(--cyan); }
+/* A landed round shows the new page clean. An earlier pin's frame is drawn as the round lands, then rests hidden
+   beside its result badge: hover the badge or open the pin and the frame is back. A broken KEEP never hides. */
+.wash.old:not(.sel):not(.broken):not(.live):not(.asks):not(.wait) { opacity:0; }
+.wash.old.rest:not(.sel):not(.broken):not(.live):not(.asks):not(.wait):not(.lit) { animation:wash-rest 700ms var(--ease) both; }
+@keyframes wash-rest { from { opacity:1; } }
 .wash.broken, .wash.old.broken, .wash.old.broken.sel { --c:var(--alarm); background:color-mix(in srgb, var(--alarm) 10%, transparent); box-shadow:inset 0 0 0 1.25px var(--alarm); }
 .wash.ok { opacity:.28; }
 .wash.extra { opacity:.52; }
@@ -866,7 +871,7 @@ body.rq-on .pin-reply { display:none; }        /* the review queue shows the rep
     <p id="status" class="lang" role="status"></p>
     <div id="bar-r">
       <button class="cell" id="t-broken" title="Jump to broken Keep" hidden><i class="sq"></i><span id="broken-lab">1 Keep broken</span></button>
-      <button class="cell" id="t-radar" type="button" style="--c:var(--drift)" aria-pressed="false" title="Unrequested changes since last round (D / R)" hidden><i class="sq"></i>Drift</button>
+      <button class="cell" id="t-radar" type="button" style="--c:var(--drift)" aria-pressed="false" title="Changes outside the pins since last round (D / R)" hidden><i class="sq"></i>Drift</button>
       <button class="cell" id="t-lint" type="button" style="--c:var(--checks)" aria-pressed="false" title="Automatic UI checks (C / L)" hidden><i class="sq"></i>Checks</button>
       <button class="cell" id="t-wipe" type="button" style="--c:var(--cyan)" aria-pressed="false" title="Compare against last round (W · Hold Space to blink · X for diff)" hidden><i class="sq"></i>Wipe</button>
       <button class="cell" id="t-review" type="button" style="--c:var(--keep)" aria-expanded="false" title="Results to review (Q)" hidden><i class="sq"></i>Review <b id="rv-count">00</b></button>
@@ -992,7 +997,7 @@ const token = v => getComputedStyle(document.documentElement).getPropertyValue(v
 const keep = { get:k => { try { return localStorage.getItem('pq.' + k); } catch { return null; } }, set:(k, v) => { try { localStorage.setItem('pq.' + k, v); } catch {} } };
 const WHAT = { fix:'Fix', ask:'Explain', keep:'Keep' };
 const HINT = { fix:'What is wrong here?', ask:'What should the agent explain?', keep:'What should stay as it is?' };
-const RADAR = { style:'Restyled', text:'New text', moved:'Moved' };
+const RADAR = { style:'Restyled', text:'New text', moved:'Moved', deleted:'Removed' };
 const two = n => String(n).padStart(2, '0');
 const oldId = o => `R${o.originRound || (info.round - 1)}·${o.origN ?? o.n}`;
 const ARROW = `<svg width="9" height="9" viewBox="0 0 9 9" aria-hidden="true"><path d="M1.5 7.5l6-6M2.75 1.5H7.5v4.75" fill="none" stroke="currentColor" stroke-width="1.35"/></svg>`;
@@ -1010,13 +1015,15 @@ let livePin = null, landing = false, landMsg = '', agentAsk = null, askShown = '
 const flown = new Set();
 // Earlier pins the landing sweep did not reach (below the fold). Each one lands when it is first scrolled into view.
 const lateLand = new Set(), lateOf = new WeakMap();
+const restAt = new Map(), REST_MS = 700;     // pin -> when its frame began to fade to rest after landing
+const toRest = ps => { const t = performance.now(); ps.forEach(p => restAt.set(p, t)); setTimeout(() => ps.forEach(p => restAt.get(p) === t && restAt.delete(p)), REST_MS + 50); };
 const lateSeen = new IntersectionObserver(es => es.forEach(e => {
   const p = lateOf.get(e.target); if (!e.isIntersecting || !p || !lateLand.has(p) || e.target.classList.contains('hit')) return;
   const em = e.target.querySelector('em'), v = verdictOf(p), t0 = performance.now();
   p.wash?.classList.add('hit'); e.target.classList.add('hit');
   const type = now => { const k = Math.min(1, Math.max(0, (now - t0 - 520) / 350)); if (em?.isConnected) em.textContent = v.slice(0, Math.round(k * v.length)); if (k < 1 && lateLand.has(p)) requestAnimationFrame(type); };
   requestAnimationFrame(type);
-  setTimeout(() => { lateLand.delete(p); draw(); }, 1500);
+  setTimeout(() => { lateLand.delete(p); toRest([p]); draw(); }, 1500);
 }), { threshold:.6 });
 const storeJson = {
   get(k, fb) { try { const v = localStorage.getItem('pq.' + k); return v ? JSON.parse(v) : fb; } catch { return fb; } },
@@ -1458,39 +1465,47 @@ function coverOf(page, box, x, y, w, h, W, H, andBox) {
   return sum;
 }
 // A badge never covers the element under review. Around the box there are six spots. It takes the one that covers the least
-// of the other elements: a result badge tries above the corner first, a new pin the left side.
-function badgeSpot(page, box, sw, sheet, result) {
+// of the other elements and of the badges already laid: a result badge tries above the corner first, a new pin the left side.
+function badgeSpot(page, box, sw, sheet, result, laid = []) {
   const W = sheet.clientWidth || 760, H = sheet.clientHeight || 1000, bx = box.x * W, by = box.y * H, bw = box.w * W, bh = box.h * H;
   const spots = [
     { ax:0, ay:0, ml:-sw - 7, mt:-10.5 }, { ax:0, ay:0, ml:0, mt:-26 }, { ax:0, ay:1, ml:0, mt:5 },
     { ax:1, ay:0, ml:-sw, mt:-26 }, { ax:1, ay:0, ml:7, mt:-10.5 }, { ax:1, ay:1, ml:-sw, mt:5 },
   ];
   let best = spots[1], least = Infinity;
-  for (const i of result ? [1, 0, 2, 3, 4, 5] : [0, 1, 2, 3, 4, 5]) { const sp = spots[i], c = coverOf(page, box, bx + bw * sp.ax + sp.ml, by + bh * sp.ay + sp.mt, sw, 21, W, H); if (c < least) { least = c; best = sp; } }
+  for (const i of result ? [1, 0, 2, 3, 4, 5] : [0, 1, 2, 3, 4, 5]) { const sp = spots[i], x = bx + bw * sp.ax + sp.ml, y = by + bh * sp.ay + sp.mt;
+    // Another badge already there counts far more than page content: two result words must never sit on each other.
+    const c = coverOf(page, box, x, y, sw, 21, W, H) + laid.reduce((a, r) => a + Math.max(0, Math.min(x + sw, r[0] + r[2]) - Math.max(x, r[0])) * Math.max(0, Math.min(y + 21, r[1] + r[3]) - Math.max(y, r[1])), 0) * 50;
+    if (c < least) { least = c; best = sp; } }
   return best;
 }
 function draw(fresh) {
   document.querySelectorAll('.wash,.pin,.pin-sub').forEach(n => n.remove());
-  const taken = {}, rightAligned = {};
+  const taken = {}, rightAligned = {}, badges = {}, spotOf = {};     // badges: the badge rectangles already laid on each page, in sheet pixels. spotOf: pins on one spot share one side
   const put = (p, label, look, text) => {
     const sheet = sheets[p.page]; if (!sheet) return;
     const box = spot(p), grp = box && p.state !== 'ok' ? packOf(p) : null, sel = p === current ? ' sel' : '', o = box || p, key = [p.page, o.x, o.y].join();
     let wash = null;
     const isOld = look.startsWith('old'), verdict = isOld ? verdictOf(p) : '', nil = /^(UN|NO|CH)/.test(verdict) ? ' nil' : verdict === 'FAIL' ? ' miss' : '', liveCls = p === livePin ? ' live' : '';
     const wt = lateLand.has(p) ? ' wait' : '', bare = isOld && (landing || wt);   // not landed yet: frame lines to draw, no result word
-    if (box) { wash = el('div', `wash ${look}${wt}${sel}${liveCls}${fresh === p && !still.matches ? ' fresh' : ''}`); wash.innerHTML = CORNERS + (bare ? LINES : ''); place(wash, box); sheet.append(wash); if (liveCls) wash.style.setProperty('--h', wash.offsetHeight + 'px'); }
+    const since = isOld && restAt.has(p) ? performance.now() - restAt.get(p) : -1;
+    if (box) { wash = el('div', `wash ${look}${wt}${sel}${liveCls}${since >= 0 && since < REST_MS ? ' rest' : ''}${fresh === p && !still.matches ? ' fresh' : ''}`); wash.innerHTML = CORNERS + (bare ? LINES : ''); place(wash, box); sheet.append(wash);
+      if (since >= 0 && since < REST_MS) wash.style.animationDelay = -Math.round(since) + 'ms'; if (liveCls) wash.style.setProperty('--h', wash.offsetHeight + 'px'); }
     const b = el('button', `pin ${look}${wt}${nil}${sel}${liveCls}${flown.has(p) ? ' flown' : ''}${fresh === p && !still.matches ? ' fresh' : ''}`, label);
     if (isOld) b.innerHTML = `${esc(label)}<em>${bare ? '' : verdict}</em>`;
     if (wt) { lateOf.set(b, p); lateSeen.observe(b); }
     b.style.left = pct(o.x); b.style.top = pct(o.y); b.setAttribute('aria-label', text);
     b.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') setPeek(p); });
     b.addEventListener('pointerleave', () => setPeek(null));
+    if (isOld) { b.addEventListener('focus', () => { if (b.matches(':focus-visible')) setPeek(p); }); b.addEventListener('blur', () => { if (peek === p) setPeek(null); }); }   // keyboard: the frame shows for the badge in focus
     const off = taken[key] || 0, sw = isOld ? Math.round((label.length + verdict.length) * 6.9 + 20) : label.length > 3 ? 48 : label.length > 2 ? 42 : 26;
     taken[key] = off + sw + 6;
     if (p.state === 'ok') { if (box) { b.style.left = pct(box.x); b.style.top = pct(box.y); } }   // accepted: one square on the corner of its element
     else if (box) {
       // A badge never covers the element under review, and it takes the first spot that covers no other element.
-      const at = grp || box, sp = badgeSpot(p.page, at, sw, sheet, isOld);     // a packed group: the badge goes outside the whole group
+      const at = grp || box, laid = badges[p.page] ||= [], sp = spotOf[key] ||= badgeSpot(p.page, at, sw, sheet, isOld, laid);     // a packed group: the badge goes outside the whole group
+      const SW = sheet.clientWidth || 760, SH = sheet.clientHeight || 1000;
+      laid.push([at.x * SW + at.w * SW * sp.ax + sp.ml + (sp.ml < 0 ? -off : off), at.y * SH + at.h * SH * sp.ay + sp.mt, sw, 21]);
       b.style.left = pct(at.x + at.w * sp.ax); b.style.top = pct(at.y + at.h * sp.ay); b.style.marginLeft = sp.ml + (sp.ml < 0 ? -off : off) + 'px'; b.style.marginTop = sp.mt + 'px';
       if (sp.ml < 0) (rightAligned[key + sp.ax + sp.ay + sp.mt] ||= []).push({ b, sw, r: sp.ml + sw });
     } else b.style.marginLeft = -(sw / 2) + off + 'px';
@@ -2821,7 +2836,7 @@ function landRound() {
   const chips = [];
   const finish = () => {
     items.forEach(it => { if (!it.at) lateLand.add(it.o); });
-    landing = false; paper.classList.remove('landing'); sheets.forEach(s => s.querySelector('.vel')?.style.removeProperty('--ly'));
+    landing = false; paper.classList.remove('landing'); toRest(old.filter(o => !lateLand.has(o))); sheets.forEach(s => s.querySelector('.vel')?.style.removeProperty('--ly'));
     rd.classList.remove('roll'); rd.textContent = `R${info.round}`; draw();
     const tally = {}; items.forEach(it => tally[it.v] = (tally[it.v] || 0) + 1);   // every pin counts, seen or not
     const words = Object.entries(tally).map(([v, n]) => `${n} ${v.toLowerCase()}`).join(', ');
@@ -3507,8 +3522,10 @@ const Demo = (() => {
     n.append(btn); s.append(n);
   };
   (info.unrequested || []).forEach(u => {
-    const lab = RADAR[u.kind] || u.kind;
-    mk(u, 'radar', lab, 'Changed without a note asking for it', `Unrequested change (${lab}): revert this unless intentional.`);
+    // A fix may change what sits around its pin. `near` names the last-round Fix pin this change sits beside: it came with that pin.
+    const lab = RADAR[u.kind] || u.kind, by = u.near != null && (info.last?.pins || []).find(o => o.n === u.near), id = by ? oldId(by) : '';
+    mk(u, 'radar', id ? `${lab} · with ${id}` : lab, id ? `Came with ${id}: look it over` : 'Away from every pin: look it over',
+      `Put this back the way it was (${lab.toLowerCase()}, ${id ? `it changed along with ${id}` : 'no note asked for it'}).`);
   });
   (info.lint || []).forEach(l => {
     const note = l.fix ? `${l.detail} ${l.fix}` : (l.detail || `Fix ${l.rule} issue here.`);

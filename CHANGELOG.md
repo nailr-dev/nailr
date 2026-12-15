@@ -5,6 +5,10 @@
 ### Added
 - **Done when.** A Fix note can say what done looks like in words the page can be measured against (`contrast at least 4.5:1`, `padding to 16px`). The note card reads the target back before Send, `notes.md` tells the agent, and the next round reads `PASS` or `FAIL` with the measured value in the tab, the review view, the review file, `pin_reload` and `--reload --json`. Before this, any change under a pin read `FIXED`, also one that missed what the note asked for. A pin with no target is judged as before.
 
+### Changed
+- **A landed round shows the new page clean.** The frames of last round's pins are drawn as the round lands, then fade and rest hidden. Only the small result badges stay. Point at a badge, move keyboard focus to it or open its pin, and that pin's frame is back. A broken Keep keeps its red frame. Result badges no longer sit on top of each other.
+- **A fix may change what sits around its pin.** `notes.md` now tells the agent so, and asks it to name those changes in the pin's reply. Drift no longer treats each of them as a mistake: a change within 120px of a last-round Fix pin is tagged with that pin ("New text · with R1·3"), and `pin_reload` tells the agent "beside pin 3" or "away from every FIX pin". The one-click note on a drift tag asks for the change to be put back. Keep pins are as strict as before.
+
 ## 1.1.1: first npm release, as `@nailr/cli`
 
 ### Changed

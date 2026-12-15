@@ -133,6 +133,41 @@ test('settleLedger: statuses from the reviewer and re-anchored where the pin sit
 });
 
 // ---------- unrequested-change radar ----------
+test('drift: a change beside a last-round FIX pin carries that pin\'s number; one far from every FIX pin, or beside a KEEP, does not', () => {
+  const rows = (extra = [], css = 'b') => [page([box('Title', 0.1, 0.05, 0.3, 0.04, { tag: 'h1', cssHash: 'h' }), box('Price list', 0.1, 0.2, 0.6, 0.04, { tag: 'p', cssHash: 'p' }), ...extra,
+    box('Footer', 0.1, 0.9, 0.3, 0.04, { tag: 'p', cssHash: css })])];
+  const prev = D.boxesForRound(rows());
+  const cur = rows([box('A line the fix added', 0.1, 0.26, 0.6, 0.04, { tag: 'p', cssHash: 'p' })], 'RESTYLED');     // 20px under the pinned row; the footer is 660px away
+  const fix = { n: 3, page: 0, kind: 'fix', x: 0.1, y: 0.2, w: 0.6, h: 0.04 };
+  assert.deepEqual(D.unrequestedChanges(prev, cur, [fix]).map(o => [o.kind, o.near]), [['text', 3], ['style', undefined]]);
+  assert.deepEqual(D.unrequestedChanges(prev, cur, [{ ...fix, kind: 'keep' }]).map(o => [o.kind, o.near]), [['text', undefined], ['style', undefined]]);   // a KEEP gives no room
+  // Two FIX pins: the change goes with the nearer one.
+  assert.equal(D.unrequestedChanges(prev, cur, [{ ...fix, n: 1, y: 0.05, w: 0.3 }, { ...fix, n: 2 }])[0].near, 2);
+  // A deleted row beside a FIX pin is named too.
+  const gone = D.unrequestedChanges(D.boxesForRound(cur), rows([], 'RESTYLED'), [fix]);
+  assert.deepEqual(gone.map(o => [o.kind, o.near]), [['deleted', 3]]);
+  // The agent is told which pin, by its label.
+  const r = X.roundResults([{ n: 3, label: '3', kind: 'fix', unchanged: false }], D.unrequestedChanges(prev, cur, [fix]));
+  assert.deepEqual(r.drift.items.map(d => [d.kind, d.beside]), [['text', '3'], ['style', undefined]]);
+});
+test('drift: the notes tell the agent a fix may change what sits around its pin, and to say so in its reply', () => {
+  const md = F.formatNotesMd({ title: 'app', round: 1, overall: '', pins: [{ n: 1, kind: 'fix', note: 'Put the prices in a box' }], repliesPath: 'r.json', again: 'x' });
+  assert.match(md, /A FIX may change what sits around its pin when the note needs it/);
+  assert.match(md, /Say what else you changed in that pin's reply/);
+  assert.match(md, /KEEP AS IS = leave it untouched/);     // Keep stays strict
+  assert.ok(md.indexOf('A FIX may change') < md.indexOf('## Pin 1'), 'the rule must come before the pins');
+});
+test('drift: the tab tags a change with the pin it came with and no longer calls it a violation', () => {
+  const ui = fs.readFileSync(path.join(__dirname, '..', 'ui.html'), 'utf8');
+  assert.match(ui, /\$\{lab\} · with \$\{id\}/);
+  assert.ok(ui.includes('(info.last?.pins || []).find(o => o.n === u.near)'), 'the tags are built before `old` is filled, so the pin must be looked up in info.last');
+  assert.ok(!/revert this unless intentional|Changed without a note asking for it|Unrequested changes since last round/.test(ui), 'the old wording treats every change outside a pin as a mistake');
+});
+test('round view: an earlier pin\'s frame rests hidden; selected, live, asking and broken-Keep frames do not', () => {
+  const ui = fs.readFileSync(path.join(__dirname, '..', 'ui.html'), 'utf8');
+  assert.ok(ui.includes('.wash.old:not(.sel):not(.broken):not(.live):not(.asks):not(.wait) { opacity:0; }'), 'the resting rule is missing or lets a state through');
+  assert.ok(ui.includes('function badgeSpot(page, box, sw, sheet, result, laid = [])'), 'badges no longer keep off each other');
+});
 test('unrequestedChanges: flags restyle and text edits, ignores a cascade below an insert, skips FIX-covered boxes', () => {
   const prevPages = [page([box('Title', 0.1, 0.05, 0.3, 0.04, { tag: 'h1', cssHash: 'h' }), box('Para one', 0.1, 0.2, 0.6, 0.04, { tag: 'p', cssHash: 'p' }),
     box('Para two', 0.1, 0.3, 0.6, 0.04, { tag: 'p', cssHash: 'p' }), box('Save', 0.1, 0.5, 0.1, 0.04, { tag: 'button', cssHash: 'b' }), box('Fixed me', 0.1, 0.7, 0.3, 0.04, { tag: 'p', cssHash: 'p' })])];
@@ -1049,7 +1084,7 @@ test('nailr mcp end to end: open, wait for Send, notes carry runtime errors + so
     assert.match(reload.text, /Round 2 is in the reviewer's tab/);
     assert.match(reload.text, /Pin 1 \(fix\): FIXED\n  Claim not met: color was claimed as #ff0000, the page measures #111111/);
     assert.match(reload.text, /Pin 2 \(ask\): ANSWERED/); assert.match(reload.text, /Pin 3 \(fix\): UNCHANGED: nothing measurable changed/);
-    assert.match(reload.text, /Drift: 1 change outside the pinned spots \(1 deleted\):\n  deleted <button>\nKeep a change that a pin needed\./, 'the deleted button is drift, and the agent is told which element');
+    assert.match(reload.text, /Drift: 1 change outside the pinned spots \(1 deleted\):\n  deleted <button> \(beside pin 3\)\nA change beside a FIX pin may stay when that pin's note needed it/, 'the deleted button is drift, and the agent is told which element and which pin it sits beside: ' + reload.text);
     assert.match(reload.text, /Runtime errors on the new page: none\./); assert.match(reload.text, /replies\.json has no reply for pin 3/);
     assert.deepEqual(r.counts, { FIXED: 1, ANSWERED: 1, UNCHANGED: 1 }); assert.equal(r.drift.kinds.deleted, 1);
     assert.equal(JSON.parse((await c.tool('pin_notes', { target })).text.split('\n---\n').at(-1)).status, 'already answered (replies.json exists)');

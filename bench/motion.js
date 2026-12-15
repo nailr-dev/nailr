@@ -364,6 +364,15 @@ const settled = pg => pg.waitForFunction(() => !document.querySelector('#status 
       assert.ok(g.badges.includes('R1·1FIXED'), 'the edited paragraph must read FIXED: ' + g.badges.join(', '));
       assert.ok(!g.over, 'a result badge covers a pinned element');
       assert.match(g.status, /Round 2/);
+      // Clean page: once landed, the frames fade and rest hidden. The badge under the pointer brings its own frame back, and only that one.
+      await sleep(950);
+      const rest = await pg.evaluate(() => [...document.querySelectorAll('.wash.old:not(.sel)')].map(w => getComputedStyle(w).opacity));
+      assert.ok(rest.length >= 2 && rest.every(o => +o === 0), 'frames stay drawn over the landed page: ' + rest.join(' '));
+      const at = await pg.$eval('.pin.old:not(.sel)', n => { const r = n.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+      await pg.mouse.move(at.x, at.y); await sleep(150);
+      const shown = await pg.evaluate(() => [...document.querySelectorAll('.wash.old:not(.sel)')].filter(w => +getComputedStyle(w).opacity === 1).length);
+      assert.equal(shown, 1, `pointing at one result badge showed ${shown} frames, expected 1`);
+      await pg.mouse.move(4, 4); await sleep(150); await shot(pg, 'landed-clean');
       return g.badges.join(' ');
     });
     await check(`Frame budget · no long task over ${BUDGET}ms during Send, Working and Round lands`, async () => {
