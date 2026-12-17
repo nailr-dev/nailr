@@ -1607,9 +1607,11 @@ function wantOf(note) {
     }
   }
   // A colour target is the hex the note asks for: the one after "to", "use", "make it", "into" or an arrow, else the last
-  // one in that sentence. The first hex is often the colour the element has now ("from #888 to #222").
-  const cm = /[^a-z](background|colou?r)([^.;\n]{0,48})/.exec(t), HEX = '#(?:[0-9a-f]{6}|[0-9a-f]{3})(?![0-9a-f])';
-  const hex = cm && (new RegExp(`(?:\\bto|\\buse|\\bmake(?: it)?|\\binto|→|->) ?(${HEX})`).exec(cm[2])?.[1] || cm[2].match(new RegExp(HEX, 'g'))?.pop());
+  // one in that sentence. The first hex is often the colour the element has now ("from #888 to #222"). A colour the note
+  // turns down ("not #888", "instead of #888") or only sits on ("on a #fff background") is never the target.
+  const cm = /[^a-z](background|colou?r)([^.;\n]{0,48}[0-9a-f]*)/.exec(t), HEX = '#(?:[0-9a-f]{6}|[0-9a-f]{3})(?![0-9a-f])';
+  const said = cm && cm[2].replace(new RegExp(`(?:\\b(?:not|never|no|from|instead of|rather than|on|against)|n['’]t)(?: (?:be|use|a|an|the))* ?${HEX}`, 'g'), ' ');
+  const hex = cm && (new RegExp(`(?:\\bto|\\buse|\\bmake(?: it)?|\\binto|→|->) ?(${HEX})`).exec(said)?.[1] || said.match(new RegExp(HEX, 'g'))?.pop());
   if (hex) out.push({ prop:/^b/.test(cm[1]) ? 'background' : 'color', op:'is', value:hex });
   return out.slice(0, 3);
 }
@@ -2967,14 +2969,16 @@ const SignalStrip = (() => {
 const HARNESSES = [['claude', 'Claude Code', 'claude -p'], ['codex', 'Codex', 'codex exec'], ['gemini', 'Gemini CLI', 'gemini -p'], ['manual', 'Manual', 'copy the path']];
 let agentOpen = false, agentCfg = null, rulesInfo = { path:'DESIGN.md', list:[] }, ruleEdit = -1;
 // A rule that takes the file past a level opens more room: say so once, at the moment it happens.
-function roomNote() { const lv = roomOf(rulesInfo.list.length); if (roomSeen && lv > roomSeen) notice(`More room for the agent: ${ROOM[lv - 1][1].toLowerCase()}. ${ROOM[lv - 1][2]}`); roomSeen = lv; }
+// Only rules saved through Nailr count (the server keeps the record). Demo Mode has no server, and there every rule is the visitor's own.
+const savedRules = () => rulesInfo.saved ?? rulesInfo.list.length;
+function roomNote() { const lv = roomOf(savedRules()); if (roomSeen && lv > roomSeen) notice(`More room for the agent: ${ROOM[lv - 1][1].toLowerCase()}. ${ROOM[lv - 1][2]}`); roomSeen = lv; }
 // A rule saved from a pin (the /rule answer): count it, so the room keeps up without a reload.
-function ruleSaved(r) { if (!r?.added || !r.line) return; rulesInfo.list = [...rulesInfo.list, String(r.line).replace(/^- /, '')]; roomNote(); if (agentOpen) renderAgent(); }
+function ruleSaved(r) { if (!r?.line) return; if (r.saved != null) rulesInfo.saved = r.saved; if (r.added) rulesInfo.list = [...rulesInfo.list, String(r.line).replace(/^- /, '')]; roomNote(); if (agentOpen) renderAgent(); }
 const autoOn = () => !!(agentCfg?.auto && agentCfg.can && agentCfg.harness !== 'manual' && agentCfg.found?.[agentCfg.harness]);
 function agentInit() {
   agentCfg = info.agent || { harness:'manual', auto:false, model:{}, effort:{}, found:{ claude:true, codex:true, gemini:false }, can:true, preview:'', efforts:{ claude:['low', 'medium', 'high'], codex:['low', 'medium', 'high'], gemini:[] }, ...storeJson.get('agent', {}) };
   rulesInfo = info.rules || { path:'DESIGN.md', list:storeJson.get('rules', []) };
-  roomSeen = roomOf(rulesInfo.list.length);
+  roomSeen = roomOf(savedRules());
   $('#ag-opts').insertAdjacentHTML('beforeend', HARNESSES.map(([id, nm, cmd]) => `<button class="ag-opt" type="button" role="radio" data-h="${id}"><i class="sq"></i>${nm}<span class="t-mono">${cmd}</span><span class="tag"></span></button>`).join(''));
   $('#ag-opts').onclick = e => { const o = e.target.closest('.ag-opt'); if (o && !o.disabled && o.dataset.h !== agentCfg.harness) saveAgent({ harness:o.dataset.h }, true); };
   $('#ag-auto').onclick = () => saveAgent({ auto:!agentCfg.auto });
@@ -3031,10 +3035,10 @@ function renderAgent(moved) {
   $('#ag-note').textContent = manual ? 'Send saves the notes and copies the path. You paste it into your agent.' : !a.can ? 'Run pin with --stay to let Send start the agent.' : on ? 'Send runs this command on your machine. It can edit files in this folder. The tab shows its steps.' : 'Off: Send saves the notes. The agent that opened this tab picks them up.';
   $('#ag-tag').textContent = demo ? 'DEMO' : sent && waiting ? 'WORKING' : on ? 'AUTO-START' : waiting ? 'WAITING' : 'MANUAL'; $('#ag-tag').className = 'tag' + (on || (sent && waiting) ? ' live' : '');
   $('#ag-rpath').innerHTML = dots(`${rulesInfo.path} · ${rulesInfo.list.length}`);
-  const lv = roomOf(rulesInfo.list.length), nx = ROOM[lv];
+  const lv = roomOf(savedRules()), nx = ROOM[lv];
   $('#ag-roomlv').textContent = `Level ${lv} of ${ROOM.length}`;
-  $('#ag-room').innerHTML = `<span>Now:<b>${ROOM[lv - 1][1].toUpperCase()}</b></span>` + (nx ? `<span>Next:<b>${nx[1].toUpperCase()}</b></span><span>Rules to go:<b>${nx[0] - rulesInfo.list.length}</b></span>` : '');
-  $('#ag-roomsay').textContent = ROOM[lv - 1][2];
+  $('#ag-room').innerHTML = `<span>Now:<b>${ROOM[lv - 1][1].toUpperCase()}</b></span>` + (nx ? `<span>Next:<b>${nx[1].toUpperCase()}</b></span><span>Rules to go:<b>${nx[0] - savedRules()}</b></span>` : '');
+  $('#ag-roomsay').textContent = ROOM[lv - 1][2] + (savedRules() < rulesInfo.list.length ? ' Only rules saved in Nailr count here.' : '');
   $('#ag-rules').innerHTML = rulesInfo.list.map((r, i) => `<div class="ag-rule" data-i="${i}"><i class="sq"></i>${i === ruleEdit ? `<input id="ag-redit" class="in" value="${esc(r)}" maxlength="400" aria-label="Edit rule">` : `<button type="button" class="tx" title="${esc(r)}">${esc(r.replace(/\*\*/g, ''))}</button>`}<button type="button" class="rm" aria-label="Remove rule">×</button></div>`).join('')
     || `<p class="ag-note" style="margin:0 8px">No rules yet. A rule goes into every round's notes for the agent.</p>`;
   const ed = $('#ag-redit');
@@ -3559,7 +3563,7 @@ const Demo = (() => {
     };
     n.append(btn); s.append(n);
   };
-  const sentAt = info.lastRoom || roomOf((info.rules?.list || storeJson.get('rules', [])).length);     // the room last round was sent with
+  const sentAt = info.lastRoom || roomOf(info.rules?.saved ?? storeJson.get('rules', []).length);     // the room last round was sent with
   (info.unrequested || []).forEach(u => {
     // A fix may change what sits around its pin. `near` names the last-round Fix pin this change sits beside: it came with that pin.
     const lab = RADAR[u.kind] || u.kind, by = u.near != null && (info.last?.pins || []).find(o => o.n === u.near), id = by ? oldId(by) : '';

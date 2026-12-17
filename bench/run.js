@@ -151,7 +151,7 @@ test('drift: a change beside a last-round FIX pin carries that pin\'s number; on
   assert.deepEqual(r.drift.items.map(d => [d.kind, d.beside]), [['text', '3'], ['style', undefined]]);
 });
 test('drift: the notes tell the agent a fix may change what sits around its pin, and to say so in its reply', () => {
-  const md = F.formatNotesMd({ title: 'app', round: 1, overall: '', pins: [{ n: 1, kind: 'fix', note: 'Put the prices in a box' }], repliesPath: 'r.json', again: 'x', rulesPath: 'DESIGN.md', rulesCount: 5 });
+  const md = F.formatNotesMd({ title: 'app', round: 1, overall: '', pins: [{ n: 1, kind: 'fix', note: 'Put the prices in a box' }], repliesPath: 'r.json', again: 'x', rulesPath: 'DESIGN.md', rulesCount: 5, rulesSaved: 5 });
   assert.match(md, /A FIX may change what sits around its pin when the note needs it/);
   assert.match(md, /Say what else you changed in that pin's reply/);
   assert.match(md, /KEEP AS IS = leave it untouched/);     // Keep stays strict
@@ -161,7 +161,7 @@ test('earned freedom: the agent\'s room grows with the rules file, and the notes
   assert.deepEqual([0, 4, 5, 14, 15, 400].map(n => F.freedom(n).level), [1, 1, 2, 2, 3, 3]);
   assert.deepEqual(F.freedom(2).next, { name: 'Around the pin', at: 5, more: 3 }); assert.deepEqual(F.freedom(5).next, { name: 'Free hand', at: 15, more: 10 }); assert.equal(F.freedom(15).next, null);
   assert.equal(F.freedom(undefined).level, 1); assert.equal(F.freedom(-3).level, 1); assert.equal(F.freedom('7').level, 2);
-  const notes = n => F.formatNotesMd({ title: 'app', round: 1, overall: '', pins: [{ n: 1, kind: 'fix', note: 'Put the prices in a box' }], repliesPath: 'r.json', again: 'x', rulesPath: 'DESIGN.md', rulesCount: n });
+  const notes = n => F.formatNotesMd({ title: 'app', round: 1, overall: '', pins: [{ n: 1, kind: 'fix', note: 'Put the prices in a box' }], repliesPath: 'r.json', again: 'x', rulesPath: 'DESIGN.md', rulesCount: 20, rulesSaved: n });
   assert.match(notes(0), /A FIX changes only what its pin points at\. Leave everything else as it is\./); assert.ok(!/may change what sits around/.test(notes(0)), 'no rules yet: the agent has not earned room around a pin');
   assert.match(notes(5), /A FIX may change what sits around its pin when the note needs it/); assert.ok(!/other parts of the page/.test(notes(5)));
   assert.match(notes(15), /You may also change other parts of the page where one of the reviewer's standing rules calls for it/); assert.match(notes(15), /KEEP AS IS spots stay untouched/);
@@ -172,21 +172,34 @@ test('earned freedom: the agent\'s room grows with the rules file, and the notes
   assert.deepEqual(ROOM.map(r => [r[0], r[1]]), F.FREEDOM.map(f => [f.at, f.name]));
   assert.ok(ui.includes('id="ag-room"') && ui.includes('Rules to go:'), 'the agent panel does not show the room');
 });
-test('pin.js server: earned freedom: the rules file sets the room in notes.md, the round keeps the room it was sent with, reload reports it', async () => {
+test('pin.js server: earned freedom: only rules saved through Nailr open room, the round keeps the room it was sent with, reload reports it', async () => {
   const d = tmpdir(), f = path.join(d, 'report.html'), rules = n => fs.writeFileSync(path.join(d, 'DESIGN.md'), '# Design rules\n\n' + Array.from({ length: n }, (_, i) => `- Rule ${i + 1}.`).join('\n') + '\n');
-  fs.copyFileSync(fx('report.html'), f); rules(5);
-  const s = await startPin(f, ['--stay'], {}, d);
+  const home = tmpdir(), info = async () => json(await call(s, 'GET', '/info')).rules, op = async o => json(await call(s, 'POST', '/rules', o));
+  fs.copyFileSync(fx('report.html'), f); rules(20);
+  const s = await startPin(f, ['--stay'], { HOME: home, USERPROFILE: home }, d);
   try {
-    assert.equal(json(await call(s, 'GET', '/info')).rules.list.length, 5);
+    let r = await info();
+    assert.deepEqual([r.list.length, r.saved], [20, 0], 'rules written straight into the file opened room');
+    for (let i = 1; i <= 4; i++) r = await op({ add: `Mine ${i}` });
+    assert.equal(r.saved, 4); assert.equal((await op({ add: 'Mine 4' })).saved, 4, 'the same rule counted twice');
+    assert.equal((await op({ add: 'Rule 1.' })).saved, 5, 'saving a rule that is already in the file approves it');
+    const at = r.list.indexOf('Mine 1');
+    assert.equal((await op({ edit: at, was: 'stale', text: 'Other' })).saved, 5, 'a stale edit changed the count');
+    assert.equal((await op({ edit: at, was: 'Mine 1', text: 'Mine one' })).saved, 5, 'an edited rule stays saved');
+    assert.equal((await op({ remove: at, was: 'Mine one' })).saved, 4);
+    fs.appendFileSync(path.join(d, 'DESIGN.md'), '- Mine one\n'); assert.equal((await info()).saved, 4, 'a removed rule counted again when something else put it back');
+    const pin = json(await call(s, 'POST', '/rule', { pin: { page: 0, kind: 'keep', note: 'Keep this', x: 0.1, y: 0.05, w: 0, h: 0 }, target: 'design' }));
+    assert.deepEqual([pin.added, pin.saved], [true, 5], 'a rule saved from a pin must count');
+    assert.ok(!fs.existsSync(path.join(d, '.nailr', 'saved-rules.json')) && fs.existsSync(path.join(home, '.nailr', 'saved-rules.json')), 'the record must stay out of the project');
     const saved = await call(s, 'POST', '/save', { marked: [tinyPng], overall: '', checked: {}, pins: [{ page: 0, kind: 'fix', note: 'Make the heading calmer.', x: 0.1, y: 0.05, w: 0, h: 0, crop: tinyPng }] });
     assert.equal(saved.status, 200);
     const dir = path.dirname(json(saved).path);
     assert.match(fs.readFileSync(path.join(dir, 'notes.md'), 'utf8'), /A FIX may change what sits around its pin when the note needs it/);
     assert.equal(JSON.parse(fs.readFileSync(path.join(dir, 'pins.json'), 'utf8')).room, 2);
-    rules(20);     // rules saved after Send do not change how the sent round is read
+    for (let i = 10; i < 25; i++) await op({ add: `Later ${i}` });     // rules saved after Send do not change how the sent round is read
     assert.equal(json(await call(s, 'POST', '/reload', {})).room.level, 2);
     assert.equal(json(await call(s, 'GET', '/info')).lastRoom, 2);
-  } finally { s.p.kill('SIGTERM'); fs.rmSync(d, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); }
+  } finally { s.p.kill('SIGTERM'); fs.rmSync(d, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); fs.rmSync(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); }
 }, 'browser', true);
 test('drift: the tab tags a change with the pin it came with and no longer calls it a violation', () => {
   const ui = fs.readFileSync(path.join(__dirname, '..', 'ui.html'), 'utf8');
@@ -1211,6 +1224,9 @@ test('done when: the tab reads targets out of plain words, only firm ones, and j
     ['background color to #F4F4F5 and gap = 12px', 'gap is 12px | background is #f4f4f5'],
     // the colour asked for, not the colour it has now, which a note often names first
     ['Change the color from #888 to #222', 'color is #222'], ['Text colour #888 is too light, make it #222', 'color is #222'],
+    ['Color should be #222, not #888', 'color is #222'], ['Text colour #222 instead of #888', 'color is #222'], ['The colour should not be #888, use #222', 'color is #222'],
+    ["Text color: don't use #888, #222 is right", 'color is #222'], ['Make the text color #222 on a #fff background', 'color is #222'], ['Use #222 for the color, not #888', ''],
+    ['The colour of this line is much too pale for it: #222222', 'color is #222222'],   // a long hex is never cut short
     ['background #fff looks off, use #f5f5f5', 'background is #f5f5f5'], ['colour #888 → #222', 'color is #222'],
     // not firm enough to measure: taste, a question, a description, a number with no unit, a target in another sentence
     ['Bars are too heavy. Use one ink and lighter gridlines.', ''], ['Contrast is bad here.', ''], ['Why is the width 600px?', ''],

@@ -4,7 +4,7 @@
 const fs = require('fs'), path = require('path'), http = require('http'), os = require('os');
 const crypto = require('crypto'), { execFileSync } = require('child_process');
 const { openUrl, readClipboardText, readClipboardPng, boostProcess } = require('./lib/platform');
-const D = require('./lib/diff'), F = require('./lib/format'), C = require('./lib/capture'), S = require('./lib/suggest'), CFG = require('./lib/config'), A = require('./lib/agent'), SH = require('./lib/share'), X = require('./lib/facts'), MK = require('./lib/mark'), P = require('./lib/paths'), { decodePng } = require('./lib/png');
+const D = require('./lib/diff'), F = require('./lib/format'), C = require('./lib/capture'), S = require('./lib/suggest'), CFG = require('./lib/config'), A = require('./lib/agent'), SH = require('./lib/share'), X = require('./lib/facts'), MK = require('./lib/mark'), P = require('./lib/paths'), R = require('./lib/rules'), { decodePng } = require('./lib/png');
 
 const USAGE = `usage: nailr <what | doctor | init | tui | mcp> [--wait] [--stay] [--watch] [--json] [--no-open] [--mobile | --width=390] [--lint] [--live [--fresh-profile]]
   what: a file (html, md, txt, code, csv, json, pdf, docx, rtf, png, jpg, webp, gif, svg),
@@ -278,6 +278,9 @@ const SAFE = /^[\w.-]+\.png$/;
 // Skins and `/` macros: the user's ~/.nailr copies win over the built-in ones.
 const home = P.homeDir();
 const prefsFile = path.join(home, 'prefs.json'), rulesFile = path.join(process.cwd(), 'DESIGN.md');
+const savedFile = path.join(home, 'saved-rules.json');
+// The rules in the file, and how many of them the reviewer saved through Nailr: only those open more room for the agent.
+const rulesNow = (list = F.readRules(rulesFile)) => ({ path: path.relative(process.cwd(), rulesFile), list, saved: R.savedCount(savedFile, rulesFile, list) });
 const readPrefs = () => readJson(prefsFile) || {};
 const writePrefs = patch => {
   const next = { ...readPrefs(), ...patch };
@@ -373,7 +376,7 @@ const macros = () => {
     return {
       // The agent panel: what is installed, the saved choice, the exact command, and the reviewer's rules file.
       agent: { ...agent, found: A.found(), can: stay, preview: A.preview(agent), efforts: Object.fromEntries(Object.entries(A.HARNESS).map(([k, h]) => [k, h.efforts])) },
-      rules: { path: path.relative(process.cwd(), rulesFile), list: F.readRules(rulesFile) },
+      rules: rulesNow(),
       lastRoom: lastR?.room || 0,     // the room last round was sent with (0: a round from before rooms)
       name: file ? path.basename(file) : target, wait, stay, watch, lint, width, live, canUse: canUse && !live, route, round: rounds().length + 1,
       pages: pages.map(p => ({ w: p.w || 0, joined: !!p.joined, boxes: p.boxes.map(b => [...[b.x, b.y, b.w, b.h].map(r4), b.tag || '']) })),
@@ -426,7 +429,7 @@ const macros = () => {
     const md = F.formatNotesMd({
       runtime, runtimePath: path.join(dir, 'runtime.json'),
       ask: stay && A.runner(__filename, home) ? `node ${A.runner(__filename, home)} --ask ${A.sh(file || target)} "<question>" --pin=<n> --choice="<option>"` : '',   // same text as the started agent's permission rule
-      rulesPath: rulesFile, rulesCount: F.readRules(rulesFile).length,
+      rulesPath: rulesFile, rulesCount: rulesNow().list.length, rulesSaved: rulesNow().saved,
       title: file || target, round, overall, pins: blocks, again, repliesPath: path.join(dir, 'replies.json'),
       contextPath: stay ? contextFile : (ctxItems.length ? contextFile : ''),
       contextNote: ctxItems.length ? ctxItems.map((x, i) => `${i + 1}. ${x}`).join('\n') : '',
@@ -436,7 +439,7 @@ const macros = () => {
     fs.writeFileSync(`${dir}/notes.md`, md);
     fs.writeFileSync(`${dir}/pins.json`, JSON.stringify({
       schema: 2, round, target: file || target, route, live, hash, overall,
-      room: F.freedom(F.readRules(rulesFile).length).level,     // the agent's room when these notes were sent: rules saved later do not change how this round is read
+      room: F.freedom(rulesNow().saved).level,     // the agent's room when these notes were sent: rules saved later do not change how this round is read
       boxes: D.boxesForRound(pages),
       pins: pins.map((p, i) => ({
         n: i + 1, id: `r${round}-p${i + 1}`, originRound: round, page: p.page, kind: p.kind, status: p.kind === 'keep' ? 'locked' : 'open', note: p.note,
@@ -529,7 +532,8 @@ const macros = () => {
       source: o ? path.relative(process.cwd(), path.join(store, o.src, `pin-${o.origN}.png`)) : '' };
     const where = d.target === 'design' ? rulesFile : path.join(store, 'suggested-rules.md');
     const res = F.appendDesignRule(where, r);
-    return { ...res, path: path.relative(process.cwd(), res.path) };
+    if (where === rulesFile) R.markRules(savedFile, rulesFile, { add: res.line.slice(2) });
+    return { ...res, saved: rulesNow().saved, path: path.relative(process.cwd(), res.path) };
   }
 
   const token = crypto.randomBytes(16).toString('hex');
@@ -648,7 +652,14 @@ const macros = () => {
     });
     if (u.pathname === '/rules') return body(d => {
       const op = d.add !== undefined ? { add: String(d.add) } : Number.isInteger(d.remove) ? { remove: d.remove, was: String(d.was ?? '') } : Number.isInteger(d.edit) ? { edit: d.edit, was: String(d.was ?? ''), text: String(d.text ?? '') } : null;
-      send('application/json', JSON.stringify({ path: path.relative(process.cwd(), rulesFile), list: op ? F.editRules(rulesFile, op) : F.readRules(rulesFile) }));
+      const before = F.readRules(rulesFile), list = op ? F.editRules(rulesFile, op) : before;
+      if (op) {
+        // Record only what really changed: a stale tab's edit leaves the file alone, so it must not count either.
+        const text = op.add ?? op.text, at = op.remove ?? op.edit, rule = text?.trim() ? F.ruleLine(text).slice(2) : undefined;
+        const hit = op.add !== undefined || before[at] === op.was;
+        if (hit) R.markRules(savedFile, rulesFile, { add: rule !== undefined && list.includes(rule) ? rule : undefined, drop: op.add === undefined && !list.includes(op.was) ? op.was : undefined });
+      }
+      send('application/json', JSON.stringify(rulesNow(list)));
     });
     if (u.pathname === '/context') return body(d => {
       const items = Array.isArray(d.items) ? d.items.map(s => String(s).trim()).filter(Boolean) : [];
@@ -689,7 +700,7 @@ const macros = () => {
         await reloadRound();
         // How the round landed, in the review queue's words, for the agent that asked (pin_reload, --reload --json).
         const landed = X.roundResults(ledger.map(o => { const ev = evidence(o); return { ...o, label: labelOf(o), claims: ev.claims, want: ev.want }; }), unrequested);
-        send('application/json', JSON.stringify({ ok: true, round: rounds().length + 1, hash, timing, ...landed, room: { level: lastR?.room || F.freedom(F.readRules(rulesFile).length).level }, replyWarning, runtime: F.runtimeSummary(runtime) }));
+        send('application/json', JSON.stringify({ ok: true, round: rounds().length + 1, hash, timing, ...landed, room: { level: lastR?.room || F.freedom(rulesNow().saved).level }, replyWarning, runtime: F.runtimeSummary(runtime) }));
       } catch (e) { res.writeHead(500); res.end(e.message); }
     });
     if (u.pathname === '/save') return body(d => {
