@@ -2617,17 +2617,31 @@ const Meter = (() => {
 // The effects layer over the whole window. A job draws one frame and returns false when it is finished. No jobs: no frames.
 const FX = (() => {
   const cv = $('#fx'), glow = $('#fx-glow'), gg = glow.getContext('2d'), P = pixels(cv), win = $('#win');
-  let jobs = [], raf = 0, wasDirty = false;
+  let jobs = [], raf = 0, wasDirty = false, glowOn = null, last = 0, slow = 0;
+  // The glow is a blurred, blended copy of the whole layer. On a software or virtual GPU (a VM, a CI runner) it cost
+  // up to 300ms a frame, so it is left out there. It is also dropped when 3 frames in a row take over 50ms with it on.
+  const softGpu = () => { try {
+    const gl = document.createElement('canvas').getContext('webgl'); if (!gl) return true;
+    const x = gl.getExtension('WEBGL_debug_renderer_info'), name = String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    return /swiftshader|llvmpipe|softpipe|paravirtual|basic render|software/i.test(name);
+  } catch { return true; } };
+  const noGlow = () => { glowOn = false; glow.hidden = true; };
   function frame(now) {
     raf = 0;
     const r = win.getBoundingClientRect(), W = Math.ceil(r.width / 2), H = Math.ceil(r.height / 2);
+    if (glowOn && last) { slow = now - last > 50 ? slow + 1 : 0; if (slow >= 3) noGlow(); }
     P.begin(W, H);
     jobs = jobs.filter(j => j(now) !== false);
     if (P.dirty || wasDirty) {
       P.end();
-      if (!isLight()) { if (glow.width !== W || glow.height !== H) { glow.width = W; glow.height = H; } gg.clearRect(0, 0, W, H); gg.drawImage(cv, 0, 0); }
+      if (!isLight()) {
+        if (glowOn === null) { glowOn = true; if (softGpu()) noGlow(); }
+        if (glowOn) { if (glow.width !== W || glow.height !== H) { glow.width = W; glow.height = H; } gg.clearRect(0, 0, W, H); gg.drawImage(cv, 0, 0); }
+      }
     }
     wasDirty = P.dirty;
+    last = jobs.length ? now : 0;
     if (jobs.length) raf = requestAnimationFrame(frame);
   }
   return {
