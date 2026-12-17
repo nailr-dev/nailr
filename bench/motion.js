@@ -174,15 +174,27 @@ const settled = pg => pg.waitForFunction(() => !document.querySelector('#status 
   // Sample a moment: on every frame the page draws for `ms`, read the effect layer and whatever `probe` returns.
   // It runs inside the page, so a slow runner gives fewer frames but never misses the ones that were drawn.
   // A string, not a function, so `probe` can be passed in as source. One picture is taken part way through.
-  const sample = async (pg, name, ms, probe) => {
-    const run = pg.evaluate(`new Promise(done => {
+  const sampler = (ms, probe) => `new Promise(done => {
       const c = document.querySelector('#fx'), probe = ${probe ? probe.toString() : 'null'}, out = [], t0 = performance.now();
       const lit = () => { if (!c.width) return 0; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n; };
       const tick = () => { out.push({ lit: lit(), ...(probe ? probe() : {}) }); if (performance.now() - t0 < ${ms}) requestAnimationFrame(tick); else done(out); };
       requestAnimationFrame(tick);
-    })`);
+    })`;
+  const sample = async (pg, name, ms, probe) => {
+    const run = pg.evaluate(sampler(ms, probe));
     if (framesDir) { await sleep(ms * .4); await shot(pg, name); }
     return run;
+  };
+  // The same sampler, started inside the page when `landRound()` starts the sweep (`#round.roll`). Sampling after
+  // Playwright sees `#paper.landing` costs round trips, and the class is set before the pictures decode, so on a slow
+  // runner the 750ms sweep was mostly over, or not yet started, inside the window. Once per tab.
+  const sampleLanding = async (pg, ms, probe) => {
+    const src = `(() => { if (window.__landW || sessionStorage.getItem('landSampled')) return; window.__landW = 1;
+      const mo = new MutationObserver(() => { if (!document.querySelector('#paper.landing') || !document.querySelector('#round.roll')) return; mo.disconnect(); sessionStorage.setItem('landSampled', '1');
+        ${sampler(ms, probe)}.then(out => { window.__land = out; }); });
+      mo.observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] }); })()`;
+    await pg.addInitScript(src); await pg.evaluate(src);
+    return () => pg.waitForFunction(() => window.__land, null, { timeout: 15000 }).then(h => h.jsonValue());
   };
   const open = async (browser, url, opts = {}) => {
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 860 }, ...opts }), pg = await ctx.newPage();
@@ -208,8 +220,11 @@ const settled = pg => pg.waitForFunction(() => !document.querySelector('#status 
 
   let srv = await start(), browser;
   try {
-    browser = await C.launchBrowser({ headless: true, args: ['--no-sandbox'] });
+    // MOTION_ARGS adds Chrome flags: "--use-angle=swiftshader --enable-unsafe-swiftshader" draws with no GPU, like a CI runner.
+    browser = await C.launchBrowser({ headless: true, args: ['--no-sandbox', ...(process.env.MOTION_ARGS ? process.env.MOTION_ARGS.split(' ') : [])] });
     let pg = await open(browser, srv.url);
+    // The GPU as the page sees it: ui.html leaves the glow out on a software or virtual one.
+    console.log('GPU   ' + await pg.evaluate(() => { const gl = document.createElement('canvas').getContext('webgl'), x = gl?.getExtension('WEBGL_debug_renderer_info'); return gl ? String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER)) : 'no WebGL'; }));
 
     await check('Cables and hover · each target plugs into its own port on the card, a light runs inside, a hovered note lights its spots', async () => {
       const cp = await open(browser, srv.url), b = await cp.locator('#paper').boundingBox();
@@ -222,7 +237,18 @@ const settled = pg => pg.waitForFunction(() => !document.querySelector('#status 
         return { text: l?.textContent, on: !!l?.classList.contains('ps'), dur: t?.duration, ease: t?.easing, props: a ? [...new Set(a.effect.getKeyframes().flatMap(k => Object.keys(k).filter(p => !['offset', 'easing', 'composite', 'computedOffset'].includes(p))))].sort().join() : '' }; });
       assert.equal(ps.text, 'Fix noted'); assert.ok(ps.on, 'the new status line got no light pass');
       assert.equal(ps.dur, 900); assert.equal(ps.ease, 'cubic-bezier(0.23, 1, 0.32, 1)'); assert.equal(ps.props, 'opacity,transform', 'the pass animates more than transform and opacity: ' + ps.props);
-      await sleep(1050);
+      // 150ms after the pass's own end, timed from when the page started it (a slow runner starts it late), it has finished.
+      // At 1400ms the line goes back to its rest text, which gets its own pass; on a slow runner the two can overlap, so the
+      // check after this one waits for the rest text to settle too.
+      const done = await cp.evaluate(async () => { const a = document.querySelector('#status .st-line')?.getAnimations({ subtree: true }).find(x => x.effect.pseudoElement === '::after'); if (!a) return 'no pass';
+        await a.ready; const t = a.effect.getTiming(), end = a.startTime + t.delay + t.duration + 150;
+        while (document.timeline.currentTime < end) await new Promise(r => setTimeout(r, 25));
+        const l = document.querySelector('#status .st-line'); return a.playState + (l?.textContent === 'Fix noted' && l.classList.contains('ps') ? ' still lit' : ''); });
+      // 'idle': the rest text's pass replaced it on the same line before it ended, which a slow runner does.
+      assert.ok(['finished', 'idle'].includes(done), `the "Fix noted" pass did not end on time: ${done}`);
+      // Settled: the same text, no pass and no animation for 600ms (longer than a decode).
+      await cp.waitForFunction(() => { const s = document.querySelector('#status'), t = s.textContent, busy = !!s.querySelector('.ps') || s.getAnimations({ subtree: true }).length > 0;
+        if (busy || t !== window.__st) { window.__st = t; window.__stT = performance.now(); return false; } return performance.now() - window.__stT > 600; }, null, { timeout: 8000, polling: 50 });
       assert.deepEqual(await cp.evaluate(() => [document.querySelector('#status .ps')?.className || '', document.querySelector('#status').getAnimations({ subtree: true }).length]), ['', 0], 'the status line did not settle after its pass');
       await cp.fill('#pop textarea', 'Same fix on all three');
       await cp.keyboard.down('Shift'); await cp.mouse.click(b.x + b.width * .35, b.y + b.width * .32); await cp.mouse.click(b.x + b.width * .12, b.y + b.width * .53); await cp.keyboard.up('Shift');
@@ -269,7 +295,8 @@ const settled = pg => pg.waitForFunction(() => !document.querySelector('#status 
       await pinAt(pg, .3, .09, 'Shorter intro', true); await pinAt(pg, .4, .3, 'Calm this bar'); await pinAt(pg, .6, .52, 'Why is this empty?');
       await lap(pg, 'send'); await pg.click('#send');
       const f = await sample(pg, 'send', 1300, () => ({ flown: document.querySelectorAll('.pin.flown').length }));
-      assert.ok(f.filter(x => x.lit > 20).length >= 4, `the flight drew on only ${f.filter(x => x.lit > 20).length} of ${f.length} sampled frames`);
+      const drew = f.filter(x => x.lit > 20).length, a = moments.send.a;
+      assert.ok(drew >= 4, `the flight drew on only ${drew} of ${f.length} sampled frames; long tasks: ${(await pg.evaluate(() => window.__long)).filter(e => e.t + e.d > a).map(e => `${e.d}ms at +${Math.round(e.t - a)}ms`).join(', ') || 'none'}`);
       assert.ok(Math.max(...f.map(x => x.flown)) >= 2, 'badges did not leave the page during the flight');
       await pg.waitForSelector('#receipt.live-work.on'); await sleep(700); await shot(pg, 'send-card');
       const g = await pg.evaluate(() => ({ sent: document.querySelector('#paper').classList.contains('sent'), flown: document.querySelectorAll('.pin.flown').length, tf: document.querySelector('#stage').style.transform,
@@ -346,9 +373,11 @@ const settled = pg => pg.waitForFunction(() => !document.querySelector('#status 
       const run = path.join(tmp, '.nailr', fs.readdirSync(path.join(tmp, '.nailr')).find(f => /^report\.html-/.test(f)));
       fs.writeFileSync(path.join(run, 'replies.json'), JSON.stringify({ 1: { reply: 'Shortened the intro.', changes: { text: 'In short' } }, 2: { reply: 'Calmed the bar.', changes: { color: ['#ff0000', '#123456'] } }, 3: 'It has no data for Q1.' }));
       notify('Done', '--phase=done');
+      const landed = await sampleLanding(pg, 2300, () => ({ ly: parseFloat(document.querySelector('.vel')?.style.getPropertyValue('--ly')) || 0, hit: document.querySelectorAll('.wash.old.hit, .pin.old.hit').length }));
       execFileSync(process.execPath, [pinJs, '--reload', file], { cwd: tmp, env });
       await pg.waitForSelector('#paper.landing', { timeout: 10000 }); await lap(pg, 'land');
-      const f = await sample(pg, 'land', 2300, () => ({ ly: parseFloat(document.querySelector('.vel')?.style.getPropertyValue('--ly')) || 0, hit: document.querySelectorAll('.wash.old.hit, .pin.old.hit').length }));
+      if (framesDir) { await sleep(900); await shot(pg, 'land'); }
+      const f = await landed();
       const ly = f.map(x => x.ly);
       assert.ok(Math.max(...ly) > 300, `the sweep line reached only ${Math.max(...ly)}px`);
       assert.ok(ly.every((v, i) => !i || v >= ly[i - 1] || v === 0), 'the sweep line went backwards');

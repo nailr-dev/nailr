@@ -27,9 +27,13 @@ jobs:
       - run: npm test
       # Not on Windows yet: its stand-in agent is a sh script, and Chrome exits at launch under the suite's
       # throwaway USERPROFILE (cause not found). npm test covers the engine on Windows. See CLAUDE.md, PR #7.
+      # On macOS the motion suite reports but does not block: the hosted runner's virtual GPU stalls the page for up
+      # to a second, so the 750ms Round lands sweep can be missed by the frame count. Linux still blocks. See CLAUDE.md, PR #27.
       - if: runner.os != 'Windows'
+        id: motion
+        continue-on-error: ${{ runner.os == 'macOS' }}
         run: node bench/motion.js --frames=motion-frames
-      - if: failure()
+      - if: failure() || steps.motion.outcome == 'failure'
         uses: actions/upload-artifact@v4
         with:
           name: motion-frames-${{ matrix.os }}-node-${{ matrix.node }}
