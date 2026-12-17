@@ -2626,7 +2626,8 @@ const FX = (() => {
     gl.getExtension('WEBGL_lose_context')?.loseContext();
     return /swiftshader|llvmpipe|softpipe|paravirtual|basic render|software/i.test(name);
   } catch { return true; } };
-  const noGlow = () => { glowOn = false; glow.hidden = true; };
+  // Kept for the tab, so the page after a reload (a round that lands) starts without it.
+  const noGlow = () => { glowOn = false; glow.hidden = true; try { sessionStorage.setItem('pq.noglow', '1'); } catch {} };
   function frame(now) {
     raf = 0;
     const r = win.getBoundingClientRect(), W = Math.ceil(r.width / 2), H = Math.ceil(r.height / 2);
@@ -2636,7 +2637,7 @@ const FX = (() => {
     if (P.dirty || wasDirty) {
       P.end();
       if (!isLight()) {
-        if (glowOn === null) { glowOn = true; if (softGpu()) noGlow(); }
+        if (glowOn === null) { glowOn = true; let off = false; try { off = !!sessionStorage.getItem('pq.noglow'); } catch {} if (off || softGpu()) noGlow(); }
         if (glowOn) { if (glow.width !== W || glow.height !== H) { glow.width = W; glow.height = H; } gg.clearRect(0, 0, W, H); gg.drawImage(cv, 0, 0); }
       }
     }

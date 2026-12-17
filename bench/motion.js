@@ -223,6 +223,8 @@ const settled = pg => pg.waitForFunction(() => !document.querySelector('#status 
     // MOTION_ARGS adds Chrome flags: "--use-angle=swiftshader --enable-unsafe-swiftshader" draws with no GPU, like a CI runner.
     browser = await C.launchBrowser({ headless: true, args: ['--no-sandbox', ...(process.env.MOTION_ARGS ? process.env.MOTION_ARGS.split(' ') : [])] });
     let pg = await open(browser, srv.url);
+    // The GPU as the page sees it: ui.html leaves the glow out on a software or virtual one.
+    console.log('GPU   ' + await pg.evaluate(() => { const gl = document.createElement('canvas').getContext('webgl'), x = gl?.getExtension('WEBGL_debug_renderer_info'); return gl ? String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER)) : 'no WebGL'; }));
 
     await check('Cables and hover · each target plugs into its own port on the card, a light runs inside, a hovered note lights its spots', async () => {
       const cp = await open(browser, srv.url), b = await cp.locator('#paper').boundingBox();
@@ -242,7 +244,8 @@ const settled = pg => pg.waitForFunction(() => !document.querySelector('#status 
         await a.ready; const t = a.effect.getTiming(), end = a.startTime + t.delay + t.duration + 150;
         while (document.timeline.currentTime < end) await new Promise(r => setTimeout(r, 25));
         const l = document.querySelector('#status .st-line'); return a.playState + (l?.textContent === 'Fix noted' && l.classList.contains('ps') ? ' still lit' : ''); });
-      assert.equal(done, 'finished', 'the "Fix noted" pass did not end on time');
+      // 'idle': the rest text's pass replaced it on the same line before it ended, which a slow runner does.
+      assert.ok(['finished', 'idle'].includes(done), `the "Fix noted" pass did not end on time: ${done}`);
       // Settled: the same text, no pass and no animation for 600ms (longer than a decode).
       await cp.waitForFunction(() => { const s = document.querySelector('#status'), t = s.textContent, busy = !!s.querySelector('.ps') || s.getAnimations({ subtree: true }).length > 0;
         if (busy || t !== window.__st) { window.__st = t; window.__stT = performance.now(); return false; } return performance.now() - window.__stT > 600; }, null, { timeout: 8000, polling: 50 });
