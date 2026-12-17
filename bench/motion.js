@@ -545,6 +545,13 @@ const settled = pg => pg.waitForFunction(() => !document.querySelector('#status 
 <section id="panel" hidden><input id="i" aria-label="Name" oninput="document.getElementById('o').textContent=this.value"><output id="o"></output></section>`);
       await pg.context().close().catch(() => {}); srv.p.kill('SIGTERM'); await sleep(300); srv = await start(app);
       pg = await open(browser, srv.url);
+      // Every status text and page load, kept across the reload, so a failure shows what the line did (CI run 50063516204 read it mid-decode).
+      const trail = () => { const k = '__motion_trail', log = m => { try { const a = JSON.parse(sessionStorage.getItem(k) || '[]'); a.push(Math.round(performance.now()) + ' ' + m); sessionStorage.setItem(k, JSON.stringify(a.slice(-60))); } catch {} };
+        log('load ' + performance.getEntriesByType('navigation')[0]?.type);
+        addEventListener('DOMContentLoaded', () => { const s = document.querySelector('#status'); if (!s) return; let last; new MutationObserver(() => { const t = s.textContent.trim(); if (t !== last) log('status ' + JSON.stringify(last = t)); }).observe(s, { subtree: true, childList: true, characterData: true }); }); };
+      await pg.addInitScript(trail);
+      const why = async e => { const t = await pg.evaluate(() => sessionStorage.getItem('__motion_trail')).catch(() => null); e.message += '\n      status trail: ' + (t ? JSON.parse(t).join('\n        ') : 'none'); throw e; };
+      try {
       assert.ok(await pg.isVisible('#sw'), 'the PIN / USE switch is hidden for an .html file');
       const bp = await pg.locator('#paper').boundingBox();
       await pg.mouse.click(bp.x + bp.width * .1, bp.y + 50); await pg.waitForSelector('#pop.on'); await pg.fill('#pop textarea', 'Bigger title'); await pg.keyboard.press('Escape'); await sleep(600);
@@ -561,25 +568,32 @@ const settled = pg => pg.waitForFunction(() => !document.querySelector('#status 
       const reloaded = pg.waitForEvent('load', { timeout: 30000 });
       await pg.click('#sw-pin');
       await reloaded; await pg.waitForSelector('#paper.in');
-      await pg.waitForFunction(() => /Snapped\. 1 note moved with its element\./.test(document.querySelector('#status').textContent), null, { timeout: 5000 }); await settled(pg);   // decoded
+      // The full text shows for a few ms before its 360ms decode starts (seen in the status trail), so a first match is not
+      // the end. Wait until the text matches and has not changed for 500ms, then for its light pass.
+      await pg.waitForFunction(() => { const t = document.querySelector('#status').textContent, w = window.__stHold;
+        if (!w || w.t !== t) { window.__stHold = { t, at: performance.now() }; return false; }
+        return /Snapped\. 1 note moved with its element\./.test(t) && performance.now() - w.at > 500; }, null, { timeout: 8000 }); await settled(pg);
       const st = (await pg.textContent('#status')).trim();
       assert.match(st, /Snapped\. 1 note moved with its element\./);
       const tags = await pg.evaluate(() => boxes[0].map(b => b[4]));
       assert.ok(tags.includes('input'), 'the click did not open the panel in the app: ' + tags.join(','));
       assert.ok(tags.includes('output'), 'the typed text did not reach the app: ' + tags.join(','));
       assert.ok(!(await pg.evaluate(() => document.body.classList.contains('using'))), 'the tab came back in USE');
-      await pg.context().close();
       return st;
+      } catch (e) { await why(e); }
+      // Closed even on a failure: an open tab retries /events after the next check stops this server, and Console fails too.
+      finally { await pg.context().close().catch(() => {}); }
     });
 
     await check('Reduced motion · no flight, no beams, the card still opens', async () => {
       srv.p.kill('SIGTERM'); await sleep(300); fs.rmSync(path.join(tmp, '.nailr'), { recursive: true, force: true }); fs.rmSync(path.join(tmp, 'home', '.nailr'), { recursive: true, force: true });
       srv = await start(); pg = await open(browser, srv.url, { reducedMotion: 'reduce' });
-      await pinAt(pg, .3, .09, 'Shorter intro'); await pg.click('#send');
-      const f = await sample(pg, 'still', 600, () => ({ flown: document.querySelectorAll('.pin.flown').length }));
-      assert.ok(f.every(x => !x.lit && !x.flown), 'beams were drawn with reduced motion on');
-      await pg.waitForSelector('#receipt.on');
-      await pg.context().close();
+      try {
+        await pinAt(pg, .3, .09, 'Shorter intro'); await pg.click('#send');
+        const f = await sample(pg, 'still', 600, () => ({ flown: document.querySelectorAll('.pin.flown').length }));
+        assert.ok(f.every(x => !x.lit && !x.flown), 'beams were drawn with reduced motion on');
+        await pg.waitForSelector('#receipt.on');
+      } finally { await pg.context().close().catch(() => {}); }
     });
 
     await check('Language lint · the parts pass on Obsidian, Paper and a phone, each rule catches its breach, migrated surfaces pass', async () => {
