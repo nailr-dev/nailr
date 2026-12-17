@@ -295,7 +295,8 @@ const settled = pg => pg.waitForFunction(() => !document.querySelector('#status 
       await pinAt(pg, .3, .09, 'Shorter intro', true); await pinAt(pg, .4, .3, 'Calm this bar'); await pinAt(pg, .6, .52, 'Why is this empty?');
       await lap(pg, 'send'); await pg.click('#send');
       const f = await sample(pg, 'send', 1300, () => ({ flown: document.querySelectorAll('.pin.flown').length }));
-      assert.ok(f.filter(x => x.lit > 20).length >= 4, `the flight drew on only ${f.filter(x => x.lit > 20).length} of ${f.length} sampled frames`);
+      const drew = f.filter(x => x.lit > 20).length, a = moments.send.a;
+      assert.ok(drew >= 4, `the flight drew on only ${drew} of ${f.length} sampled frames; long tasks: ${(await pg.evaluate(() => window.__long)).filter(e => e.t + e.d > a).map(e => `${e.d}ms at +${Math.round(e.t - a)}ms`).join(', ') || 'none'}`);
       assert.ok(Math.max(...f.map(x => x.flown)) >= 2, 'badges did not leave the page during the flight');
       await pg.waitForSelector('#receipt.live-work.on'); await sleep(700); await shot(pg, 'send-card');
       const g = await pg.evaluate(() => ({ sent: document.querySelector('#paper').classList.contains('sent'), flown: document.querySelectorAll('.pin.flown').length, tf: document.querySelector('#stage').style.transform,

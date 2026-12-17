@@ -2628,6 +2628,10 @@ const FX = (() => {
   } catch { return true; } };
   // Kept for the tab, so the page after a reload (a round that lands) starts without it.
   const noGlow = () => { glowOn = false; glow.hidden = true; try { sessionStorage.setItem('pq.noglow', '1'); } catch {} };
+  // Decided once, in idle time after load: making a WebGL context to read the GPU's name can take long on a VM, so it
+  // must not run inside the first frame of a moment (a Send).
+  const decide = () => { if (glowOn !== null) return; glowOn = true; let off = false; try { off = !!sessionStorage.getItem('pq.noglow'); } catch {} if (off || softGpu()) noGlow(); };
+  if (window.requestIdleCallback) requestIdleCallback(decide, { timeout: 2000 }); else setTimeout(decide, 1000);
   function frame(now) {
     raf = 0;
     const r = win.getBoundingClientRect(), W = Math.ceil(r.width / 2), H = Math.ceil(r.height / 2);
@@ -2637,7 +2641,7 @@ const FX = (() => {
     if (P.dirty || wasDirty) {
       P.end();
       if (!isLight()) {
-        if (glowOn === null) { glowOn = true; let off = false; try { off = !!sessionStorage.getItem('pq.noglow'); } catch {} if (off || softGpu()) noGlow(); }
+        decide();
         if (glowOn) { if (glow.width !== W || glow.height !== H) { glow.width = W; glow.height = H; } gg.clearRect(0, 0, W, H); gg.drawImage(cv, 0, 0); }
       }
     }
