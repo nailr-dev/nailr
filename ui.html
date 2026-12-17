@@ -1606,8 +1606,11 @@ function wantOf(note) {
       if (m) { out.push({ prop, op, value:unit(m[1]) }); break; }   // one target for each property, the firmest wording first
     }
   }
-  const hex = /[^a-z](background|colou?r)[^.;\n#]{0,16}?(#(?:[0-9a-f]{6}|[0-9a-f]{3}))(?![0-9a-f])/.exec(t);
-  if (hex) out.push({ prop:/^b/.test(hex[1]) ? 'background' : 'color', op:'is', value:hex[2] });
+  // A colour target is the hex the note asks for: the one after "to", "use", "make it", "into" or an arrow, else the last
+  // one in that sentence. The first hex is often the colour the element has now ("from #888 to #222").
+  const cm = /[^a-z](background|colou?r)([^.;\n]{0,48})/.exec(t), HEX = '#(?:[0-9a-f]{6}|[0-9a-f]{3})(?![0-9a-f])';
+  const hex = cm && (new RegExp(`(?:\\bto|\\buse|\\bmake(?: it)?|\\binto|→|->) ?(${HEX})`).exec(cm[2])?.[1] || cm[2].match(new RegExp(HEX, 'g'))?.pop());
+  if (hex) out.push({ prop:/^b/.test(cm[1]) ? 'background' : 'color', op:'is', value:hex });
   return out.slice(0, 3);
 }
 const wantSay = w => `${w.prop} ${WANT_SAY[w.op]} ${w.value}`;

@@ -1209,6 +1209,9 @@ test('done when: the tab reads targets out of plain words, only firm ones, and j
     ['Set the padding to 16px', 'padding is 16px'], ['font-weight exactly 600', 'font-weight is 600'],
     ['The corner radius should be at most 8px.', 'border-radius max 8px'], ['Make the text colour #222', 'color is #222'],
     ['background color to #F4F4F5 and gap = 12px', 'gap is 12px | background is #f4f4f5'],
+    // the colour asked for, not the colour it has now, which a note often names first
+    ['Change the color from #888 to #222', 'color is #222'], ['Text colour #888 is too light, make it #222', 'color is #222'],
+    ['background #fff looks off, use #f5f5f5', 'background is #f5f5f5'], ['colour #888 → #222', 'color is #222'],
     // not firm enough to measure: taste, a question, a description, a number with no unit, a target in another sentence
     ['Bars are too heavy. Use one ink and lighter gridlines.', ''], ['Contrast is bad here.', ''], ['Why is the width 600px?', ''],
     ['The line height is off, at least 1.5', ''], ['Looks cramped, add a gap', ''], ['padding is 8px which is too tight', ''],
