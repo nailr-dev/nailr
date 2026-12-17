@@ -177,7 +177,7 @@ const settled = pg => pg.waitForFunction(() => !document.querySelector('#status 
   const sampler = (ms, probe) => `new Promise(done => {
       const c = document.querySelector('#fx'), probe = ${probe ? probe.toString() : 'null'}, out = [], t0 = performance.now();
       const lit = () => { if (!c.width) return 0; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n; };
-      const tick = () => { out.push({ lit: lit(), ...(probe ? probe() : {}) }); if (performance.now() - t0 < ${ms}) requestAnimationFrame(tick); else done(out); };
+      const tick = () => { out.push({ t: Math.round(performance.now() - t0), lit: lit(), ...(probe ? probe() : {}) }); if (performance.now() - t0 < ${ms}) requestAnimationFrame(tick); else done(out); };
       requestAnimationFrame(tick);
     })`;
   const sample = async (pg, name, ms, probe) => {
@@ -214,7 +214,7 @@ const settled = pg => pg.waitForFunction(() => !document.querySelector('#status 
     if (!moments[k]) { moments[k] = { a: t }; return; }
     const { a } = moments[k]; moments[k].z = t;
     const all = (await pg.evaluate(() => window.__long)).filter(e => e.t + e.d > a && e.t < t);
-    moments[k].worst = Math.max(0, ...all.map(e => e.d));
+    moments[k].worst = Math.max(0, ...all.map(e => e.d)); moments[k].tasks = all.map(e => `${e.d}ms at +${Math.round(e.t - a)}ms`);
     moments[k].over = all.filter(e => e.d > BUDGET).map(e => `${k}: ${e.d}ms at +${Math.round(e.t - a)}ms`);
   };
 
@@ -378,14 +378,17 @@ const settled = pg => pg.waitForFunction(() => !document.querySelector('#status 
       await pg.waitForSelector('#paper.landing', { timeout: 10000 }); await lap(pg, 'land');
       if (framesDir) { await sleep(900); await shot(pg, 'land'); }
       const f = await landed();
+      // The window closes before any assert, so a failed sweep still lets Frame budget judge the long tasks.
+      await pg.waitForFunction(() => !document.querySelector('#paper').classList.contains('landing'), null, { timeout: 8000 }); await lap(pg, 'land');
+      const seen = `frames at ${f.map(x => '+' + x.t).join(' ')}ms; long tasks ${moments.land.tasks.join(', ') || 'none'}`;
       const ly = f.map(x => x.ly);
-      assert.ok(Math.max(...ly) > 300, `the sweep line reached only ${Math.max(...ly)}px`);
+      assert.ok(Math.max(...ly) > 300, `the sweep line reached only ${Math.max(...ly)}px (${seen})`);
       assert.ok(ly.every((v, i) => !i || v >= ly[i - 1] || v === 0), 'the sweep line went backwards');
       // The sweep is one 1px line at half resolution (about 450 to 700 lit cells), drawn for 750ms: a slow runner may draw only a few frames of it.
       const drawn = f.filter(x => x.lit > 100).length;
-      assert.ok(drawn >= 3, `the sweep line was drawn on ${drawn} of ${f.length} frames (lit: ${f.map(x => x.lit).slice(0, 40).join(' ')})`);
+      assert.ok(drawn >= 3, `the sweep line was drawn on ${drawn} of ${f.length} frames (lit: ${f.map(x => x.lit).slice(0, 40).join(' ')}; ${seen})`);
       assert.ok(Math.max(...f.map(x => x.hit)) >= 2, 'frames were not drawn as the sweep passed');
-      await pg.waitForFunction(() => !document.querySelector('#paper').classList.contains('landing'), null, { timeout: 8000 }); await lap(pg, 'land'); await sleep(200); await shot(pg, 'landed');
+      await sleep(200); await shot(pg, 'landed');
       const g = await pg.evaluate(() => ({ round: document.querySelector('#round').textContent, badges: [...document.querySelectorAll('.pin.old')].map(n => n.textContent), status: document.querySelector('#status').textContent,
         over: [...document.querySelectorAll('.pin.old')].some(b => { const r = b.getBoundingClientRect(); return [...document.querySelectorAll('.wash.old')].some(w => { const q = w.getBoundingClientRect(); return r.left < q.right - 1 && r.right > q.left + 1 && r.top < q.bottom - 1 && r.bottom > q.top + 1; }); }) }));
       assert.equal(g.round, 'R2'); assert.equal(g.badges.length, 3);
@@ -397,7 +400,7 @@ const settled = pg => pg.waitForFunction(() => !document.querySelector('#status 
     });
     await check(`Frame budget · no long task over ${BUDGET}ms during Send, Working and Round lands`, async () => {
       const done = Object.entries(moments).filter(([, m]) => m.over);
-      assert.equal(done.length, 3, 'a moment did not finish: ' + Object.keys(moments).join(', '));
+      assert.equal(done.length, 3, 'a moment did not finish: ' + Object.keys(moments).filter(k => !moments[k].over).join(', '));
       assert.deepEqual(done.flatMap(([, m]) => m.over), [], 'long tasks during the moments');
       return done.map(([k, m]) => `${k} ${Math.round(m.z - m.a)}ms (worst task ${m.worst ? m.worst + 'ms' : 'under 50ms'})`).join(', ');
     });
