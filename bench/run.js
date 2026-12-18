@@ -176,7 +176,7 @@ test('pin.js server: earned freedom: only rules saved through Nailr open room, t
   const d = tmpdir(), f = path.join(d, 'report.html'), rules = n => fs.writeFileSync(path.join(d, 'DESIGN.md'), '# Design rules\n\n' + Array.from({ length: n }, (_, i) => `- Rule ${i + 1}.`).join('\n') + '\n');
   const home = tmpdir(), info = async () => json(await call(s, 'GET', '/info')).rules, op = async o => json(await call(s, 'POST', '/rules', o));
   fs.copyFileSync(fx('report.html'), f); rules(20);
-  const s = await startPin(f, ['--stay'], { HOME: home, USERPROFILE: home }, d);
+  const s = await startPin(f, ['--stay'], { PIN_SAVED_RULES: path.join(home, '.nailr', 'saved-rules.json') }, d);
   try {
     let r = await info();
     assert.deepEqual([r.list.length, r.saved], [20, 0], 'rules written straight into the file opened room');

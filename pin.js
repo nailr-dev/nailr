@@ -278,7 +278,7 @@ const SAFE = /^[\w.-]+\.png$/;
 // Skins and `/` macros: the user's ~/.nailr copies win over the built-in ones.
 const home = P.homeDir();
 const prefsFile = path.join(home, 'prefs.json'), rulesFile = path.join(process.cwd(), 'DESIGN.md');
-const savedFile = path.join(home, 'saved-rules.json');
+const savedFile = process.env.PIN_SAVED_RULES || path.join(home, 'saved-rules.json');   // tests point it elsewhere: a throwaway HOME stops Chrome on Windows
 // The rules in the file, and how many of them the reviewer saved through Nailr: only those open more room for the agent.
 const rulesNow = (list = F.readRules(rulesFile)) => ({ path: path.relative(process.cwd(), rulesFile), list, saved: R.savedCount(savedFile, rulesFile, list) });
 const readPrefs = () => readJson(prefsFile) || {};
