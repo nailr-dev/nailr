@@ -393,6 +393,15 @@ const settled = pg => pg.waitForFunction(() => !document.querySelector('#status 
       assert.ok(g.badges.includes('R1·1FIXED'), 'the edited paragraph must read FIXED: ' + g.badges.join(', '));
       assert.ok(!g.over, 'a result badge covers a pinned element');
       assert.match(g.status, /Round 2/);
+      // Clean page: once landed, the frames fade and rest hidden. The badge under the pointer brings its own frame back, and only that one.
+      await sleep(950);
+      const rest = await pg.evaluate(() => [...document.querySelectorAll('.wash.old:not(.sel)')].map(w => getComputedStyle(w).opacity));
+      assert.ok(rest.length >= 2 && rest.every(o => +o === 0), 'frames stay drawn over the landed page: ' + rest.join(' '));
+      const at = await pg.$eval('.pin.old:not(.sel)', n => { const r = n.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+      await pg.mouse.move(at.x, at.y); await sleep(150);
+      const shown = await pg.evaluate(() => [...document.querySelectorAll('.wash.old:not(.sel)')].filter(w => +getComputedStyle(w).opacity === 1).length);
+      assert.equal(shown, 1, `pointing at one result badge showed ${shown} frames, expected 1`);
+      await pg.mouse.move(4, 4); await sleep(150); await shot(pg, 'landed-clean');
       return g.badges.join(' ');
     });
     await check(`Frame budget · no long task over ${BUDGET}ms during Send, Working and Round lands`, async () => {
@@ -513,9 +522,10 @@ const settled = pg => pg.waitForFunction(() => !document.querySelector('#status 
       assert.match(await pg.textContent('#ag-cmd'), /^claude -p .* --permission-mode acceptEdits .* --model claude-haiku-5-5 --effort low$/);
       // VISUAL RULE 9: a label and its value are 6px apart, and pairs are at least 16px apart.
       const gaps = await pg.$$eval('.ag-kv span', n => n.map(sp => { const r = document.createRange(), t = sp.firstChild; r.setStart(t, 0); r.setEnd(t, t.textContent.trimEnd().length); return Math.round(sp.querySelector('b').getBoundingClientRect().left - r.getBoundingClientRect().right); }));
-      assert.deepEqual(gaps, [6, 6, 6], 'label to value gaps in the readout: ' + gaps);
-      const pairs = await pg.$$eval('.ag-kv span', n => n.slice(1).map((sp, i) => Math.round(sp.getBoundingClientRect().left - n[i].getBoundingClientRect().right)));
-      assert.ok(pairs.every(g => g >= 16), 'readout pairs are too close: ' + pairs);
+      assert.deepEqual(gaps, [6, 6, 6, 6, 6, 6], 'label to value gaps in the two readouts (the agent\'s room, then this round): ' + gaps);
+      // Pairs side by side in one readout: the panel has two (the agent's room, this round), and a pair that wrapped starts a new line.
+      const pairs = await pg.$$eval('.ag-kv span', n => n.slice(1).map((sp, i) => { const a = n[i].getBoundingClientRect(), b = sp.getBoundingClientRect(); return sp.parentNode === n[i].parentNode && Math.abs(a.top - b.top) < 2 ? Math.round(b.left - a.right) : null; }).filter(g => g !== null));
+      assert.ok(pairs.length >= 4 && pairs.every(g => g >= 16), 'readout pairs are too close: ' + pairs);
       assert.deepEqual(await offScale(pg, '#top, #agent'), [], 'gaps off the spacing scale');
       await pg.keyboard.press('Escape'); await sleep(300); await pg.keyboard.press('n'); await pg.waitForSelector('#pop.on'); await sleep(400);
       assert.deepEqual(await offScale(pg, '#pop'), [], 'gaps off the spacing scale in the notes card');

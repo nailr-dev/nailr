@@ -85,7 +85,7 @@ Any client that starts a stdio server works. Set the command to `npx` and the ar
 | `pin_notes` | Returns the latest `notes.md` and the paths of `pins.json`, `replies.json` and the runtime error log. `wait_seconds` waits for Send. |
 | `pin_notify` | Shows a step, the phase, the pin and the changed files in the reviewer's tab. |
 | `pin_ask` | Asks the reviewer one question in the tab and waits for the answer. |
-| `pin_reload` | Loads the next round and returns how each pin measured: `FIXED`, `UNCHANGED`, `ANSWERED`, `HELD` or `BROKEN`. |
+| `pin_reload` | Loads the next round and returns how each pin measured: `FIXED`, `UNCHANGED`, `ANSWERED`, `HELD` or `BROKEN`, and `PASS` or `FAIL` with the measured value for a pin whose note set a "Done when" target. |
 
 The loop: `pin_open`, then `pin_notes` with `wait_seconds`, then fix each pin and write `replies.json`, then `pin_reload`.
 
