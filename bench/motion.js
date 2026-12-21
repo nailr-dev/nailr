@@ -293,7 +293,19 @@ const settled = pg => pg.waitForFunction(() => !document.querySelector('#status 
 
     await check('Send · badges fly to the companion, then the card docks and the page makes room', async () => {
       await pinAt(pg, .3, .09, 'Shorter intro', true); await pinAt(pg, .4, .3, 'Calm this bar'); await pinAt(pg, .6, .52, 'Why is this empty?');
-      await lap(pg, 'send'); await pg.click('#send');
+      // The first Send asks who fixes the notes. Esc cancels it and nothing is sent. The answer is saved, so it asks once.
+      assert.equal(await pg.textContent('#orb-st'), 'NONE', 'the tile names an agent before one was chosen');
+      await pg.click('#send'); await pg.waitForSelector('#choose.on'); await sleep(1100); await shot(pg, 'choose');
+      assert.deepEqual(await pg.$$eval('#ch-opts b', l => l.map(n => n.textContent).filter(t => !/Codex|Gemini/.test(t))), ['Claude Code', 'My own agent']);
+      // Nothing is picked yet, so a second Enter starts no agent. Tab stays inside.
+      await pg.keyboard.press('Enter'); assert.deepEqual(await pg.evaluate(() => [document.activeElement.id, chooseOpen, sending || sent]), ['choose', true, false], 'Enter straight after Send chose for the reviewer');
+      const tabs = []; for (let i = 0; i < 6; i++) { await pg.keyboard.press('Tab'); tabs.push(await pg.evaluate(() => !!document.activeElement.closest('#choose'))); }
+      assert.ok(tabs.every(Boolean), 'Tab left the open chooser');
+      assert.deepEqual([...await offScale(pg, '#choose'), ...await languageLint(pg, '#choose')], [], 'the chooser breaks the language');
+      await pg.keyboard.press('Escape'); await pg.waitForFunction(() => document.querySelector('#choose').hidden);
+      assert.equal(await pg.evaluate(() => sent || sending), false, 'Esc in the chooser sent the notes');
+      await pg.click('#send'); await pg.waitForSelector('#choose.on'); await sleep(350);
+      await lap(pg, 'send'); await pg.click('#ch-opts [data-h="manual"]');
       const f = await sample(pg, 'send', 1300, () => ({ flown: document.querySelectorAll('.pin.flown').length }));
       const drew = f.filter(x => x.lit > 20).length, a = moments.send.a;
       assert.ok(drew >= 4, `the flight drew on only ${drew} of ${f.length} sampled frames; long tasks: ${(await pg.evaluate(() => window.__long)).filter(e => e.t + e.d > a).map(e => `${e.d}ms at +${Math.round(e.t - a)}ms`).join(', ') || 'none'}`);
@@ -306,6 +318,14 @@ const settled = pg => pg.waitForFunction(() => !document.querySelector('#status 
       assert.ok(g.page >= g.card, `the card (right edge ${g.card}) covers the page (left edge ${g.page})`);
       assert.ok(g.scrim, 'the docked card must not dim the page');
       await lap(pg, 'send');
+      // Nobody works on the notes yet, and the tab says so: no phase, no timer, no pulses.
+      const idle = await sample(pg, 'no-agent', 700);
+      assert.ok(idle.every(x => x.lit < 5), 'pulses ran while no agent was working');
+      const no = await pg.evaluate(() => ({ none: document.querySelector('#rc-none').checkVisibility(), start: document.querySelector('#rc-start').textContent, flow: document.querySelector('#rc-flow').hidden, phase: document.querySelector('#rc-phase').hidden,
+        tag: document.querySelector('#orb-st').textContent, time: !!document.querySelector('#status .st-time'), focus: document.activeElement.id, work: document.querySelector('#top').classList.contains('working') }));
+      assert.deepEqual(no, { none: true, start: 'Start Claude CodeG', flow: true, phase: true, tag: 'NO AGENT', time: false, focus: 'rc-prompt', work: false });
+      await settled(pg); assert.match(await pg.textContent('#status'), /No agent is working on your notes yet/);
+      assert.deepEqual([...await offScale(pg, '#receipt'), ...await languageLint(pg, '#receipt')], [], 'the no-agent card breaks the language');
       return `${f.filter(x => x.lit > 20).length}/${f.length} frames drew beams`;
     });
 
@@ -313,6 +333,7 @@ const settled = pg => pg.waitForFunction(() => !document.querySelector('#status 
       await lap(pg, 'working'); notify('Reading 3 pins', '--phase=reading');
       const r = await sample(pg, 'read', 1000);
       assert.ok(r.some(x => x.lit > 5), 'no pulse visited the pins while the agent was reading');
+      assert.deepEqual(await pg.evaluate(() => [document.querySelector('#rc-none').hidden, document.querySelector('#rc-flow').hidden, !!document.querySelector('#status .st-time')]), [true, false, true], 'the first --notify did not start the working card and the timer');
       const before = await pg.evaluate(() => document.querySelectorAll('.rc-loop .cells s.on').length);
       notify('Calmed the bar', '--phase=editing', '--pin=2', '--file=report.html:+3:-1');
       await sleep(150);
@@ -321,8 +342,16 @@ const settled = pg => pg.waitForFunction(() => !document.querySelector('#status 
       assert.ok(st.slabs >= 1, 'the new step did not arrive as a slab');
       assert.deepEqual(st.live, ['02'], 'the pin the agent named is not the lit one');
       assert.equal(st.washLive, 1); assert.equal(st.phase, 'Editing'); assert.equal(st.beam, '62%'); assert.equal(st.pins, '1/3'); assert.equal(st.lines, '+3 −1');
-      const e = await sample(pg, 'edit', 900);
+      const e = await sample(pg, 'edit', 1500, () => {
+        // The ring's far side: the effect pixels in the 3 columns right of the badge, where nothing else draws.
+        const m = document.querySelector('.pin.live'), cv = document.querySelector('#fx'); if (!m?.classList.contains('took')) return { took: 0, ring: 0 };
+        const b = FX.box(m), d = cv.getContext('2d').getImageData(Math.round(b.x + b.w), Math.round(b.y), 3, Math.max(1, Math.round(b.h))).data;
+        let ring = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) ring++;
+        return { took: 1, ring };
+      });
       assert.ok(e.filter(x => x.lit > 5).length >= 3, 'no pulses ran to the pin under edit');
+      assert.ok(e.some(x => x.took), 'the pulse never arrived in the badge');
+      assert.ok(e.some(x => x.ring > 3), 'the ring was not drawn round the badge');
       const after = await pg.evaluate(() => document.querySelectorAll('.rc-loop .cells s.on').length);
       assert.ok(after > before, `progress cells did not fill (${before} -> ${after})`);
       notify('Checking the page', '--phase=checking'); await sleep(300);
@@ -371,7 +400,7 @@ const settled = pg => pg.waitForFunction(() => !document.querySelector('#status 
     await check('Round lands · the sweep line runs down, frames are drawn, badges carry a measured result', async () => {
       fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('<p id="p">', '<p id="p">In short: '));
       const run = path.join(tmp, '.nailr', fs.readdirSync(path.join(tmp, '.nailr')).find(f => /^report\.html-/.test(f)));
-      fs.writeFileSync(path.join(run, 'replies.json'), JSON.stringify({ 1: { reply: 'Shortened the intro.', changes: { text: 'In short' } }, 2: { reply: 'Calmed the bar.', changes: { color: ['#ff0000', '#123456'] } }, 3: 'It has no data for Q1.' }));
+      fs.writeFileSync(path.join(run, 'replies.json'), JSON.stringify({ 1: { reply: 'Shortened the intro.', detail: 'report.html:12, two words in front of the first sentence.', changes: { text: 'In short' } }, 2: { reply: 'Calmed the bar.', changes: { color: ['#ff0000', '#123456'] } }, 3: 'It has no data for Q1.' }));
       notify('Done', '--phase=done');
       const landed = await sampleLanding(pg, 2300, () => ({ ly: parseFloat(document.querySelector('.vel')?.style.getPropertyValue('--ly')) || 0, hit: document.querySelectorAll('.wash.old.hit, .pin.old.hit').length }));
       execFileSync(process.execPath, [pinJs, '--reload', file], { cwd: tmp, env });
@@ -429,7 +458,13 @@ const settled = pg => pg.waitForFunction(() => !document.querySelector('#status 
       await pg.waitForFunction(() => !document.querySelector('#rq-side.ps') && !document.querySelector('#rq-list').getAnimations({ subtree: true }).length);
       assert.deepEqual(await languageLint(pg, '#rq'), [], 'the review view breaks the language on real evidence');
       assert.deepEqual(q.claim, ['MATCHES'], 'the agent\'s text claim on R1·1 was not checked against the page');
-      await pg.keyboard.press('j'); await sleep(200);
+      // The plain answer comes first. The files and lines are one key away, and the D stays out of a result with no detail.
+      const det = () => pg.evaluate(() => { const n = document.querySelector('#rq .det'); return n && [n.querySelector('button').getAttribute('aria-expanded'), n.querySelector('p').checkVisibility(), n.querySelector('p').textContent]; });
+      assert.deepEqual((await det()).slice(0, 2), ['false', false], 'the detail was open before anyone asked for it');
+      await pg.keyboard.press('d'); assert.deepEqual(await det(), ['true', true, 'report.html:12, two words in front of the first sentence.']);
+      assert.deepEqual([...await offScale(pg, '#rq'), ...await languageLint(pg, '#rq')], [], 'the open detail breaks the language');
+      await pg.keyboard.press('d'); assert.equal((await det())[1], false, 'D did not close the detail');
+      await pg.keyboard.press('j'); await sleep(200); assert.equal(await det(), null, 'a reply with no detail shows a Details button');
       const c2 = await pg.evaluate(() => [...document.querySelectorAll('#rq .card .claims .tag')].map(t => t.textContent));
       assert.ok(c2.length === 1 && /^MEASURED #[0-9a-f]{6}$/.test(c2[0]), 'a colour the page does not have was not flagged: ' + c2);
       assert.notEqual(await pg.evaluate(() => document.querySelector('#rq .card .bd').textContent), 'R1·1', 'J did not move to the next result');
@@ -602,11 +637,32 @@ const settled = pg => pg.waitForFunction(() => !document.querySelector('#status 
       srv.p.kill('SIGTERM'); await sleep(300); fs.rmSync(path.join(tmp, '.nailr'), { recursive: true, force: true }); fs.rmSync(path.join(tmp, 'home', '.nailr'), { recursive: true, force: true });
       srv = await start(); pg = await open(browser, srv.url, { reducedMotion: 'reduce' });
       try {
-        await pinAt(pg, .3, .09, 'Shorter intro'); await pg.click('#send');
+        await pinAt(pg, .3, .09, 'Shorter intro'); await pg.click('#send'); await pg.waitForSelector('#choose.on'); await pg.click('#ch-opts [data-h="manual"]');
         const f = await sample(pg, 'still', 600, () => ({ flown: document.querySelectorAll('.pin.flown').length }));
         assert.ok(f.every(x => !x.lit && !x.flown), 'beams were drawn with reduced motion on');
         await pg.waitForSelector('#receipt.on');
       } finally { await pg.context().close().catch(() => {}); }
+    });
+
+    await check('Who works on it · a step that comes while the badges fly is not lost; an agent that fails hands the notes back', async () => {
+      const prefs = agent => { fs.mkdirSync(path.join(tmp, 'home', '.nailr'), { recursive: true }); fs.writeFileSync(path.join(tmp, 'home', '.nailr', 'prefs.json'), JSON.stringify({ agent: { model: {}, effort: {}, ...agent } })); };
+      const again = async agent => { await pg.context().close().catch(() => {}); srv.p.kill('SIGTERM'); await sleep(300); fs.rmSync(path.join(tmp, '.nailr'), { recursive: true, force: true }); prefs(agent); srv = await start(); pg = await open(browser, srv.url); await pinAt(pg, .3, .09, 'Shorter intro'); };
+      const state = () => pg.evaluate(() => ({ on: agentOn, none: document.querySelector('#rc-none').checkVisibility(), tag: document.querySelector('#orb-st').textContent, time: !!document.querySelector('#status .st-time') }));
+      // An agent that waits in pin_notes reports as soon as the round is on disk, before the tab shows it as sent.
+      await again({ harness: 'manual', auto: false });
+      await pg.evaluate(() => { const c = window.call; window.__early = null; window.call = async (p, b) => { const r = await c(p, b); if (p === '/save') { await c('/agent', { step: 'Reading your notes', phase: 'reading' }); window.__early = sending; } return r; }; });
+      await pg.click('#send'); await pg.waitForSelector('#receipt.on'); await sleep(300);
+      assert.equal(await pg.evaluate(() => window.__early), true, 'the step did not arrive while the badges flew, so this proves nothing');
+      assert.deepEqual(await state(), { on: true, none: false, tag: 'READING', time: true }, 'the first step was lost');
+      // The started agent stops with an error: no timer, the reason in the card, and Start again.
+      const bin = path.join(tmp, 'bin', 'claude'), good = fs.readFileSync(bin, 'utf8'); fs.writeFileSync(bin, '#!/bin/sh\nsleep 2.5\nexit 1\n', { mode: 0o755 });
+      try {
+        await again({ harness: 'claude', auto: true }); await pg.click('#send'); await pg.waitForSelector('#receipt.on'); assert.equal((await state()).on, true, 'the agent did not start');
+        await pg.waitForFunction(() => !agentOn, null, { timeout: 8000 }); await sleep(300);
+        assert.deepEqual(await state(), { on: false, none: true, tag: 'NO AGENT', time: false });
+        assert.match(await pg.textContent('#rc-none .t-body'), /Claude Code stopped with exit 1/); assert.equal(await pg.isVisible('#rc-start'), true);
+      } finally { fs.writeFileSync(bin, good, { mode: 0o755 }); await pg.context().close().catch(() => {}); }
+      return 'early step kept, exit 1 hands back';
     });
 
     await check('Language lint · the parts pass on Obsidian, Paper and a phone, each rule catches its breach, migrated surfaces pass', async () => {

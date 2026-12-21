@@ -83,6 +83,17 @@ test('carry: nothing found falls back to the old spot on a page that exists', ()
 });
 
 // ---------- pix ----------
+test('carry: a pin on an svg stays on the svg when a shape inside it now lies under the point', () => {
+  const svg = box('', 0.1, 0.1, 0.4, 0.2, { tag: 'svg', cls: 'pixel-edge', css: { size: '400x200' } }), rect = (x, y) => box('', x, y, 0.012, 0.012, { tag: 'rect' });
+  const p = { page: 0, x: 0.3, y: 0.2, w: 0, h: 0, kind: 'fix', n: 1 }, was = [page([svg, rect(0.12, 0.12)])];
+  const now = [page([svg, rect(0.12, 0.12), rect(0.295, 0.195), rect(0.34, 0.2)])];
+  const [c] = D.carry([{ ...p, anchor: D.anchorOf(was, p) }], now);
+  assert.deepEqual([c.via, D.primaryBox(now[0].boxes, c).tag, D.anchorOf(now, c).cls], ['style', 'svg', 'pixel-edge']);
+  assert.deepEqual(D.pinRect(now[0].boxes, c), { x: 0.1, y: 0.1, w: 0.4, h: 0.2 });
+  const [same] = D.carry([{ ...p, anchor: D.anchorOf(was, p) }], was); assert.equal(same.on, undefined, 'nothing lies on top, so nothing is stored');
+  // The shapes that were redrawn inside the pinned svg are part of the fix, not drift.
+  assert.deepEqual(D.unrequestedChanges(D.boxesForRound(was), now, [c]).map(o => o.tag), []);
+});
 test('png: encode -> decode round-trips and pixOf averages a region', () => {
   const img = decodePng(solid(64, 32, x => (x < 32 ? [255, 0, 0] : [0, 0, 255])));
   assert.equal(img.width, 64); assert.equal(img.height, 32);
@@ -893,6 +904,40 @@ test('pin.js --stay: closing the last tab does not end the session the agent sti
   finally { s.p.kill('SIGTERM'); fs.rmSync(d, { recursive: true, force: true }); }
 }, 'browser', true);
 
+test('replies: a plain reply and its detail are read apart; old one-part replies still work', () => {
+  const X = require('../lib/facts');
+  assert.deepEqual([X.replyText({ reply: 'Darker now', detail: ' a.css:4 ' }), X.replyDetail({ reply: 'Darker now', detail: ' a.css:4 ' })], ['Darker now', 'a.css:4']);
+  assert.deepEqual([X.replyText('Old way'), X.replyDetail('Old way'), X.replyDetail({ reply: 'x', detail: { a: 1 } }), X.replyDetail(null)], ['Old way', '', '', '']);
+  const md = F.formatNotesMd({ title: 'app', round: 1, overall: '', pins: [{ n: 1, kind: 'fix', note: 'x' }], repliesPath: 'r.json', again: 'x' });
+  assert.match(md, /1 or 2 plain sentences/); assert.match(md, /"detail":/);
+  const html = require('../lib/share').reviewHtml({ name: 'a', views: [{ label: 'R1', title: 'Round 1', pages: [], pins: [{ label: '01', kind: 'fix', note: 'n', reply: 'Darker', detail: '<b>a.css</b>', x: 0, y: 0 }, { label: '02', kind: 'fix', note: 'm', reply: 'Old', x: 0, y: 0 }] }], fonts: {} });
+  assert.equal(html.split('<details>').length, 2, 'one closed section, only for the reply that has a detail');
+  assert.ok(html.includes('<summary>Details</summary><p>&lt;b&gt;a.css&lt;/b&gt;</p>'));
+});
+test('pin.js --stay: Send says that no agent was started; Start runs only an allowed agent, on the sent notes, once', async () => {
+  if (process.platform === 'win32') return;   // the stand-in agent is a sh script, and a throwaway HOME stops Chrome there
+  const d = tmpdir(), f = path.join(d, 'report.html'), bin = path.join(d, 'bin'); fs.copyFileSync(fx('report.html'), f); fs.mkdirSync(bin);
+  fs.writeFileSync(path.join(bin, 'claude'), `#!/bin/sh\necho "ARGV: $@"\nn=0; while [ ! -f "${path.join(d, 'stop')}" ] && [ $n -lt 200 ]; do sleep 0.1; n=$((n+1)); done\nexit 3\n`, { mode: 0o755 });
+  const s = await startPin(f, ['--stay'], { HOME: d, PATH: bin + path.delimiter + process.env.PATH }, d);
+  try {
+    assert.equal(json(await call(s, 'GET', '/info')).agent.chosen, false, 'no saved choice yet');
+    const start = async h => json(await call(s, 'POST', '/start', { harness: h })).agent;
+    assert.equal(await start('claude'), 'none', 'nothing was sent, so there is nothing to start on');
+    const saved = json(await call(s, 'POST', '/save', { marked: [tinyPng], overall: '', checked: {}, pins: [{ page: 0, kind: 'fix', note: 'Bigger', x: 0.1, y: 0.05, w: 0, h: 0, crop: tinyPng }] }));
+    assert.equal(saved.agent, 'none');
+    assert.equal(await start('sh'), 'none', 'only the allowlist'); assert.equal(await start('manual'), 'none');
+    assert.equal((await call(s, 'POST', '/start', { harness: 'claude' }, { token: '' })).status, 403);
+    assert.equal(await start('claude'), 'started'); assert.equal(await start('claude'), 'none', 'a second one while the first works');
+    const info = json(await call(s, 'GET', '/info')); assert.equal(info.agentState.steps[0].text, 'Claude Code started'); assert.equal(info.agent.auto, false, 'Start must not turn the switch on');
+    for (let i = 0; i < 50 && !/ARGV/.test(fs.readFileSync(path.join(d, '.nailr', 'report.html.agent.log'), 'utf8')); i++) await sleep(100);
+    assert.match(fs.readFileSync(path.join(d, '.nailr', 'report.html.agent.log'), 'utf8'), /^ARGV: -p Read .*notes\.md and act on each pin/);
+    // The agent dies: the tab is told it failed, and Start is free again. After the next round loads, the old notes are not startable.
+    fs.writeFileSync(path.join(d, 'stop'), '');
+    let st; for (let i = 0; i < 50 && !(st = json(await call(s, 'GET', '/info')).agentState).failed; i++) await sleep(100);
+    assert.equal(st.failed, true, 'an agent that stopped with an error was not reported'); assert.match(st.step, /Claude Code stopped with exit 3/);
+    await call(s, 'POST', '/reload', {}); assert.equal(await start('claude'), 'none', 'Start ran on the notes of a round that is over');
+  } finally { s.p.kill('SIGTERM'); await rmLater(d); }
+}, 'browser', true);
 test('pin.js server: a /save that fails leaves no round folder and does not use up a round number', async () => {
   const d = tmpdir(), f = path.join(d, 'report.html'), store = path.join(d, '.nailr');
   fs.copyFileSync(fx('report.html'), f);

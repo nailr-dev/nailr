@@ -52,13 +52,13 @@ Give up to 4 short choices. With no answer in 10 minutes (`--timeout=<seconds>`)
 
 ## 4. Reply, then hand back
 
-Write `replies.json` in the round folder that `notes.md` names. It needs one short line per pin number, and `"overall"` if there was an overall note:
+Write `replies.json` in the round folder that `notes.md` names. It needs a reply per pin number, and `"overall"` if there was an overall note:
 
 ```json
-{ "1": "Cut the second paragraph", "2": "It means net of refunds", "overall": "Kept the chart, moved the legend", "suggest": ["Run --lint"] }
+{ "1": "Cut the second paragraph", "2": { "reply": "It means net of refunds", "detail": "report.html line 42 reads net_revenue from the Q3 export" }, "overall": "Kept the chart, moved the legend", "suggest": ["Run --lint"] }
 ```
 
-Every pin needs a reply. The next round warns the human about any pin you skipped.
+A reply is 1 or 2 plain sentences for someone who does not read code. Files, lines and values go in `detail`, which the human opens when they want it. Every pin needs a reply. The next round warns the human about any pin you skipped.
 
 When you change a style, give the change as before and after. The review queue checks each value against the page:
 

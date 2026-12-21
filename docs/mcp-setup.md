@@ -87,6 +87,8 @@ Any client that starts a stdio server works. Set the command to `npx` and the ar
 | `pin_ask` | Asks the reviewer one question in the tab and waits for the answer. |
 | `pin_reload` | Loads the next round and returns how each pin measured: `FIXED`, `UNCHANGED`, `ANSWERED`, `HELD` or `BROKEN`, and `PASS` or `FAIL` with the measured value for a pin whose note set a "Done when" target. |
 
+A reply in `replies.json` is 1 or 2 plain sentences. Files, lines and values go in `detail`: `{"1": {"reply": "Darkened the label", "detail": "styles.css line 12"}}`.
+
 The loop: `pin_open`, then `pin_notes` with `wait_seconds`, then fix each pin and write `replies.json`, then `pin_reload`.
 
 ## Check that it works

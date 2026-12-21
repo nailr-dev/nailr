@@ -98,7 +98,11 @@ Every pin block in `notes.md` stays at 1.5 KB or less. Beside the note, the elem
 
 ## Let Nailr start the agent
 
-With `--stay`, Nailr can start Claude Code, Codex or Gemini CLI for you when you press Send. The switch is off by default.
+With `--stay`, Nailr can start Claude Code, Codex or Gemini CLI for you when you press Send. It starts nothing until you choose.
+
+The first Send asks `Who fixes these notes?` and lists the agents found on this machine, plus `My own agent`, which copies the prompt for you to paste. Nailr saves the answer and does not ask again. When no agent is working on a sent round, the tab says so and offers to start one (`G`) or copy the prompt. The timer starts when the agent sends its first step.
+
+To choose or change it by hand:
 
 1. Run `nailr page.html --stay` in the folder of the project you want changed.
 2. Click the companion in the top bar, or press `G`, to open the agent panel.
@@ -119,12 +123,13 @@ Rules: the agent panel also edits `DESIGN.md` in that folder. Each `- ` line is 
 
 ## After a round lands
 
+- The agent's reply is one or two plain sentences. Its files, lines and values sit behind `Details` (`D`) in the note card and in the review view.
 - Each earlier pin gets a measured result: `FIXED`, `ANSWERED`, `HELD`, `BROKEN` or `UNCHANGED`.
 - **Done when.** `FIXED` only means something changed where the pin sits. When a Fix note says what done looks like in words the page can be measured against, the result is `PASS` or `FAIL` with the measured value. Write it in the note: `Raise the contrast to at least 4.5:1`, `font size at least 14px`, `max width 600px`, `padding to 16px`, `text colour #222`. The note card says `Done when: contrast at least 4.5:1` before you send, so you see what will be measured. `notes.md` gives the agent the same line, and `pin_reload` and `--reload --json` return the target, the measured value and whether it was met. Measured today: contrast, font size and weight, width, height, padding, margin, gap, corner radius, text colour and background, three targets a pin at most, on the first element under the pin. A note with no such wording is judged as before, and so is a target that cannot be measured (shown as `NOT MEASURED`).
-- Drift (`D`) marks what changed outside the pins: restyled, new text, moved and deleted elements. A change beside a Fix pin is tagged with that pin ("New text · with R1·3") for you to look over; one away from every pin has no pin on its tag. Click a tag to ask for it to be put back. Keep pins stay strict: a changed Keep reads BROKEN.
+- Drift (`D`, when no reply with details is open) marks what changed outside the pins: restyled, new text, moved and deleted elements. A change beside a Fix pin is tagged with that pin ("New text · with R1·3") for you to look over; one away from every pin has no pin on its tag. Click a tag to ask for it to be put back. Keep pins stay strict: a changed Keep reads BROKEN.
 - **Earned freedom.** The room the agent gets grows with the rules you save in Nailr (from a pin, or in the agent panel). They go in `DESIGN.md`. A rule written into that file any other way is still followed, but does not count, so an agent cannot give itself more room. With fewer than 5 saved rules it stays **on the pin**: a fix changes only what its pin points at. From 5 rules it may work **around the pin**: add, move or restyle what sits beside it when the note needs it. From 15 it has a **free hand**: it may also change other parts of the page that one of your rules covers, and must name the rule. The agent panel shows the level and how many rules open the next one. `notes.md` tells the agent what its room allows, not how more is earned.
 - After a round lands, the review queue shows each result with the element before and after, and what changed in its style and text. `A` accepts, `R` re-pins, `J` skips. `Shift+A` accepts only the pins that measured `FIXED`, `ANSWERED` or `HELD`. It never accepts `UNCHANGED` or `BROKEN`, or a pin where the agent's claimed change does not match the page.
-- The agent can give a style change as before and after in `replies.json`: `{"3": {"reply": "Darkened the label", "changes": {"color": ["#8a8a8a", "#222222"]}}}`. The queue checks each value against the page and shows `MATCHES`, `MEASURED <value>` or `NOT MEASURED`.
+- The agent can give a style change as before and after in `replies.json`: `{"3": {"reply": "Darkened the label", "detail": "report.css:41, --label", "changes": {"color": ["#8a8a8a", "#222222"]}}}`. The queue checks each value against the page and shows `MATCHES`, `MEASURED <value>` or `NOT MEASURED`.
 - Share (`E`) writes `.nailr/<name>.review.html`: one static file with every round, pin, reply and result. Pictures go in as WebP, about 5x smaller than PNG for pages with photos. Turn pictures off in the Share panel for a file of a few hundred KB. It loads nothing from the network, and Nailr never uploads it. You send it yourself. Last round's pins carry their evidence in the file: before and after crops, what changed, and the agent's claims with their checks.
 
 ## What makes the engine different

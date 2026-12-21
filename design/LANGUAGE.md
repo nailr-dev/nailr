@@ -161,6 +161,12 @@ Every surface in `ui.html` is built exclusively from these parts. Each part has 
 - **States:** Idle at `50%`; dragging updates `--w` directly.
 - **Don'ts:** Never draw a pin badge, check mark, or text label on top of the evidence crop.
 
+### Chooser (`#choose`)
+- **Anatomy:** A focused panel under the button that opened it: header with the question, one `.rw` for each choice (square, name in `600`, what it does in mono on the right), one line of `t-body` that says what the choice allows.
+- **States:** It opens only when the answer is needed, and the answer is saved, so it opens once. `Esc` or a click outside cancels it and the action behind it.
+- **Keys:** Focus goes to the panel, not to a row, so `Enter` does nothing until an arrow or `Tab` picks a row. `Tab` stays inside.
+- **Don'ts:** Never preselect a choice that starts something. Never ask when there is only one possible answer.
+
 ### Registration frame and nodes (`.nd`, `.fr`)
 - **Anatomy:** `1px` solid outline (`--cyan` for panel focus, `--c` for element selection) with `5px × 5px` solid square nodes (`0px` radius) at all 4 corners.
 - **States:** Shown on the single focused panel (`.pn.focus`) and on pinned/wiped elements.
@@ -190,6 +196,9 @@ Every surface in `ui.html` is built exclusively from these parts. Each part has 
 - **Three narrative moments (`0.5s` to `1.5s` on `#fx`):**
   1. **Send (`flight`):** Pin badges travel along their lanes into the agent companion.
   2. **Working (`workFX`):** Waiting card unfolds from the companion; the page makes room; steps arrive as slabs; pulses travel only to the pin the agent named.
+     - **The pulse goes into the badge.** One run takes `1260ms` on `--ease`, one run each `2240ms`. The tail drains at the badge edge and never crosses the badge. The point splits into two lights, `7` effect pixels long, that run round a ring `4px` outside the badge (`588ms`, `60%` to `20%`). The ring then fades (`532ms`), and the badge grows `6%` and settles in a blue glow at `40%`.
+     - The glow is a pseudo-element's shadow that only changes opacity. The live badge's own orange glow is off for that time, because blue over orange turns brown. No CSS `blur()`.
+     - Nothing runs before an agent works: no pulse, no phase, no timer. The first `--notify` starts them.
   3. **Round lands (`landRound`):** Beams sweep down the page revealing the new round; earlier pins draw their frames node by node and stamp their measured verdicts.
 
 ### Signature effect: the left-to-right light pass
@@ -208,6 +217,7 @@ One clean horizontal light beam travels left to right **once** (`900ms`, `--ease
 | Hover / selection tint | Pointer or keyboard move | `200ms` | Confirms target immediately |
 | Scroll rail opacity | Scroll event / `900ms` idle | `200ms` / `400ms` | Shows scroll depth, then gets out of the way |
 | Open/working cells | Agent running or open items wait | `2.4s` breath (`opacity` only) | One quiet heartbeat for live work |
+| Pulse into the badge, then its ring (`.pin.took`) | The agent works on that pin | `1260ms` + `1120ms` | Shows which pin is being edited |
 | Send / Working / Land | Round lifecycle events | `0.5s–1.5s` | Reports real round transitions |
 
 ### What never moves
