@@ -33,7 +33,7 @@ const jsonOut = has('--json'), paste = has('--paste'), live = has('--live'), fre
 const notifyMode = has('--notify'), reloadMode = has('--reload'), askMode = has('--ask');
 const skinFlag = (args.find(a => a.startsWith('--skin=')) || '').slice(7);
 if (has('--help') || (!target && !paste)) { console.log(USAGE); process.exit(has('--help') ? 0 : 1); }
-const checkMode = target === 'check', fail = m => { console.error(m); process.exit(checkMode ? 2 : 1); };
+const checkMode = target === 'check', fail = m => { console.error(checkMode ? K.plain(m, 2000) : m); process.exit(checkMode ? 2 : 1); };   // in CI a message can name a page from a repo file
 boostProcess();
 // The started agent may run pin.js only as --notify and --ask (lib/agent.js). Those only talk to an open --stay session, so
 // with them no subcommand and no --reload may run: `mcp` and `--reload` lead to a capture, and a capture loads config plugins.
@@ -107,7 +107,7 @@ if (checkMode) {
   const baseUrl = (args.find(a => a.startsWith('--base=')) || '').slice(7), save = has('--save'); let book;
   try { book = K.load(process.cwd()); } catch (e) { fail(e.message); }
   if (baseUrl && !/^https?:\/\/[^/]/.test(baseUrl)) fail('--base takes an http or https address.');
-  const at = key => (K.isPath(key) ? baseUrl && new URL(baseUrl).origin + key : key);
+  const at = key => (K.isPath(key) ? baseUrl && new URL(baseUrl).origin + key : './' + key);   // './': a file name never reads as a flag or an address
   target = args.filter(a => !a.startsWith('--'))[1];
   if (!target) {
     const keys = Object.keys(book.pages);
@@ -125,8 +125,9 @@ if (checkMode) {
   }
   const key = K.keyOf(target, process.cwd());
   if (!key) fail('Run nailr check from a folder above the file, so its path in the checks file is the same for everyone.');
+  if (!K.okKey(key, process.cwd())) fail(`nailr check cannot name this page in its file: ${key}. Rename the file.`);
   checkEntry = { key, book, save, old: book.pages[key] || null };
-  if (!save && !checkEntry.old) fail(`${key} is not in ${K.FILE}. Save it with: nailr check ${target} --save`);
+  if (!save && !checkEntry.old) fail(`No saved pins for ${key} in ${K.FILE}. Save it with: nailr check ${target} --save`);
 }
 
 const cfgStartDir = (!paste && target && target !== '-' && !/^https?:\/\//.test(target) && fs.existsSync(path.resolve(target)))

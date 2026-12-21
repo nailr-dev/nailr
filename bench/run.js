@@ -1361,6 +1361,9 @@ test('check: a page key is a relative path or the path of an address; nothing ou
   assert.equal(K.keyOf(path.join(cwd, 'a.html'), cwd), 'a.html');
   assert.equal(K.keyOf('http://localhost:3000/pricing?x=1#top', cwd), '/pricing?x=1');
   assert.equal(K.keyOf('https://preview-7.example.app/pricing?x=1', cwd), '/pricing?x=1');
+  assert.equal(K.keyOf('https://p.example/a?tab=2&x-vercel-protection-bypass=abc&code=9&id=0123456789abcdef0123456789', cwd), '/a?tab=2', 'a secret in the address must not reach a committed file');
+  for (const bad of ['--plugins', '-x.html', 'http://evil.example/', 'HTTPS://evil.example', 'file:///etc/passwd', '../b.html', '/etc/../x', 'a\u001b[2J.html', './a.html', '', 'x/../a.html']) assert.ok(!K.okKey(bad, cwd), bad);
+  for (const ok of ['a.html', 'site/a b.html', '/', '/pricing?x=1', '//evil.example/x']) assert.ok(K.okKey(ok, cwd), ok);
   for (const out of ['../b.html', path.resolve('/etc/hosts'), '.']) assert.equal(K.keyOf(out, cwd), null, out);
 });
 test('check: the pins that stand are Keep pins and Fix pins with a target; a followed-up or deleted one ends; ids differ by round folder', () => {
@@ -1377,9 +1380,10 @@ test('check: the file goes through base64 and back; a broken or newer file is re
   assert.deepEqual(K.unpack(K.pack(checkPix(7))), checkPix(7)); assert.equal(K.unpack('AAAA'), null); assert.equal(K.pack(null), null);
   assert.deepEqual(Object.keys(K.load(d).pages), []);
   K.store(d, { pages: { 'a.html': { width: 1440, pins: [] } } }); assert.equal(K.load(d).pages['a.html'].width, 1440);
-  for (const bad of ['{', '[]', '{"version":2,"pages":{}}', '{"version":1,"pages":[]}']) { fs.writeFileSync(path.join(d, K.FILE), bad); assert.throws(() => K.load(d), /nailr\.checks\.json/); }
+  for (const bad of ['{', '[]', '{"version":2,"pages":{}}', '{"version":1,"pages":[]}', '{"version":1,"pages":{"--plugins":{"pins":[]}}}', '{"version":1,"pages":{"http://evil.example/":{"pins":[]}}}']) { fs.writeFileSync(path.join(d, K.FILE), bad); assert.throws(() => K.load(d), /nailr\.checks\.json/); }
   const line = K.report('a\u001b[2Jb', [{ id: 'x', kind: 'keep', note: 'red \u001b[31m\u202e\r\nnext', result: 'BROKEN', why: ['text a\u0007'] }]);
-  assert.ok(!/[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u202e]/.test(line), JSON.stringify(line)); assert.match(line, /^a \[2Jb: 1 of 1 broken\n/);
+  assert.ok(!/[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u202e]/.test(line), JSON.stringify(line)); assert.match(line, /^nailr check a \[2Jb: 1 of 1 broken\n/);
+  assert.ok(!/^\s*(::|##\[)/m.test(K.report('::error::x', [{ id: 'x', kind: 'fix', note: '::stop-commands::x', result: 'FAIL', why: ['::set-env name=a::b'] }])), 'a line must not read as a CI command');
   fs.rmSync(d, { recursive: true, force: true });
 });
 test('check: a Keep breaks on its text or its picture; on another system the style decides and a changed picture alone is CHECK; a target passes or fails', () => {
@@ -1427,7 +1431,7 @@ test('nailr check: saves approved pins, then exits 0 when they hold, 1 when one 
     const saved = await run('report.html', '--save'); assert.equal(saved.code, 0, saved.err); assert.match(saved.out, /Saved 2 for report\.html/);
     const held = await run('--json'); assert.equal(held.code, 0, held.err + held.out); assert.deepEqual(results(held), [['keep', 'HELD'], ['fix', 'PASS']]);
     fs.writeFileSync(f, good.replace('h1 { font-size: 2.5rem;', 'h1 { color: #c4c8ce; font-size: 2.5rem;'));
-    const miss = await run('report.html'); assert.equal(miss.code, 1); assert.match(miss.out, /1 of 2 broken/); assert.match(miss.out, /FAIL {4}Fix "Readable"\n +contrast at least 4\.5:1, measured 1\.\d+:1/);
+    const miss = await run('report.html'); assert.equal(miss.code, 1); assert.match(miss.out, /1 of 2 broken/); assert.match(miss.out, /FAIL {4}Fix "Readable"\n +- contrast at least 4\.5:1, measured 1\.\d+:1/);
     fs.copyFileSync(fx('report-restyled.html'), f);
     const broke = await run('report.html', '--json'); assert.equal(broke.code, 1); assert.equal(results(broke)[0][1], 'BROKEN');
     const again = await run('report.html', '--save'); assert.equal(again.code, 0); assert.match(again.out, /Not saved/); assert.equal((await run('report.html')).code, 1, 'saving again must not approve a broken Keep');
@@ -1435,7 +1439,7 @@ test('nailr check: saves approved pins, then exits 0 when they hold, 1 when one 
     fs.writeFileSync(f, good);
     const book = K.load(d); K.store(d, { pages: { '/report': book.pages['report.html'] } });
     const lost = await run(); assert.equal(lost.code, 2); assert.match(lost.err, /--base=/);
-    const base = `--base=http://127.0.0.1:${web.address().port}`, live = await run(base); assert.equal(live.code, 0, live.err + live.out); assert.match(live.out, /^\/report: all 2 hold/);
+    const base = `--base=http://127.0.0.1:${web.address().port}`, live = await run(base); assert.equal(live.code, 0, live.err + live.out); assert.match(live.out, /^nailr check \/report: all 2 hold/);
     // Saved on another system: the same page still passes, whatever its picture says.
     const other = K.load(d); other.pages['/report'].pins.forEach(p => { p.platform = 'other'; if (p.pix) p.pix = K.pack(checkPix(0)); }); K.store(d, other);
     const far = await run(base, '--json'); assert.equal(far.code, 0, far.out); assert.equal(results(far)[0][1], 'CHECK'); assert.equal((await run(base, '--strict')).code, 1);
