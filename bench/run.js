@@ -1363,7 +1363,7 @@ test('check: a page key is a relative path or the path of an address; nothing ou
   assert.equal(K.keyOf('https://preview-7.example.app/pricing?x=1', cwd), '/pricing?x=1');
   assert.equal(K.keyOf('https://p.example/a?tab=2&x-vercel-protection-bypass=abc&code=9&id=0123456789abcdef0123456789', cwd), '/a?tab=2', 'a secret in the address must not reach a committed file');
   assert.equal(K.keyOf('https://p.example/a?q=aGVsbG8+d29ybGQ/aGVsbG8=', cwd), '/a');
-  assert.equal(K.out('page.goto: net::ERR at https://me:pw@p.example/a?token=abc&tab=2 stop'), 'page.goto: net: :ERR at https://p.example/a?tab=2 stop', 'an error must not print the secret');
+  assert.equal(K.cutAddress('page.goto: net::ERR_X at https://me:pw@p.example/a?q="x" y&token=abc\nCall log: https://p.example/cb?code=9'), 'page.goto: net::ERR_X at (address)', 'an error must not print a secret, whatever stands before it');
   for (const bad of ['--plugins', '-x.html', 'http://evil.example/', 'HTTPS://evil.example', 'file:///etc/passwd', '../b.html', '/etc/../x', 'a\u001b[2J.html', './a.html', '', 'x/../a.html']) assert.ok(!K.okKey(bad, cwd), bad);
   for (const ok of ['a.html', 'site/a b.html', '/', '/pricing?x=1', '//evil.example/x']) assert.ok(K.okKey(ok, cwd), ok);
   for (const out of ['../b.html', path.resolve('/etc/hosts'), '.']) assert.equal(K.keyOf(out, cwd), null, out);
@@ -1382,14 +1382,12 @@ test('check: the file goes through base64 and back; a broken or newer file is re
   assert.deepEqual(K.unpack(K.pack(checkPix(7))), checkPix(7)); assert.equal(K.unpack('AAAA'), null); assert.equal(K.pack(null), null);
   assert.deepEqual(Object.keys(K.load(d).pages), []);
   K.store(d, { pages: { 'a.html': { width: 1440, pins: [] } } }); assert.equal(K.load(d).pages['a.html'].width, 1440);
+  if (process.platform !== 'win32') { const l = tmpdir(); fs.symlinkSync(path.join(l, 'elsewhere.json'), path.join(l, K.FILE)); assert.throws(() => K.store(l, { pages: {} }), /is a link/); assert.throws(() => K.load(l), /is a link/); assert.ok(!fs.existsSync(path.join(l, 'elsewhere.json'))); fs.rmSync(l, { recursive: true, force: true }); }
   for (const bad of ['{', '[]', '{"version":2,"pages":{}}', '{"version":1,"pages":[]}', '{"version":1,"pages":{"--plugins":{"pins":[]}}}', '{"version":1,"pages":{"http://evil.example/":{"pins":[]}}}']) { fs.writeFileSync(path.join(d, K.FILE), bad); assert.throws(() => K.load(d), /nailr\.checks\.json/); }
   const line = K.report('a\u001b[2Jb', [{ id: 'x', kind: 'keep', note: 'red \u001b[31m\u202e\r\nnext', result: 'BROKEN', why: ['text a\u0007'] }]);
   assert.ok(!/[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u202e]/.test(line), JSON.stringify(line)); assert.match(line, /^nailr check a \[2Jb: 1 of 1 broken\n/);
   assert.ok(!/::|##/.test(K.report('::error::x', [{ id: 'x', kind: 'fix', note: 'a ##vso[task.setvariable]b', result: 'FAIL', why: ['::set-env name=a::b'] }])), 'a line must not read as a CI command');
   for (const s of ['###[error]', '####vso[x]', ':::error::', '::::']) assert.ok(!/::|##/.test(K.out(s)), K.out(s));
-  for (const u of ['http://h/a?q="x"&token=SEKRET', 'http://h/a?q=<b> c&token=SEKRET']) for (const m of [u, new URL(u).href]) assert.equal(K.hide(`failed at ${m}, stop`, u), 'failed at the page, stop');
-  assert.equal(K.hide('report.html is missing', 'report.html'), 'report.html is missing');
-  for (const u of ["http://h/a?q=(x)&token=SEKRET", "http://h/a?q='&token=SEKRET", "http://u:SEKRET')@h/a"]) assert.ok(!K.out(`failed at ${u}`).includes('SEKRET'), K.out(u));
   fs.rmSync(d, { recursive: true, force: true });
 });
 test('check: a Keep breaks on its text or its picture; on another system the style decides and a changed picture alone is CHECK; a target passes or fails', () => {
@@ -1400,6 +1398,7 @@ test('check: a Keep breaks on its text or its picture; on another system the sty
   assert.equal(run({}, checkPix(200)).result, 'BROKEN');
   const text = run({ text: 'Get it', sum: D.textSum('Get it') }, checkPix(10)); assert.equal(text.result, 'BROKEN'); assert.match(text.why[0], /^text Download -> Get it/);
   assert.equal(run(null, checkPix(10)).result, 'MISSING');
+  assert.deepEqual([run({ css: { ...css, color: '#eeeeff' } }, checkPix(10)).result, run({ css: { ...css, font: '18px/500 Inter' } }, checkPix(10)).result], ['BROKEN', 'BROKEN'], 'a style change that a 16x16 picture misses');
   assert.equal(run({}, null).result, 'CHECK', 'a picture that cannot be read is never a pass');
   assert.equal(run({}, checkPix(200), false).result, 'CHECK');
   assert.equal(run({ css: { ...css, size: '204x51' } }, checkPix(200), false).result, 'CHECK', 'fonts alone move the size on another system');
@@ -1417,6 +1416,11 @@ test('check: saving keeps what does not hold as it was, keeps other people\'s pi
   assert.deepEqual(next.entry.pins, old.pins, 'a broken Keep is not written over with its broken state');
   const ended = K.entryOf({ ...arg, old, pixAt: () => checkPix(10), rounds: [...rounds, { src: 'a-2', pins: [], carried: [{ src: 'a-1', origN: 2, status: 'deleted' }] }] });
   assert.deepEqual(ended.entry.pins.map(p => p.id), [first.entry.pins[0].id, 'mate000000']);
+  // A later round carries the Keep with an anchor taken from the page as it was then. That text was never approved.
+  const broken = [page(checkBoxes({ text: 'Get it now', sum: D.textSum('Get it now') }))], moved = { src: 'a-1', origN: 2, status: 'locked', kind: 'keep', page: 0, x: 0.2, y: 0.52, w: 0, h: 0, anchor: D.anchorOf(broken, { page: 0, x: 0.2, y: 0.52 }) };
+  const later = K.entryOf({ ...arg, old, pages: broken, pixAt: () => checkPix(10), rounds: [...rounds, { src: 'a-2', pins: [], carried: [moved] }] });
+  assert.deepEqual(later.refused.map(r => [r.note, r.result]), [['n2', 'BROKEN']]); assert.deepEqual(later.entry.pins[1], old.pins[1], 'the file keeps the approved text');
+  assert.equal(K.entryOf({ ...arg, old: { pins: [null, 'x'] }, pixAt: () => checkPix(10) }).entry.pins.length, 2);
   assert.deepEqual(K.runEntry({ pins: [null, 5, { kind: 'x' }] }, pages, () => null, 'linux'), []); assert.deepEqual(K.runEntry({ pins: 'no' }, pages, () => null, 'linux'), []);
 });
 test('nailr check: saves approved pins, then exits 0 when they hold, 1 when one breaks, 2 when it cannot check', async () => {
@@ -1424,7 +1428,7 @@ test('nailr check: saves approved pins, then exits 0 when they hold, 1 when one 
   const run = (...a) => new Promise(res => { const p = spawn(process.execPath, [path.join(root, 'pin.js'), 'check', ...a], { cwd: d, env }); let out = '', err = ''; p.stdout.on('data', x => { out += x; }); p.stderr.on('data', x => { err += x; }); p.on('close', code => res({ code, out, err })); });
   const results = r => JSON.parse(r.out).pages[0].results.map(x => [x.kind, x.result]);
   fs.writeFileSync(f, good);
-  const web = http.createServer((q, r) => { r.writeHead(200, { 'content-type': 'text/html' }); r.end(fs.readFileSync(f)); }); await new Promise(r => web.listen(0, '127.0.0.1', r));
+  const web = http.createServer((q, r) => { r.writeHead(q.url.startsWith('/report') ? answer : 404, { 'content-type': 'text/html' }); r.end(fs.readFileSync(f)); }); let answer = 200; await new Promise(r => web.listen(0, '127.0.0.1', r));
   try {
     assert.equal((await run()).code, 2); assert.equal((await run('report.html')).code, 2);
     const none = await run('report.html', '--save'); assert.equal(none.code, 2); assert.match(none.err, /Nothing to save/); assert.ok(!fs.existsSync(path.join(d, K.FILE)));
@@ -1446,6 +1450,9 @@ test('nailr check: saves approved pins, then exits 0 when they hold, 1 when one 
     const book = K.load(d); K.store(d, { pages: { '/report': book.pages['report.html'] } });
     const lost = await run(); assert.equal(lost.code, 2); assert.match(lost.err, /--base=/);
     const base = `--base=http://127.0.0.1:${web.address().port}`, live = await run(base); assert.equal(live.code, 0, live.err + live.out); assert.match(live.out, /^nailr check \/report: all 2 hold/);
+    answer = 500; const err = await run(base); assert.equal(err.code, 2, 'an error page is not measured'); assert.match(err.err, /answered 500/); answer = 200;
+    assert.equal((await run(base, '--mobile')).code, 2, 'another width is another layout');
+    for (const odd of [[base + '/pr-12/'], ['a.html', 'b.html'], ['report.html', '--reload'], ['report.html', '--live']]) assert.equal((await run(...odd)).code, 2, odd.join(' '));
     // Saved on another system: the same page still passes, whatever its picture says.
     const other = K.load(d); other.pages['/report'].pins.forEach(p => { p.platform = 'other'; if (p.pix) p.pix = K.pack(checkPix(0)); }); K.store(d, other);
     const far = await run(base, '--json'); assert.equal(far.code, 0, far.out); assert.equal(results(far)[0][1], 'CHECK'); assert.equal((await run(base, '--strict')).code, 1);

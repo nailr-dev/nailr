@@ -33,7 +33,7 @@ const jsonOut = has('--json'), paste = has('--paste'), live = has('--live'), fre
 const notifyMode = has('--notify'), reloadMode = has('--reload'), askMode = has('--ask');
 const skinFlag = (args.find(a => a.startsWith('--skin=')) || '').slice(7);
 if (has('--help') || (!target && !paste)) { console.log(USAGE); process.exit(has('--help') ? 0 : 1); }
-const checkMode = target === 'check', fail = m => { console.error(checkMode ? K.out(C.redact(K.hide(m, target), 2000), 2000) : m); process.exit(checkMode ? 2 : 1); };   // in CI a message can name a page from a repo file
+const checkMode = target === 'check', fail = m => { console.error(checkMode ? K.out(m, 2000) : m); process.exit(checkMode ? 2 : 1); };   // in CI a message can name a page from a repo file
 boostProcess();
 // The started agent may run pin.js only as --notify and --ask (lib/agent.js). Those only talk to an open --stay session, so
 // with them no subcommand and no --reload may run: `mcp` and `--reload` lead to a capture, and a capture loads config plugins.
@@ -106,7 +106,10 @@ let checkEntry = null;
 if (checkMode) {
   const baseUrl = (args.find(a => a.startsWith('--base=')) || '').slice(7), save = has('--save'); let book;
   try { book = K.load(process.cwd()); } catch (e) { fail(e.message); }
-  if (baseUrl && !/^https?:\/\/[^/]/.test(baseUrl)) fail('--base takes an http or https address.');
+  if (baseUrl) { let b; try { b = new URL(baseUrl); } catch { /* said below */ }
+    if (!b || !/^https?:$/.test(b.protocol) || b.pathname !== '/' || b.search) fail('--base takes the start of an http or https address, with no path: --base=https://preview.example'); }
+  const no = ['--reload', '--live', '--paste'].find(has); if (no) fail(`nailr check does not take ${no}.`);
+  if (args.filter(a => !a.startsWith('--')).length > 2) fail('nailr check takes one page, or none for every page in the file.');
   const at = key => (K.isPath(key) ? baseUrl && new URL(baseUrl).origin + key : './' + key);   // './': a file name never reads as a flag or an address
   target = args.filter(a => !a.startsWith('--'))[1];
   if (!target) {
@@ -120,8 +123,8 @@ if (checkMode) {
       worst = Math.max(worst, run.status ?? 2);
       if (jsonOut) try { pagesOut.push(...JSON.parse(run.stdout).pages); } catch { pagesOut.push({ page: k, ok: false, error: 'could not check' }); }
     }
-    if (jsonOut) console.log(JSON.stringify({ ok: !worst, pages: pagesOut }, null, 2));
-    process.exit(worst);
+    process.stdout.write(jsonOut ? JSON.stringify({ ok: !worst, pages: pagesOut }, null, 2) + '\n' : '', () => process.exit(worst));
+    return;   // the last line leaves first: a pipe holds only 64 KB
   }
   const key = K.keyOf(target, process.cwd());
   if (!key) fail('Run nailr check from a folder above the file, so its path in the checks file is the same for everyone.');
@@ -139,7 +142,8 @@ const wait = has('--wait');
 const watch = has('--watch') || !!cfg.watch;
 const stay = !checkMode && (has('--stay') || watch || !!cfg.stay);
 const lint = has('--lint') || (has('--no-lint') ? false : !!cfg.lint);
-const asked = has('--mobile') ? 390 : +(args.find(a => a.startsWith('--width=')) || '').slice(8) || +checkEntry?.old?.width || (+cfg.width || 0);
+const checkWidth = +checkEntry?.old?.width >= 200 && +checkEntry.old.width <= 5000 ? Math.round(+checkEntry.old.width) : 0;   // from a repo file, so only a real width
+const asked = has('--mobile') ? 390 : +(args.find(a => a.startsWith('--width=')) || '').slice(8) || checkWidth || (+cfg.width || 0);
 const defaultSkin = skinFlag || cfg.skin || '';
 
 // Lightweight bridge CLI: --notify, --ask or --reload talks to an open --stay session over localhost.
@@ -197,6 +201,7 @@ if (file && fs.statSync(file).isDirectory()) fail('That is a folder. Give one fi
 const ext = file ? path.extname(file).toLowerCase() : '';
 if (live && !isUrl && !['.html', '.htm'].includes(ext)) fail('--live works with an address (http://localhost:3000) or an .html file.');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pin-'));
+if (checkMode) process.on('exit', () => fs.rmSync(tmp, { recursive: true, force: true }));
 const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 const IMAGES = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif', '.svg': 'image/svg+xml', '.avif': 'image/avif' };
 const WORD = ['.docx', '.doc', '.rtf', '.odt'], MD = ['.md', '.markdown', '.mdx'], TABLE = { '.csv': ',', '.tsv': '\t' };
@@ -337,7 +342,7 @@ const macros = () => {
 };
 
 (async () => {
-  let pages = [], route = '', lintList = [], hash = '', timing = null, decoded = new Map(), runtime = [], view = null;
+  let pages = [], route = '', lintList = [], hash = '', timing = null, decoded = new Map(), runtime = [], view = null, status = 0;
   let all = [], lastR = null, lastDir = null, ledger = [], last = null, replyWarning = '', unrequested = [], hasOldPages = false, history = [];
   let agentState = { step: '', phase: 'idle', suggest: [], steps: [], files: [] };
   const sseClients = new Set();
@@ -371,7 +376,7 @@ const macros = () => {
   async function loadState(given) {
     const res = await render(given);
     pages = res.pages; route = res.route || ''; lintList = res.lint || []; timing = res.timing || null;
-    runtime = res.runtime || []; view = res.view || null;   // what went wrong while the page loaded or was used, and the state it was seen in
+    runtime = res.runtime || []; view = res.view || null; status = res.status || 0;   // what went wrong while the page loaded or was used, and the state it was seen in
     hash = D.roundHash(pages);
     decoded = new Map();
     all = rounds().map(d => ({ d, j: readJson(path.join(store, d, 'pins.json')) })).filter(r => r.j?.pins).map(r => ({ ...r.j, src: r.d }));
@@ -403,9 +408,14 @@ const macros = () => {
 
   // `nailr check`: the page is read, so save or measure the approved pins and stop. No server, no tab.
   if (checkMode) {
-    const { key, book, save, old } = checkEntry, done = code => { fs.rmSync(tmp, { recursive: true, force: true }); process.stdout.write('', () => process.exit(code)); };   // after the last line has left, which on Windows is later
+    const { key, book, save, old } = checkEntry, done = code => { process.stdout.write('', () => process.exit(code)); };   // after the last line has left, which on Windows is later
+    if (status >= 400) return fail(`The page answered ${status}, so there is nothing to measure.`);
+    if (checkWidth && width !== checkWidth) return fail(`These pins were saved at ${checkWidth}px. Leave the width out, or remove the page from ${K.FILE} to start again at ${width}px.`);
     if (save) {
-      const { entry, saved, refused } = K.entryOf({ old, rounds: all, pages, pixAt, width, platform: process.platform });
+      // Pins of a round at another width were approved on another layout.
+      const rounds = all.map(r => (r.width && r.width !== width ? { ...r, pins: [] } : r)), skipped = all.find(r => r.width && r.width !== width && r.pins.length);
+      if (skipped) console.error(`Pins from rounds at ${skipped.width}px are left out: this page is saved at ${width}px.`);
+      const { entry, saved, refused } = K.entryOf({ old, rounds, pages, pixAt, width, platform: process.platform });
       if (!entry.pins.length && !old) { console.error(`Nothing to save for ${K.out(key)}: no Keep pin and no "Done when" target holds on this page.${refused.length ? '\n' + K.report(key, refused) : ''}`); return done(2); }
       if (entry.pins.length) book.pages[key] = entry; else delete book.pages[key];
       K.store(process.cwd(), book);
@@ -415,7 +425,7 @@ const macros = () => {
     }
     const list = K.runEntry(old, pages, pixAt, process.platform), t = K.tally(list), ok = list.length > 0 && !t.bad && !(has('--strict') && t.look);
     if (jsonOut) console.log(JSON.stringify({ ok, pages: [{ page: key, ok, results: list.map(K.publicRow) }] }, null, 2));
-    else console.log(K.report(key, list));
+    else console.log(list.length ? K.report(key, list) : `No pin that nailr can read for ${K.out(key)} in ${K.FILE}.`);
     return done(ok ? 0 : list.length ? 1 : 2);
   }
 
@@ -488,7 +498,7 @@ const macros = () => {
     });
     fs.writeFileSync(`${dir}/notes.md`, md);
     fs.writeFileSync(`${dir}/pins.json`, JSON.stringify({
-      schema: 2, round, target: file || target, route, live, hash, overall,
+      schema: 2, round, target: file || target, route, live, width, hash, overall,
       room: F.freedom(rulesNow().saved).level,     // the agent's room when these notes were sent: rules saved later do not change how this round is read
       boxes: D.boxesForRound(pages),
       pins: pins.map((p, i) => ({
@@ -829,4 +839,4 @@ const macros = () => {
     logBanner('Pin here: ' + url + (watch ? '\nWatching ' + path.basename(file) + ' for live reloads.' : '') + (wait && !stay ? '' : '\nCtrl+C when done.'));
     if (!has('--no-open')) openUrl(url);
   });
-})().catch(e => fail('Could not open that: ' + e.message));
+})().catch(e => fail('Could not open that: ' + (checkMode ? K.cutAddress(e.message) : e.message)));
