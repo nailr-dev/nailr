@@ -33,7 +33,7 @@ const jsonOut = has('--json'), paste = has('--paste'), live = has('--live'), fre
 const notifyMode = has('--notify'), reloadMode = has('--reload'), askMode = has('--ask');
 const skinFlag = (args.find(a => a.startsWith('--skin=')) || '').slice(7);
 if (has('--help') || (!target && !paste)) { console.log(USAGE); process.exit(has('--help') ? 0 : 1); }
-const checkMode = target === 'check', fail = m => { console.error(checkMode ? K.out(m, 2000) : m); process.exit(checkMode ? 2 : 1); };   // in CI a message can name a page from a repo file
+const checkMode = target === 'check', fail = m => { console.error(checkMode ? K.out(C.redact(K.hide(m, target), 2000), 2000) : m); process.exit(checkMode ? 2 : 1); };   // in CI a message can name a page from a repo file
 boostProcess();
 // The started agent may run pin.js only as --notify and --ask (lib/agent.js). Those only talk to an open --stay session, so
 // with them no subcommand and no --reload may run: `mcp` and `--reload` lead to a capture, and a capture loads config plugins.

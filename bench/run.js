@@ -1387,6 +1387,8 @@ test('check: the file goes through base64 and back; a broken or newer file is re
   assert.ok(!/[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u202e]/.test(line), JSON.stringify(line)); assert.match(line, /^nailr check a \[2Jb: 1 of 1 broken\n/);
   assert.ok(!/::|##/.test(K.report('::error::x', [{ id: 'x', kind: 'fix', note: 'a ##vso[task.setvariable]b', result: 'FAIL', why: ['::set-env name=a::b'] }])), 'a line must not read as a CI command');
   for (const s of ['###[error]', '####vso[x]', ':::error::', '::::']) assert.ok(!/::|##/.test(K.out(s)), K.out(s));
+  for (const u of ['http://h/a?q="x"&token=SEKRET', 'http://h/a?q=<b> c&token=SEKRET']) for (const m of [u, new URL(u).href]) assert.equal(K.hide(`failed at ${m}, stop`, u), 'failed at the page, stop');
+  assert.equal(K.hide('report.html is missing', 'report.html'), 'report.html is missing');
   for (const u of ["http://h/a?q=(x)&token=SEKRET", "http://h/a?q='&token=SEKRET", "http://u:SEKRET')@h/a"]) assert.ok(!K.out(`failed at ${u}`).includes('SEKRET'), K.out(u));
   fs.rmSync(d, { recursive: true, force: true });
 });
@@ -1448,6 +1450,7 @@ test('nailr check: saves approved pins, then exits 0 when they hold, 1 when one 
     const other = K.load(d); other.pages['/report'].pins.forEach(p => { p.platform = 'other'; if (p.pix) p.pix = K.pack(checkPix(0)); }); K.store(d, other);
     const far = await run(base, '--json'); assert.equal(far.code, 0, far.out); assert.equal(results(far)[0][1], 'CHECK'); assert.equal((await run(base, '--strict')).code, 1);
     web.closeAllConnections?.(); await new Promise(r => web.close(r));
+    const shut = await run(`http://127.0.0.1:1/report?q="x"&token=SEKRET`, '--save'); assert.equal(shut.code, 2); assert.ok(!(shut.err + shut.out).includes('SEKRET'), shut.err);
     const down = await run(base, '--json'); assert.equal(down.code, 2, 'a page that does not open is not a regression and not a pass'); assert.equal(JSON.parse(down.out).ok, false);
   } finally { web.close(); await rmLater(d); }
 }, 'browser', true);
