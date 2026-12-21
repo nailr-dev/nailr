@@ -1024,7 +1024,7 @@ const keep = { get:k => { try { return localStorage.getItem('pq.' + k); } catch 
 const WHAT = { fix:'Fix', ask:'Explain', keep:'Keep' };
 const HINT = { fix:'What is wrong here?', ask:'What should the agent explain?', keep:'What should stay as it is?' };
 // Earned freedom (lib/format.js FREEDOM; a test keeps the two in step): rules needed, name, and what the agent may do.
-const ROOM = [[0, 'On the pin', 'The agent changes only what a pin points at.'], [5, 'Around the pin', 'The agent may change what sits around a pin when the note needs it.'], [15, 'Free hand', 'The agent may change what sits around a pin, and other parts of the page that your rules cover.']];
+const ROOM = [[0, 'On the pin', 'The agent changes what a pin points at, and may adjust what sits right beside it when the note needs that.'], [5, 'Around the pin', 'The agent may change what sits around a pin when the note needs it.'], [15, 'Free hand', 'The agent may change what sits around a pin, and other parts of the page that your rules cover.']];
 const roomOf = n => ROOM.findLastIndex(r => n >= r[0]) + 1;
 let roomSeen = 0;
 const RADAR = { style:'Restyled', text:'New text', moved:'Moved', deleted:'Removed' };
@@ -3021,7 +3021,10 @@ function landRound() {
     landMsg = `<b>Round ${info.round}</b>${words ? '<i class="sep"></i>' + esc(words) : ''}`; link();
     setTimeout(() => { landMsg = ''; link(); $('#n-mx').classList.remove('land'); chips.forEach(c => c.classList.add('off')); setTimeout(() => chips.forEach(c => c.remove()), 320); }, 6500);
   };
-  FX.add(now => {
+  // The landing runs on its own clock, at most 80ms a frame, so a stalled frame (a busy GPU, a CI runner) pauses the sweep and does not skip it.
+  let now = performance.now(), last = 0;
+  FX.add(real => {
+    now += last ? Math.min(80, real - last) : 0; last = real;
     const k = (now - t0) / dur, c = cvs.getBoundingClientRect(), pr = paper.getBoundingClientRect(), w = win.getBoundingClientRect();
     const y0 = Math.max(c.top, pr.top), y1 = Math.min(c.bottom, pr.bottom) + 8, Y = y0 + easeIO(cl01(k)) * (y1 - y0);
     if (k >= 1 && items.every(it => !it.at || now - it.at > 900)) { finish(); return false; }

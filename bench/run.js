@@ -182,7 +182,7 @@ test('earned freedom: the agent\'s room grows with the rules file, and the notes
   assert.deepEqual(F.freedom(2).next, { name: 'Around the pin', at: 5, more: 3 }); assert.deepEqual(F.freedom(5).next, { name: 'Free hand', at: 15, more: 10 }); assert.equal(F.freedom(15).next, null);
   assert.equal(F.freedom(undefined).level, 1); assert.equal(F.freedom(-3).level, 1); assert.equal(F.freedom('7').level, 2);
   const notes = n => F.formatNotesMd({ title: 'app', round: 1, overall: '', pins: [{ n: 1, kind: 'fix', note: 'Put the prices in a box' }], repliesPath: 'r.json', again: 'x', rulesPath: 'DESIGN.md', rulesCount: 20, rulesSaved: n });
-  assert.match(notes(0), /A FIX changes only what its pin points at\. Leave everything else as it is\./); assert.ok(!/may change what sits around/.test(notes(0)), 'no rules yet: the agent has not earned room around a pin');
+  assert.match(notes(0), /A FIX changes what its pin points at\. When the note needs it, it may also adjust what sits right beside the pin/); assert.match(notes(0), /leave the rest of the page as it is/); assert.ok(!/may change what sits around/.test(notes(0)), 'no rules yet: new or moved elements around a pin are not earned');
   assert.match(notes(5), /A FIX may change what sits around its pin when the note needs it/); assert.ok(!/other parts of the page/.test(notes(5)));
   assert.match(notes(15), /You may also change other parts of the page where one of the reviewer's standing rules calls for it/); assert.match(notes(15), /KEEP AS IS spots stay untouched/);
   // An agent can write to the rules file, so what it reads never says what opens more room.
@@ -1182,7 +1182,7 @@ test('nailr mcp end to end: open, wait for Send, notes carry runtime errors + so
     assert.match(reload.text, /Round 2 is in the reviewer's tab/);
     assert.match(reload.text, /Pin 1 \(fix\): FIXED\n  Claim not met: color was claimed as #ff0000, the page measures #111111/);
     assert.match(reload.text, /Pin 2 \(ask\): ANSWERED/); assert.match(reload.text, /Pin 3 \(fix\): UNCHANGED: nothing measurable changed/);
-    assert.match(reload.text, /Drift: 1 change outside the pinned spots \(1 deleted\):\n  deleted <button> \(beside pin 3\)\nRevert every change outside the pinned spots, or say in replies\.json why a note could not be met without it\./, 'the deleted button is drift, and the agent is told which element and which pin it sits beside: ' + reload.text);
+    assert.match(reload.text, /Drift: 1 change outside the pinned spots \(1 deleted\):\n  deleted <button> \(beside pin 3\)\nA small adjustment right beside a FIX pin may stay when that pin's note needed it: name it in that pin's reply\. Revert any other change/, 'the deleted button is drift, and the agent is told which element and which pin it sits beside: ' + reload.text);
     assert.match(reload.text, /Runtime errors on the new page: none\./); assert.match(reload.text, /replies\.json has no reply for pin 3/);
     assert.deepEqual(r.counts, { FIXED: 1, ANSWERED: 1, UNCHANGED: 1 }); assert.equal(r.drift.kinds.deleted, 1);
     assert.equal(JSON.parse((await c.tool('pin_notes', { target })).text.split('\n---\n').at(-1)).status, 'already answered (replies.json exists)');
