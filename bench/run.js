@@ -766,7 +766,8 @@ test('rule ideas: the same wish on 3 elements becomes one, in the reviewer\'s wo
 });
 
 test('docs/review-format.md: its examples and its lists are what the code reads', () => {
-  const doc = fs.readFileSync(path.join(root, 'docs', 'review-format.md'), 'utf8'), d = tmpdir(), f = path.join(d, 'replies.json');
+  const doc = fs.readFileSync(path.join(root, 'docs', 'review-format.md'), 'utf8').replace(/\r\n/g, '\n'),   // Windows checks it out with CRLF
+    d = tmpdir(), f = path.join(d, 'replies.json');
   const examples = [...doc.matchAll(/```json\n([\s\S]*?)```/g)].map(m => m[1]); assert.equal(examples.length, 2);
   fs.writeFileSync(f, examples[0]); assert.equal(F.validateReplies([{ n: 1 }, { n: 2 }], f), '');
   fs.writeFileSync(f, examples[1]); assert.equal(F.validateReplies([{ n: 1 }], f, 'an overall note'), '');
