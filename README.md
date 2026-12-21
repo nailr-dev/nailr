@@ -157,7 +157,7 @@ A page saved from an address is stored by its path only (`/pricing`), so pins sa
 - Pictures are compared only on the kind of system they were saved on, because fonts draw differently elsewhere. A Keep saved on macOS and checked on Linux breaks when its text or measured style changed. When only its picture differs it reads `CHECK`: a person has to look. `CHECK` does not fail the run unless you add `--strict`.
 - A Keep on one element also compares its text and measured style. A Keep drawn as an **area** has only a 16x16 picture of that area and the text of its main element, so a small change inside a chart can pass. Pin the numbers that matter one by one. Of a pin with several targets (Shift+Click), only the first is checked.
 - A page has one width, the one it was saved at. Pins from rounds at another width are left out.
-- Saving again never approves something that broke. It is listed, and the file keeps the pin as it was. To end a pin, follow it up or delete it in the tab and save again, or remove its entry from the file.
+- Saving again never approves something that broke. It is listed, and the file keeps the pin as it was. To end a pin, follow it up in the tab, send, and save again, or remove its entry from the file.
 - A query value in the address that looks like a secret (`token=`, `key=`, any value of 20 characters or more) is not saved. If the page needs it, check that page with its full address: `nailr check "$URL"`.
 - The file holds each pin's note, the text and style of its element, and a 16x16 picture. Read it before you commit it to a public repo.
 
