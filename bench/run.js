@@ -1386,6 +1386,8 @@ test('check: the file goes through base64 and back; a broken or newer file is re
   const line = K.report('a\u001b[2Jb', [{ id: 'x', kind: 'keep', note: 'red \u001b[31m\u202e\r\nnext', result: 'BROKEN', why: ['text a\u0007'] }]);
   assert.ok(!/[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u202e]/.test(line), JSON.stringify(line)); assert.match(line, /^nailr check a \[2Jb: 1 of 1 broken\n/);
   assert.ok(!/::|##/.test(K.report('::error::x', [{ id: 'x', kind: 'fix', note: 'a ##vso[task.setvariable]b', result: 'FAIL', why: ['::set-env name=a::b'] }])), 'a line must not read as a CI command');
+  for (const s of ['###[error]', '####vso[x]', ':::error::', '::::']) assert.ok(!/::|##/.test(K.out(s)), K.out(s));
+  for (const u of ["http://h/a?q=(x)&token=SEKRET", "http://h/a?q='&token=SEKRET", "http://u:SEKRET')@h/a"]) assert.ok(!K.out(`failed at ${u}`).includes('SEKRET'), K.out(u));
   fs.rmSync(d, { recursive: true, force: true });
 });
 test('check: a Keep breaks on its text or its picture; on another system the style decides and a changed picture alone is CHECK; a target passes or fails', () => {
