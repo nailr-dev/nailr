@@ -2,14 +2,16 @@
 // nailr <file | http://localhost url | --paste | -> : review it with pins, save notes an agent can read.
 // This file is the CLI, the local server and the round lifecycle. The engine lives in lib/ and never touches ui.html.
 const fs = require('fs'), path = require('path'), http = require('http'), os = require('os');
-const crypto = require('crypto'), { execFileSync } = require('child_process');
+const crypto = require('crypto'), { execFileSync, spawnSync } = require('child_process');
 const { openUrl, readClipboardText, readClipboardPng, boostProcess } = require('./lib/platform');
-const D = require('./lib/diff'), F = require('./lib/format'), C = require('./lib/capture'), S = require('./lib/suggest'), CFG = require('./lib/config'), A = require('./lib/agent'), SH = require('./lib/share'), X = require('./lib/facts'), MK = require('./lib/mark'), P = require('./lib/paths'), R = require('./lib/rules'), { decodePng } = require('./lib/png');
+const D = require('./lib/diff'), F = require('./lib/format'), C = require('./lib/capture'), S = require('./lib/suggest'), CFG = require('./lib/config'), A = require('./lib/agent'), SH = require('./lib/share'), X = require('./lib/facts'), MK = require('./lib/mark'), P = require('./lib/paths'), R = require('./lib/rules'), K = require('./lib/check'), { decodePng } = require('./lib/png');
 
-const USAGE = `usage: nailr <what | doctor | init | tui | mcp> [--wait] [--stay] [--watch] [--json] [--no-open] [--mobile | --width=390] [--lint] [--live [--fresh-profile]]
+const USAGE = `usage: nailr <what | check | doctor | init | tui | mcp> [--wait] [--stay] [--watch] [--json] [--no-open] [--mobile | --width=390] [--lint] [--live [--fresh-profile]]
   what: a file (html, md, txt, code, csv, json, pdf, docx, rtf, png, jpg, webp, gif, svg),
         a local address (http://localhost:3000/page),
         --paste (text or picture on the clipboard), or - (text piped in)
+  check [what] [--save] [--base=https://preview.example] [--strict]: measure the approved Keep pins and "Done when" targets again, for CI.
+        --save writes them to nailr.checks.json. Without <what>, every page in that file. Exit 0: all hold, 1: something broke, 2: could not check
   doctor: check Node, Chromium browser, skins, macros, config, and optional helpers
   init: scaffold a nailr.config.json in the current directory for custom skins, lint rules, macros, and plugins
   tui [what] [--spec]: open the 60fps @json-render/tui terminal mission control (or print its JSON spec)
@@ -31,12 +33,12 @@ const jsonOut = has('--json'), paste = has('--paste'), live = has('--live'), fre
 const notifyMode = has('--notify'), reloadMode = has('--reload'), askMode = has('--ask');
 const skinFlag = (args.find(a => a.startsWith('--skin=')) || '').slice(7);
 if (has('--help') || (!target && !paste)) { console.log(USAGE); process.exit(has('--help') ? 0 : 1); }
-const fail = m => { console.error(m); process.exit(1); };
+const checkMode = target === 'check', fail = m => { console.error(m); process.exit(checkMode ? 2 : 1); };
 boostProcess();
 // The started agent may run pin.js only as --notify and --ask (lib/agent.js). Those only talk to an open --stay session, so
 // with them no subcommand and no --reload may run: `mcp` and `--reload` lead to a capture, and a capture loads config plugins.
 // A flag that only starts like one of them (--notifyX, --ask=...) fails too, so a looser rule match cannot reach a capture.
-if (args.some(a => /^--(notify|ask)/.test(a) && a !== '--notify' && a !== '--ask') || ((notifyMode || askMode) && (reloadMode || ['init', 'tui', 'mcp', 'doctor'].includes(target)))) fail('--notify and --ask only talk to an open --stay session: nailr --notify <file|address> "<step>". They do not run with a subcommand or --reload.');
+if (args.some(a => /^--(notify|ask)/.test(a) && a !== '--notify' && a !== '--ask') || ((notifyMode || askMode) && (reloadMode || ['init', 'tui', 'mcp', 'doctor', 'check'].includes(target)))) fail('--notify and --ask only talk to an open --stay session: nailr --notify <file|address> "<step>". They do not run with a subcommand or --reload.');
 
 // Subcommand: `nailr init` -> scaffold nailr.config.json
 if (target === 'init') {
@@ -98,6 +100,35 @@ if (target === 'doctor') {
   process.exit(0);
 }
 
+// Subcommand: `nailr check [what]`. With no page it runs itself once for each page in nailr.checks.json, one after the other.
+// An address in the file is only a path: the host comes from --base, so a file in a repo cannot send the browser anywhere.
+let checkEntry = null;
+if (checkMode) {
+  const baseUrl = (args.find(a => a.startsWith('--base=')) || '').slice(7), save = has('--save'); let book;
+  try { book = K.load(process.cwd()); } catch (e) { fail(e.message); }
+  if (baseUrl && !/^https?:\/\/[^/]/.test(baseUrl)) fail('--base takes an http or https address.');
+  const at = key => (K.isPath(key) ? baseUrl && new URL(baseUrl).origin + key : key);
+  target = args.filter(a => !a.startsWith('--'))[1];
+  if (!target) {
+    const keys = Object.keys(book.pages);
+    if (save) fail('Say which page to save: nailr check <what> --save');
+    if (!keys.length) fail(`Nothing to check: no pages in ${K.FILE}. Save some with: nailr check <what> --save`);
+    if (keys.some(k => !at(k))) fail('These pages were saved from an address. Say where they run now: --base=https://preview.example');
+    let worst = 0; const pagesOut = [];
+    for (const k of keys) {
+      const run = spawnSync(process.execPath, [__filename, 'check', at(k), ...args.filter(a => a.startsWith('--') && !a.startsWith('--base='))], { encoding: 'utf8', stdio: ['ignore', jsonOut ? 'pipe' : 'inherit', 'inherit'], maxBuffer: 64e6 });
+      worst = Math.max(worst, run.status ?? 2);
+      if (jsonOut) try { pagesOut.push(...JSON.parse(run.stdout).pages); } catch { pagesOut.push({ page: k, ok: false, error: 'could not check' }); }
+    }
+    if (jsonOut) console.log(JSON.stringify({ ok: !worst, pages: pagesOut }, null, 2));
+    process.exit(worst);
+  }
+  const key = K.keyOf(target, process.cwd());
+  if (!key) fail('Run nailr check from a folder above the file, so its path in the checks file is the same for everyone.');
+  checkEntry = { key, book, save, old: book.pages[key] || null };
+  if (!save && !checkEntry.old) fail(`${key} is not in ${K.FILE}. Save it with: nailr check ${target} --save`);
+}
+
 const cfgStartDir = (!paste && target && target !== '-' && !/^https?:\/\//.test(target) && fs.existsSync(path.resolve(target)))
   ? path.dirname(path.resolve(target))
   : process.cwd();
@@ -105,9 +136,9 @@ const cfg = CFG.loadConfig(cfgStartDir, { trustDirPlugins: has('--plugins') });
 if (cfg._blockedPlugins.length && !notifyMode && !askMode && !reloadMode) console.error(`Skipped ${cfg._blockedPlugins.length} JS plugin(s) from nailr.config.json. A repo config can come from anyone: add --plugins to run them.`);
 const wait = has('--wait');
 const watch = has('--watch') || !!cfg.watch;
-const stay = has('--stay') || watch || !!cfg.stay;
+const stay = !checkMode && (has('--stay') || watch || !!cfg.stay);
 const lint = has('--lint') || (has('--no-lint') ? false : !!cfg.lint);
-const asked = has('--mobile') ? 390 : +(args.find(a => a.startsWith('--width=')) || '').slice(8) || (+cfg.width || 0);
+const asked = has('--mobile') ? 390 : +(args.find(a => a.startsWith('--width=')) || '').slice(8) || +checkEntry?.old?.width || (+cfg.width || 0);
 const defaultSkin = skinFlag || cfg.skin || '';
 
 // Lightweight bridge CLI: --notify, --ask or --reload talks to an open --stay session over localhost.
@@ -368,6 +399,24 @@ const macros = () => {
     agentState = { step: '', phase: 'idle', suggest: replySuggest, steps: [], files: [] };
   }
   await loadState();
+
+  // `nailr check`: the page is read, so save or measure the approved pins and stop. No server, no tab.
+  if (checkMode) {
+    const { key, book, save, old } = checkEntry, done = code => { fs.rmSync(tmp, { recursive: true, force: true }); process.stdout.write('', () => process.exit(code)); };   // after the last line has left, which on Windows is later
+    if (save) {
+      const { entry, saved, refused } = K.entryOf({ old, rounds: all, pages, pixAt, width, platform: process.platform });
+      if (!entry.pins.length && !old) { console.error(`Nothing to save for ${key}: no Keep pin and no "Done when" target holds on this page.${refused.length ? '\n' + K.report(key, refused) : ''}`); return done(2); }
+      if (entry.pins.length) book.pages[key] = entry; else delete book.pages[key];
+      K.store(process.cwd(), book);
+      if (jsonOut) console.log(JSON.stringify({ page: key, saved, total: entry.pins.length, refused: refused.map(K.publicRow) }, null, 2));
+      else console.log(`Saved ${saved} for ${key} in ${K.FILE}. Commit that file.${refused.length ? `\nNot saved, because they do not hold now:\n${K.report(key, refused)}` : ''}`);
+      return done(0);
+    }
+    const list = K.runEntry(old, pages, pixAt, process.platform), t = K.tally(list), ok = list.length > 0 && !t.bad && !(has('--strict') && t.look);
+    if (jsonOut) console.log(JSON.stringify({ ok, pages: [{ page: key, ok, results: list.map(K.publicRow) }] }, null, 2));
+    else console.log(K.report(key, list));
+    return done(ok ? 0 : list.length ? 1 : 2);
+  }
 
   const info = () => {
     const d = readJson(draftFile), draft = d && { ...d, pins: d.hash === hash ? d.pins : D.carry(d.pins, pages), moved: d.hash !== hash };

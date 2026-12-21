@@ -132,6 +132,30 @@ Rules: the agent panel also edits `DESIGN.md` in that folder. Each `- ` line is 
 - The agent can give a style change as before and after in `replies.json`: `{"3": {"reply": "Darkened the label", "detail": "report.css:41, --label", "changes": {"color": ["#8a8a8a", "#222222"]}}}`. The queue checks each value against the page and shows `MATCHES`, `MEASURED <value>` or `NOT MEASURED`.
 - Share (`E`) writes `.nailr/<name>.review.html`: one static file with every round, pin, reply and result. Pictures go in as WebP, about 5x smaller than PNG for pages with photos. Turn pictures off in the Share panel for a file of a few hundred KB. It loads nothing from the network, and Nailr never uploads it. You send it yourself. Last round's pins carry their evidence in the file: before and after crops, what changed, and the agent's claims with their checks.
 
+## Check approved work in CI
+
+What you approved can stop a later change from breaking it. `nailr check` measures your Keep pins and your Fix pins with a **Done when** target again, with no tab and no agent.
+
+```bash
+nailr check page.html --save        # write the approved pins that hold now to nailr.checks.json, then commit it
+nailr check page.html               # measure them again
+nailr check                         # every page in the file
+```
+
+It prints one line per pin and exits `0` when all hold, `1` when one broke, `2` when it could not check. A Keep reads `HELD` or `BROKEN`, a target reads `PASS` or `FAIL` with the measured value, and an element that is gone reads `MISSING`. `--json` prints the same as data.
+
+A page saved from an address is stored by its path only (`/pricing`), so pins saved on `localhost` run on a preview deploy. You give the host:
+
+```yaml
+- uses: actions/setup-node@v4
+  with: { node-version: 22 }
+- run: npx @nailr/cli check --base=${{ env.PREVIEW_URL }}
+```
+
+- Pictures are compared only on the kind of system they were saved on, because fonts draw differently elsewhere. A Keep saved on macOS and checked on Linux breaks when its text or measured style changed. When only its picture differs it reads `CHECK`: a person has to look. `CHECK` does not fail the run unless you add `--strict`.
+- Saving again never approves something that broke. It is listed, and the file keeps the pin as it was. To end a pin, follow it up or delete it in the tab and save again, or remove its entry from the file.
+- The file holds each pin's note, the text and style of its element, and a 16x16 picture. Read it before you commit it to a public repo.
+
 ## What makes the engine different
 
 - **Zero app edits, zero native packages:** Runs on your existing Chrome/Edge/Brave binary and pure-Node PNG pixel decoding (`lib/png.js`).

@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Added
+- **`nailr check`.** Measures approved Keep pins and "Done when" targets again, for CI. `nailr check page.html --save` writes them to `nailr.checks.json`, `nailr check` reads it and exits 1 when one broke. `--base=https://preview.example` runs pages saved from an address on another host, `--strict` also fails what could not be decided, `--json` prints data.
 - **Send leads to an agent.** The first Send asks who fixes the notes: an agent found on this machine, or your own. The answer is saved. A sent round that nobody works on says `No agent is working on them yet`, with `Start` (`G`) and `Copy prompt`, and the timer waits for the agent's first step. `/save` returns `agent: started` or `none` (it was `started: true`), and `POST /start` starts an allowed agent on notes that are already sent.
 - **Plain answer first.** A reply can carry `detail` next to `reply`. The card and the review view show the plain answer, with the files, lines and values behind `Details` (`D`). The review file has the same section. Old replies still work.
 - **The pulse goes into the pin.** While the agent edits, one pulse runs to its pin, two lights go round the badge, and the ring fades.
