@@ -1234,13 +1234,24 @@ test('done when: the tab reads targets out of plain words, only firm ones, and j
     // the colour asked for, not the colour it has now, which a note often names first
     ['Change the color from #888 to #222', 'color is #222'], ['Text colour #888 is too light, make it #222', 'color is #222'],
     ['Color should be #222, not #888', 'color is #222'], ['Text colour #222 instead of #888', 'color is #222'], ['The colour should not be #888, use #222', 'color is #222'],
-    ["Text color: don't use #888, #222 is right", 'color is #222'], ['Make the text color #222 on a #fff background', 'color is #222'], ['Use #222 for the color, not #888', ''],
-    ['The colour of this line is much too pale for it: #222222', 'color is #222222'],   // a long hex is never cut short
+    ["Text color: don't use #888, #222 is right", ''], ['Make the text color #222 on a #fff background', 'color is #222'], ['Use #222 for the color, not #888', ''],
+    ['Set the colour of this line of body text to #222222', 'color is #222222'],   // a long hex is never cut short
     // two colours in one note: each property takes its own hex, and a border's colour is not the text colour
     ['Color #222, background #fff', 'color is #222 | background is #fff'], ['Background #111 and text color #eee', 'background is #111 | color is #eee'],
     ['Set colour to #222 and background to #fff', 'color is #222 | background is #fff'], ['Change the colour of the background to #fff', 'background is #fff'],
     ['Give it a background and #222 color', ''], ['Border color #ddd', ''], ['Text color #222, border color #ddd', 'color is #222'],
     ['background #fff looks off, use #f5f5f5', 'background is #f5f5f5'], ['colour #888 → #222', 'color is #222'],
+    // a colour the note only describes is what the element has now, never the target
+    ['color #888 is too light', ''], ['This colour (#888) fails AA', ''], ['The color is #888. It should be #222.', ''], ['Color #888, which is too faint', ''],
+    ['background colour is #f0f0f0 at the moment, too grey', ''], ['The colour is too close to #888', ''], ['color #222 (was #888)', 'color is #222'],
+    ['Text colour should be #222 not the current #888', 'color is #222'], ['Use the brand colour (#1D6BFF) for the link, not grey (#888)', 'color is #1d6bff'],
+    // a number the note turns down, a part of a property, a shorthand, or a number that belongs to the next property
+    ["Don't set the padding to 16px, use 24px", ''], ['The width must not go to 600px', ''], ['margin-top to 8px', ''], ['padding to 12px 16px', ''], ['max-width to 600px', ''],
+    ['line height to 24px', ''], ['border width to 2px', ''], ['padding ok, margin to 8px', 'margin is 8px'], ['Padding from 8px to 16px', 'padding is 16px'],
+    ['make the text colour #888 darker', ''], ['Make the color #888 a bit darker', ''], ["Don't make the color #888", ''], ['Do not change the color to #222', ''], ['Make the color #222 and the padding to 8px', 'padding is 8px | color is #222'],
+    ["padding shouldn't go to 0px", ''], ["The weight shouldn't be to 300", ''], ['dont set the width to 600px', ''],
+    ['left padding to 16px', ''], ['padding to 16px on the left', ''], ['top margin to 8px', ''], ['padding to 16px on all sides', 'padding is 16px'], ['stroke-width to 2px', ''], ['border-top-width to 2px', ''],
+    ['background-color: #111', 'background is #111'], ['hover color to #222', ''], ['Color to #222 on hover', ''], ['The headline width to 600px', 'width is 600px'], ['Underline height to 2px', 'height is 2px'],
     // not firm enough to measure: taste, a question, a description, a number with no unit, a target in another sentence
     ['Bars are too heavy. Use one ink and lighter gridlines.', ''], ['Contrast is bad here.', ''], ['Why is the width 600px?', ''],
     ['The line height is off, at least 1.5', ''], ['Looks cramped, add a gap', ''], ['padding is 8px which is too tight', ''],
@@ -1258,6 +1269,11 @@ test('done when: the tab reads targets out of plain words, only firm ones, and j
       assert.equal(verdictOf({ ...o, ev: { want: rows } }), X.verdict({ ...o, want: kind === 'fix' ? rows : [] }), `${kind} ${JSON.stringify(t)}`);
     }
   assert.equal(wanted({ kind: 'fix', ev: { want: X.measure([{ prop: 'contrast', op: 'min', value: '4.5:1' }], ev) } }), 'FAIL');
+  // PASS on an element that did not change: the word stays, but one click never accepts it.
+  const line = re => re.exec(ui)[0], bulk = new Function('o', `const lied = () => false, old = [o]; ${line(/^const PASSED = .*$/m)}\n${ui.slice(a, b)}\n${line(/^const verdictOf = .*$/m)}\n${line(/^const passedPins = .*$/m)}\nreturn [verdictOf(o), passedPins().length];`);
+  const met = { kind: 'fix', visualChanged: false, ev: { want: X.measure([{ prop: 'contrast', op: 'min', value: '3:1' }], ev) } };
+  assert.deepEqual(bulk({ ...met, unchanged: true }), ['PASS', 0], 'bulk accept took a pin on an element that did not change');
+  assert.deepEqual([bulk({ ...met, unchanged: false }), bulk({ kind: 'keep', unchanged: true, visualChanged: false }), bulk({ kind: 'ask', unchanged: true, reply: 'Yes.' })], [['PASS', 1], ['HELD', 1], ['ANSWERED', 1]]);
 });
 test('pin.js server: a "Done when" target goes to the agent, is measured on the next round, and reads FAIL then PASS', async () => {
   const d = tmpdir(), f = path.join(d, 'report.html'), page = fs.readFileSync(fx('report.html'), 'utf8');
@@ -1298,7 +1314,8 @@ test('pin.js server: a "Done when" target goes to the agent, is measured on the 
   const report = ([ok, line]) => { ok ? pass++ : failN++; console.log(line); };
   // Tests that own their browser process (persistent profile, pin.js server) run side by side to stay under 10 s.
   const runnable = tests.filter(t => { if (t.needs === 'browser' && !canBrowse) { skip++; console.log(`SKIP ${t.name}`); return false; } return true; });
-  for (const t of runnable.filter(t => !t.concurrent)) report(await runOne(t));
+  // A capture that meets a stalled tab closes the browser it was given, so the shared one is started again when it is gone.
+  for (const t of runnable.filter(t => !t.concurrent)) { if (t.needs === 'browser' && !browser.isConnected()) browser = await C.launchBrowser(); report(await runOne(t)); }
   (await Promise.all(runnable.filter(t => t.concurrent).map(runOne))).forEach(report);
   await browser?.close();
   console.log(`\n${pass} passed, ${failN} failed, ${skip} skipped in ${((Date.now() - t0) / 1000).toFixed(1)}s`);

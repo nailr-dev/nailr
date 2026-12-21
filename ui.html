@@ -1589,36 +1589,47 @@ const PASSED = new Set(['FIXED', 'PASS', 'ANSWERED', 'HELD']);
 // "Done when": a Fix note can say what done looks like in words the page can be measured against ("contrast at least
 // 4.5:1", "padding to 16px"). wantOf reads those targets out of the note, the composer shows them before Send, and the
 // server measures each one on the next round (cleanWant and measure in lib/facts.js accept exactly this shape).
-const WANT_PROPS = [['contrast', 'contrast'], ['font-size', 'font[- ]size|text size|type size'], ['font-weight', 'font[- ]weight|weight'], ['border-radius', 'border[- ]radius|corner radius|radius'],
+const WANT_PROPS = [['contrast', 'contrast'], ['font-size', 'font[- ]size|text size|type size'], ['font-weight', 'font[- ]weight|weight'], ['border-radius', 'border[- ]radius|corner[- ]radius|radius'],
   ['padding', 'padding'], ['margin', 'margin'], ['gap', 'gap'], ['width', 'width'], ['height', 'height']];
 const WANT_OPS = [['min', 'at least|no less than|minimum|min|>=|≥'], ['max', 'at most|no more than|maximum|max|<=|≤'], ['is', 'exactly|=|to']];
 const WANT_SAY = { min:'at least', max:'at most', is:'exactly' };
-const wantNum = prop => (prop === 'contrast' ? '(\\d{1,2}(?:\\.\\d{1,2})?)(?::1)?(?![\\d:px%])' : prop === 'font-weight' ? '([1-9]00)(?![\\d.px%])' : '(\\d{1,4}(?:\\.\\d{1,2})?) ?px\\b');
+const wantNum = prop => (prop === 'contrast' ? '(\\d{1,2}(?:\\.\\d{1,2})?)(?::1)?(?![\\d:px%])' : prop === 'font-weight' ? '([1-9]00)(?![\\d.px%])' : '(\\d{1,4}(?:\\.\\d{1,2})?) ?px\\b(?! \\d)');
 function wantOf(note) {
   const t = ' ' + String(note || '').toLowerCase().replace(/\s+/g, ' ') + ' ', out = [];
+  // One side of a property, max-width, line height and a border's width are not measured, so they set no target. A number
+  // the note turns down ("don't set the padding to 16px") or that stands after the next property's name sets none either.
+  // No target is the safe answer: the pin is then judged by whether anything changed.
+  const ANY = WANT_PROPS.map(p => p[1]).join('|'), NOT = `(?:n['’]t|\\b(?:do|does|did|should|must|ca|wo)nt|\\bnot|\\bnever)\\b`, SIDE = '(?:top|right|bottom|left|vertical|horizontal|sides?)';
+  const before = m => t.slice(0, m.index + 1), refused = m => new RegExp(NOT + '[^,.;]{0,30}$').test(before(m));
+  const part = m => new RegExp(`(?:-|\\b(?:${SIDE}|max|min|line|border|stroke|outline) )$`).test(before(m)) || new RegExp(`\\b${SIDE}\\b`).test(m[0])
+    || new RegExp(`^ (?:on|at|for|from) (?:(?:the|its|each|both) )*${SIDE}\\b`).test(t.slice(m.index + m[0].length));
   for (const [prop, names] of WANT_PROPS) {
     const num = wantNum(prop), unit = v => (prop === 'contrast' ? `${+v}:1` : prop === 'font-weight' ? v : `${+v}px`);
     for (const [op, words] of WANT_OPS) {
       // "contrast to at least 4.5:1", "at least 4.5:1 contrast", "max width 600px"
-      const m = new RegExp(`[^a-z](?:${names})[^.;\\n]{0,24}?[^a-z=<>≥≤](?:${words}) ?${num}`).exec(t)
+      const m = new RegExp(`[^a-z](?:${names})(?!-)(?:(?!${ANY})[^.;\\n]){0,24}?[^a-z=<>≥≤](?:${words}) ?${num}`).exec(t)
         || new RegExp(`[^a-z=<>≥≤](?:${words}) ?${num} ?(?:of )?(?:${names})[^a-z]`).exec(t)
         || (op !== 'is' && new RegExp(`[^a-z](?:${words}) (?:${names}) ?(?:of |to |is |: ?)?${num}`).exec(t));
-      if (m) { out.push({ prop, op, value:unit(m[1]) }); break; }   // one target for each property, the firmest wording first
+      if (m && !refused(m) && !part(m) && !new RegExp(NOT).test(m[0])) { out.push({ prop, op, value:unit(m[1]) }); break; }   // one target for each property, the firmest wording first
     }
   }
-  // A colour target is the hex the note asks for: the one after "to", "use", "make it", "into" or an arrow, else the last
-  // one in that sentence. The first hex is often the colour the element has now ("from #888 to #222"). A colour the note
+  // A colour target is the hex the note asks for: the one after "to", "use", "make it", "should be", "into" or an arrow,
+  // else the one right after the property when the note orders it and stops there ("make the text colour #222") or says nothing more
+  // ("color #222"). Any other hex is often the colour the element has now ("color #888 is too light"). A colour the note
   // turns down ("not #888", "instead of #888") or only sits on ("on a #fff background") is never the target.
   // Each property reads only up to the next one it names ("color #222, background #fff"), and a hex right before that word
-  // belongs to it ("#222 color"). A border or outline colour is not measured.
-  const HEX = '#(?:[0-9a-f]{6}|[0-9a-f]{3})(?![0-9a-f])', at = [...t.matchAll(/[^a-z](background(?: colou?r)?|colou?r)/g)];
+  // belongs to it ("#222 color"). A border or outline colour, or one for hover, is not measured.
+  const HEX = '#(?:[0-9a-f]{6}|[0-9a-f]{3})(?![0-9a-f])', at = [...t.matchAll(/[^a-z](background(?:[- ]colou?r)?|colou?r)/g)];
   at.forEach((m, i) => {
     const prop = /^b/.test(m[1]) ? 'background' : 'color', next = at[i + 1]?.index;
-    if (/(?:border|outline)$/.test(t.slice(0, m.index)) || out.some(w => w.prop === prop)) return;
+    if (/(?:border|outline|stroke|shadow)$/.test(t.slice(0, m.index)) || refused(m) || out.some(w => w.prop === prop)) return;
     let said = t.slice(m.index + m[0].length, next);
+    if (/\b(?:hover|focus|pressed|disabled)\b/.test(before(m).slice(-24) + said)) return;     // the page is measured at rest
     if (next) said = said.replace(new RegExp(`${HEX}(?: (?:as|for|the|a|text|font|border|outline))*$`), ' ');
     said = /^[^.;\n]{0,48}[0-9a-f]*/.exec(said)[0].replace(new RegExp(`(?:\\b(?:not|never|no|from|instead of|rather than|on|against)|n['’]t)(?: (?:be|use|a|an|the))* ?${HEX}`, 'g'), ' ');
-    const hex = new RegExp(`(?:\\bto|\\buse|\\bmake(?: it)?|\\binto|→|->) ?(${HEX})`).exec(said)?.[1] || said.match(new RegExp(HEX, 'g'))?.pop();
+    const ordered = /\b(?:make|set|change|use|turn|give)(?: (?:it|a|an|the|this|its|text|font|brand|line))* ?$/.test(t.slice(0, m.index + 1));
+    const hex = new RegExp(`(?:(?<!close |closer |similar |near |next |compared )\\bto|\\b(?:to|should|must) be|\\buse|\\bmake(?: it)?|\\binto|\\bexactly|→|->) ?(${HEX})`).exec(said)?.[1]
+      || new RegExp(`^ ?[:=(]? ?(${HEX})${ordered ? '(?= *(?:$|[.,;)]|(?:and|on|for|instead|not|please)\\b|\\(was\\b))' : '(?= *(?:\\(was\\b|please\\b|[,)]? *(?:(?:and|the|a|text|font|border|outline) *)*$))'}`).exec(said)?.[1];
     if (hex) out.push({ prop, op:'is', value:hex });
   });
   return out.slice(0, 3);
@@ -1628,7 +1639,8 @@ const wantSay = w => `${w.prop} ${WANT_SAY[w.op]} ${w.value}`;
 const wanted = o => { const w = o.kind === 'fix' ? (o.ev?.want || []) : []; return w.some(x => x.ok === false) ? 'FAIL' : w.length && w.every(x => x.ok === true) ? 'PASS' : ''; };
 // One measured target as a readout and a tag, for the note card and the review view.
 const wantRow = w => `<span>Done when ${esc(w.prop)}:<b>${esc(w.goal)}</b></span>` + (w.ok === true ? `<span class="tag ok">MEASURED ${esc(w.seen)}</span>` : w.ok === false ? `<span class="tag bad">MEASURED ${esc(w.seen || '(none)')}</span>` : '<span class="tag">NOT MEASURED</span>');
-const passedPins = () => old.filter(o => !o.state && PASSED.has(verdictOf(o)) && !lied(o));   // a claim that the page contradicts needs a look
+// A claim that the page contradicts needs a look, and so does a target that was met with nothing changed: the note asked for a change.
+const passedPins = () => old.filter(o => !o.state && PASSED.has(verdictOf(o)) && !lied(o) && (o.kind !== 'fix' || o.unchanged === false || o.visualChanged));
 // Review view. After a round lands, its results wait behind the Review button (Q). The view is its own screen:
 // every result on the left, open first and then decided, so an earlier decision can be opened again and undone.
 // The chosen result shows the element in the old and the new picture as one wipe, what changed, and the agent's claims.
