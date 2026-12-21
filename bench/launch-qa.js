@@ -10,6 +10,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 // An isolated HOME, so a persona that switches the theme or saves prefs never writes the user's own ~/.nailr.
 const home = fs.mkdtempSync(path.join(os.tmpdir(), 'nailr-qa-home-'));
 const env = { ...process.env, HOME: home, USERPROFILE: home };
+// The agent choice is saved already, so Send is the same on a machine with an agent installed and one without.
+fs.mkdirSync(path.join(home, '.nailr'), { recursive: true });
+fs.writeFileSync(path.join(home, '.nailr', 'prefs.json'), JSON.stringify({ agent: { harness: 'manual', auto: false, model: {}, effort: {} } }));
 process.on('exit', () => { try { fs.rmSync(home, { recursive: true, force: true }); } catch {} });
 
 const req = (port, p, opts = {}) => new Promise((resolve, reject) => {

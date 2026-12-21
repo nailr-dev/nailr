@@ -272,6 +272,12 @@ body.using #paper, body.using .wires { display:none; }
 #paper.sent .wash.live::after { content:""; position:absolute; left:0; right:0; top:0; height:14px; background:linear-gradient(180deg, transparent, color-mix(in srgb, var(--c) 50%, transparent)); animation:live-scan 770ms linear infinite; }
 #paper.sent .pin.live { background:var(--c); color:var(--pin-ink); box-shadow:0 0 12px color-mix(in srgb, var(--c) 70%, transparent); }
 @keyframes live-scan { from { transform:translateY(-14px); } to { transform:translateY(var(--h, 120px)); } }
+/* A pulse arrives at the badge: 6% growth and a blue glow, opacity and transform only. */
+.pin.took { animation:pin-took 1120ms var(--ease); }
+#paper.sent .pin.live.took { box-shadow:none; }      /* the blue glow alone: over the orange one it turns brown */
+.pin.took::after { content:""; position:absolute; inset:0; border-radius:2px; pointer-events:none; box-shadow:0 0 10px 2px color-mix(in srgb, var(--cyan) 55%, #1D6BFF); opacity:0; animation:pin-took-glow 1120ms var(--ease); }
+@keyframes pin-took { 30% { transform:scale(1.06); } }
+@keyframes pin-took-glow { 30% { opacity:.4; } }
 .pin.launch { animation:pin-launch 120ms ease-in-out; }
 .pin.flown, .pin-sub.flown { opacity:0 !important; transition:none; }
 @keyframes pin-launch { 50% { transform:scale(.75); } }
@@ -547,6 +553,8 @@ body.rq-on .pin-reply { display:none; }        /* the review queue shows the rep
 #rq .cap { width:min(100%, calc(52vh * var(--ar))); }
 #rq .ro b { overflow-wrap:anywhere; }
 #rq .claims { display:grid; gap:12px; }
+.det { display:grid; gap:8px; justify-items:start; }
+.det p { margin:0; color:var(--ink-2); white-space:pre-wrap; overflow-wrap:anywhere; }
 #rq .reply .t-mono { display:block; margin-bottom:6px; color:var(--ink-3); }
 #rq .card > p { margin:0; color:var(--ink-2); }
 #rq .card > .acts { flex-wrap:wrap; row-gap:12px; } #rq .acts .r { display:flex; gap:24px; margin-left:auto; }
@@ -705,6 +713,16 @@ body.rq-on .pin-reply { display:none; }        /* the review queue shows the rep
 :is(#receipt, #ask-host, #agent, #share) .act:disabled { opacity:.38; cursor:default; }
 :is(#receipt, #ask-host, #agent, #share) .act:disabled:hover { color:inherit; }
 
+/* The first Send asks who fixes the notes: a panel under Send. */
+#choose { position:absolute; z-index:13; top:calc(var(--bar) + 8px); right:16px; width:min(344px, calc(100% - 32px)); opacity:0; transform:translateY(6px); transition:opacity 200ms var(--ease), transform 200ms var(--ease); }
+#choose:focus { outline:0; }
+#choose.on { opacity:1; transform:none; transition-duration:300ms; }
+#choose .pn-h .act { margin-left:auto; }
+#choose .rw { width:100%; text-align:left; font:450 12.5px/1.25 var(--sans); } #choose .rw b { font-weight:600; color:var(--ink); } #choose .rw .t-mono { color:var(--ink-3); }
+#choose .rw .sq { width:7px; height:7px; background:var(--cell); box-shadow:inset 0 0 0 1px var(--hair); }
+#choose .rw:focus-visible { outline:0; background:color-mix(in srgb, var(--ink) 7%, transparent); } #choose .rw:is(:hover, :focus-visible) .sq { background:var(--cyan); box-shadow:none; }
+.ch-say { margin:0; padding:12px 16px; border-top:1px solid var(--hair); color:var(--ink-3); }
+.rc-none { display:grid; gap:8px; padding:16px; } .rc-none :is(h3, p) { margin:0; } .rc-none p { color:var(--ink-2); } .rc-none .acts { margin-top:8px; }
 /* The waiting card. Saved: centred over a scrim. Live (agent connected, desktop): docked under the companion, it
    unfolds from it and the page moves aside. Drag it by its header. */
 #receipt { position:absolute; z-index:12; left:50%; bottom:24px; width:min(440px, calc(100% - 32px)); max-height:calc(100% - var(--bar) - 48px);
@@ -913,6 +931,7 @@ body.rq-on .pin-reply { display:none; }        /* the review queue shows the rep
       <button class="act dim" id="rc-x" type="button" aria-label="Close (Esc)">Close<kbd>Esc</kbd></button>
     </header>
     <div class="pn-b" id="rc-in">
+      <div class="rc-none" id="rc-none" hidden><h3 class="t-title">No agent is working on them yet</h3><p class="t-body"></p><div class="acts"><button class="act" type="button" id="rc-start">Start<kbd>G</kbd></button><button class="act" type="button" id="rc-prompt">Copy prompt</button></div></div>
       <div class="rc-loop" id="rc-loop" hidden></div>
       <div class="rc-flow" id="rc-flow" hidden>
         <div class="fl-body" id="fl-body"></div>
@@ -936,6 +955,11 @@ body.rq-on .pin-reply { display:none; }        /* the review queue shows the rep
       <span class="rc-path-inline" id="rc-path" title="Saved notes path"></span>
       <span class="acts"><button class="act dim" type="button" id="rc-copy">Copy</button><button class="act" type="button" id="rc-close">Close</button></span>
     </footer>
+  </section>
+  <section id="choose" class="pn lang focus" role="dialog" aria-modal="true" aria-labelledby="ch-t" tabindex="-1" hidden>
+    <div class="pn-h"><h2 class="t-title" id="ch-t">Who fixes these notes?</h2><button class="act dim" type="button" id="ch-x" aria-label="Cancel (Esc)">Cancel<kbd>Esc</kbd></button></div>
+    <div class="pn-b" id="ch-opts"></div>
+    <p class="ch-say t-body">An agent started here can edit files in this folder. Nailr asks once. Change it later in the agent panel (G).</p>
   </section>
   <section id="agent" class="pn lang focus" role="dialog" aria-label="Agent" hidden>
     <div class="pn-h"><h2 class="t-title">Agent</h2><span class="tag" id="ag-tag">WAITING</span><button class="act dim" type="button" id="ag-x" aria-label="Close the agent panel (Esc)">Close<kbd>Esc</kbd></button></div>
@@ -1016,6 +1040,9 @@ let mode = null;
 let using = false;      // USE: the live app is on screen instead of the picture
 let rules = 0, wipe = false, wipeF = .5, diff = false, diffOpenedWipe = false, blinking = false, zoom = 1, skin = 'default', notices = [], lastSave = null, peek = null, popRaf = 0, histOpen = false, popDragged = false;
 let listFilter = 'all', lastDeleted = null, toastTimer = null, keysOpen = false, hovers = [], wireSvgs = [], sending = false, sentAt = 0, workTimer = null;
+// agentOn: an agent was started on the sent round, or one reported. Until then the tab says that nobody is working.
+let agentOn = false;
+const agentBusy = () => sent && waiting && agentOn;
 let rcTab = 'next', agentStep = '', agentPhase = 'reading', agentSuggest = [], agentSteps = [], agentFiles = [], agentPin = 0;
 let livePin = null, landing = false, landMsg = '', agentAsk = null, askShown = '', askTimer = 0, shareOpen = false;
 const flown = new Set();
@@ -1055,7 +1082,7 @@ function under(page, x, y) {
   return best;
 }
 const spotAt = (page, t) => (t.w ? t : under(page, t.x, t.y));
-const spot = p => spotAt(p.page, p);
+const spot = p => p.on || spotAt(p.page, p);   // `on`: the element a carried pin was matched to, when a smaller one now lies on top of it
 // Targets closer than 24px to each other are one group: one frame round them all, one cable to that frame, and the
 // badge outside it. Returns the group box (sheet fractions, 6px padding) or null when the targets are far apart.
 function packOf(p) {
@@ -1673,6 +1700,16 @@ function rqWipe(o) {
   return `<div class="ev" style="${ar}"><div class="wipe" title="Drag to compare">${img(was)}<div class="now">${img(now)}</div>${fr}<i class="wb"></i></div><div class="cap"><span>Round ${info.round - 1}</span><span>Now</span></div></div>`;
 }
 // One result as `.lang` parts. Every action is plain text; the verdict is one outline tag.
+// A reply is one or two plain sentences. Its files, lines and values stay behind Details (D) until the reviewer opens them.
+const detOpen = new Set();
+const detHtml = o => (o.detail ? `<div class="det"><button class="act dim" type="button" data-det aria-expanded="${detOpen.has(o.id)}">Details<kbd>D</kbd></button><p class="t-body"${detOpen.has(o.id) ? '' : ' hidden'}>${esc(o.detail)}</p></div>` : '');
+function toggleDetail(o) {
+  if (!o?.detail) return false;
+  const on = !detOpen.has(o.id); detOpen[on ? 'add' : 'delete'](o.id);
+  document.querySelectorAll('[data-det]').forEach(b => { b.setAttribute('aria-expanded', on); b.nextElementSibling.hidden = !on; });   // one result is shown at a time
+  return true;
+}
+addEventListener('click', e => { if (e.target.closest?.('[data-det]')) toggleDetail(rqOpen ? rqCur : current); });
 const rqTag = o => { const v = verdictOf(o);
   return o.state === 'ok' ? '<span class="tag ok">ACCEPTED</span>' : o.state === 're' ? '<span class="tag">RE-PINNED</span>'
     : `<span class="tag${PASSED.has(v) ? ' ok' : v === 'BROKEN' || v === 'UNCHANGED' || v === 'FAIL' ? ' bad' : ''}">${v}</span>`; };
@@ -1691,7 +1728,7 @@ function rqCard(o) {
     + (facts.length ? `<div class="ro facts">${facts.map(([k, a, b]) => pair(k, a, b)).join('')}</div>` : `<p class="t-body">${none}</p>`)
     + (ev.claims?.length ? `<div class="claims">${ev.claims.map(c => `<div class="ro">${pair(c.prop, c.was, c.now || '(none)')}`
       + (c.ok === true ? '<span class="tag ok">MATCHES</span>' : c.ok === false ? `<span class="tag bad">MEASURED ${esc(c.seenNow || '(none)')}</span>` : '<span class="tag">NOT MEASURED</span>') + '</div>').join('')}</div>` : '')
-    + (o.reply ? `<div class="t-body reply"><span class="t-mono">Agent</span>${esc(o.reply)}</div>` : '')
+    + (o.reply ? `<div class="t-body reply"><span class="t-mono">Agent</span>${esc(o.reply)}</div>` : '') + detHtml(o)
     + (o.state === 're' ? '<p class="t-body">Re-pinned as a new note for the next round.</p>' : '')
     + `<div class="acts">${acts}${nav}</div></div>`;
 }
@@ -1858,7 +1895,7 @@ function renderPop(openAnim = false) {
     const ro = facts.length || claims.length || want.length ? `<div class="ro">${want.map(wantRow).join('')}${facts.map(([k, a, z]) => `<span>${esc(k)}:<b>${esc(a)} → ${esc(z)}</b></span>`).join('')}`
       + claims.map(c => `<span>${esc(c.prop)}:<b>${c.was ? `${esc(c.was)} → ` : ''}${esc(c.now || '(none)')}</b></span>${c.ok === true ? '<span class="tag ok">MATCHES</span>' : c.ok === false ? `<span class="tag bad">MEASURED ${esc(c.seenNow || '(none)')}</span>` : '<span class="tag">NOT MEASURED</span>'}`).join('') + '</div>' : '';
     B.innerHTML = `<p class="t-title p-note">${esc(p.note) || 'No note'}</p>
-      <div class="t-body p-reply"><span class="t-mono">Agent<i class="sep"></i>Round ${p.originRound || info.round - 1} → ${info.round}</span><span>${p.reply ? esc(p.reply) : 'No reply from the agent yet.'}</span></div>
+      <div class="t-body p-reply"><span class="t-mono">Agent<i class="sep"></i>Round ${p.originRound || info.round - 1} → ${info.round}</span><span>${p.reply ? esc(p.reply) : 'No reply from the agent yet.'}</span></div>${detHtml(p)}
       ${proof ? `<p class="t-body p-proof ${cls}">${esc(proof)}</p>` : ''}
       ${popWipe(p)}${ro}`;
     F.hidden = false;
@@ -1971,7 +2008,7 @@ function accept(o) {
 }
 function follow(o, note = '') {
   o.state = 're';
-  const f = { page:o.page, kind:'fix', note, x:o.x, y:o.y, w:o.w, h:o.h, from:o.n, ref:null };
+  const f = { page:o.page, kind:'fix', note, ...(o.on || { x:o.x, y:o.y, w:o.w, h:o.h }), from:o.n, ref:null };
   Object.defineProperty(f, 'fresh', { value:true, writable:true });
   pins.push(f); changed(); select(f, true);
 }
@@ -2058,7 +2095,7 @@ addEventListener('paste', e => {
 });
 
 let timer;
-const plain = () => pins.map(({ page, kind, note, x, y, w, h, from, ref, extra }) => { const want = kind === 'fix' ? wantOf(note) : []; return { page, kind, note, x, y, w, h, from, ref: ref || null, extra: extra?.length ? extra : undefined, want: want.length ? want : undefined }; });
+const plain = () => pins.map(({ page, kind, note, x, y, w, h, on, from, ref, extra }) => { const want = kind === 'fix' ? wantOf(note) : []; return { page, kind, note, x, y, w, h, on, from, ref: ref || null, extra: extra?.length ? extra : undefined, want: want.length ? want : undefined }; });
 const ghosts = () => Object.fromEntries(old.filter(o => o.state).map(o => [o.n, o.state]));
 let draftDue = false;   // a change waits in the 300ms timer; pagehide sends it so a reload right after an edit keeps it
 function changed() {
@@ -2126,11 +2163,11 @@ function stLine(s, cls) {
 }
 function link() {
   const s = $('#status'), top = $('#top'), paper = $('#paper'), first = notices[0];
-  if (agentOpen) { $('#ag-last').textContent = agentStep || 'none'; $('#ag-tag').textContent = demo ? 'DEMO' : sent && waiting ? 'WORKING' : autoOn() ? 'AUTO-START' : waiting ? 'WAITING' : 'MANUAL'; }
-  const isWork = sending || (sent && waiting && !down && !first?.alarm);
+  if (agentOpen) { $('#ag-last').textContent = agentStep || 'none'; $('#ag-tag').textContent = demo ? 'DEMO' : agentBusy() ? 'WORKING' : autoOn() ? 'AUTO-START' : waiting ? 'WAITING' : 'MANUAL'; }
+  const isWork = sending || (agentBusy() && !down && !first?.alarm);
   top.classList.toggle('working', isWork);
   document.documentElement.style.setProperty('--beam', sending ? '12%' : ({ reading:'30%', editing:'62%', checking:'88%', done:'100%' })[agentPhase] || '30%');
-  paper.classList.toggle('working', sent && waiting && !down); paper.classList.toggle('sent', sent);
+  paper.classList.toggle('working', agentBusy() && !down); paper.classList.toggle('sent', sent);
   if (isWork) {
     const n = pins.length + (overall.trim() ? 1 : 0);
     const msg = sending ? 'Sending notes…' : agentStep || `Agent working on ${n ? `${n} ${n === 1 ? 'note' : 'notes'}` : 'your review'}`;
@@ -2148,6 +2185,11 @@ function link() {
   }
   stopWorking();
   SignalStrip.stop();
+  if (sent && waiting && !down && !first?.alarm) {          // sent, and nobody has picked it up: say so, and keep the card one click away
+    const msg = 'No agent is working on your notes yet';
+    if (!$('#st-reopen') || $('#status .st-time')) { s.className = 'lang'; s.innerHTML = '<button class="st-pill" id="st-reopen" type="button"><span class="st-txt st-line"></span></button>'; $('#st-reopen').onclick = () => { if (lastSave) receipt(lastSave.path, lastSave.line, false); }; }
+    s.title = 'Click to start one'; say($('#status .st-txt'), msg, msg); return;
+  }
   const conn = demo ? 'Demo · Click anywhere to pin' : down ? 'Disconnected' : sent ? 'Saved · Paste path into your agent' : waiting ? 'Agent waiting · Click anywhere to pin' : 'Click or drag to pin';
   if (landMsg && !first) { say(stLine(s, ''), landMsg, landMsg); s.title = ''; return; }
   const text = using && !first?.alarm ? 'Using the app. Switch to PIN to capture this state.' : first ? first.text : conn;
@@ -2282,7 +2324,7 @@ function drag(m, p) {
   m.onpointermove = e => {
     if (!start) return; const now = at(sheets[p.page], e); if (!moved && !far(start, now)) return;
     moved = true; const dx = now.x - start.x, dy = now.y - start.y;
-    p.x = Math.min(1 - p.w, Math.max(0, p.x + dx)); p.y = Math.min(1 - p.h, Math.max(0, p.y + dy));
+    p.on = undefined; p.x = Math.min(1 - p.w, Math.max(0, p.x + dx)); p.y = Math.min(1 - p.h, Math.max(0, p.y + dy));
     if (p.ax != null) { p.ax = Math.min(1, Math.max(0, p.ax + dx)); p.ay = Math.min(1, Math.max(0, p.ay + dy)); }
     start = now;
     m.style.left = pct(p.x); m.style.top = pct(p.y);
@@ -2430,7 +2472,7 @@ function vellum() {
 const SHORTCUTS = [
   ['Annotate', [['1 / 2 / 3', 'Note type'], ['Shift + Click', 'Link more items'], ['P', 'Pin at center'], ['Enter', 'Save note'], ['/', 'Critique macros'], ['Alt + ↑↓←→', 'Nudge pin'], [mac ? '⌘Z' : 'Ctrl+Z', 'Undo delete'], [mac ? '⌘Enter' : 'Ctrl+Enter', 'Send notes']]],
   ['Compare', [['Space (hold)', 'Blink Round 1'], ['W', 'Toggle Wipe'], ['X', 'Difference scan'], ['D / R', 'Toggle Drift'], ['C / L', 'Toggle Checks'], ['T', 'Obsidian / Paper']]],
-  ['Navigate', [['J / K', 'Next / prev note'], ['A', 'Looks right + next'], ['Shift A', 'Accept all that passed'], ['Q', 'Review results (V shows one on the page)'], ['U / P', 'Use the app / back to Pin'], ['F', 'Follow up note'], ['N', 'Notes list'], ['H', 'Round history'], ['G', 'Agent and rules'], ['E', 'Review file to share'], ['?', 'This sheet']]],
+  ['Navigate', [['J / K', 'Next / prev note'], ['A', 'Looks right + next'], ['D', 'Details of a reply, or drift'], ['Shift A', 'Accept all that passed'], ['Q', 'Review results (V shows one on the page)'], ['U / P', 'Use the app / back to Pin'], ['F', 'Follow up note'], ['N', 'Notes list'], ['H', 'Round history'], ['G', 'Agent and rules'], ['E', 'Review file to share'], ['?', 'This sheet']]],
 ];
 function toggleKeys(on = !keysOpen) {
   keysOpen = on;
@@ -2455,6 +2497,13 @@ function toggleKeys(on = !keysOpen) {
 
 addEventListener('keydown', e => {
   if (e.key === 'Shift' && !e.repeat && live(current) && mode === 'pin' && document.activeElement?.tagName !== 'TEXTAREA') $('#pop').classList.add('shift-ghost');
+  if (chooseOpen) {
+    // Nothing is chosen until an arrow or Tab picks a row, so Enter straight after Send starts no agent. Tab stays in the chooser.
+    const bs = [...document.querySelectorAll('#ch-opts button')]; if (e.key === 'Tab') bs.push($('#ch-x'));
+    const i = bs.indexOf(document.activeElement), d = e.key === 'Tab' ? (e.shiftKey ? -1 : 1) : { ArrowDown:1, ArrowUp:-1 }[e.key];
+    if (e.key === 'Escape') { e.preventDefault(); toggleChoose(false); } else if (d) { e.preventDefault(); bs[i < 0 ? (d > 0 ? 0 : bs.length - 1) : (i + d + bs.length) % bs.length].focus(); }
+    return;
+  }
   if (shareOpen) { if (e.key === 'Escape') { e.preventDefault(); toggleShare(false); } return; }
   if (agentOpen) {
     if (e.key === 'Escape') { e.preventDefault(); return toggleAgent(false); }
@@ -2463,7 +2512,7 @@ addEventListener('keydown', e => {
     else if (e.key === ' ') { e.preventDefault(); if (!$('#ag-auto').disabled) $('#ag-auto').click(); }
     return;
   }
-  if (!$('#receipt').hidden) { if (e.key === 'Escape') closeReceipt(); return; }
+  if (!$('#receipt').hidden) { if (e.key === 'Escape') closeReceipt(); else if (e.key.toLowerCase() === 'g' && !e.metaKey && !e.ctrlKey && !e.altKey && e.target.tagName !== 'INPUT' && !$('#rc-none').hidden) { e.preventDefault(); startNow(); } return; }
   if (keysOpen) { if (e.key === 'Escape' || e.key === '?') { e.preventDefault(); toggleKeys(false); } return; }
   const typing = /TEXTAREA|INPUT/.test(e.target.tagName), arrow = { ArrowLeft:[-1, 0], ArrowRight:[1, 0], ArrowUp:[0, -1], ArrowDown:[0, 1] }[e.key];
   if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); return send(); }
@@ -2487,6 +2536,7 @@ addEventListener('keydown', e => {
   if (e.key === '?' && !e.metaKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); return toggleKeys(true); }
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   if (rqOpen && !e.shiftKey && /^[arjkuv]$/i.test(e.key)) { e.preventDefault(); return rqAct(e.key.toLowerCase()); }
+  if (rqOpen && !e.shiftKey && e.key.toLowerCase() === 'd' && toggleDetail(rqCur)) { e.preventDefault(); return; }
   if (rqOpen && e.key === 'Escape') { e.preventDefault(); return openReview(false); }
   if (rqAway && !e.shiftKey && e.key.toLowerCase() === 'v') { e.preventDefault(); closePop(true); return openReview(true); }
   if (e.key.toLowerCase() === 'q' && old.length) return openReview(!(rqOpen || rqAway));
@@ -2498,7 +2548,7 @@ addEventListener('keydown', e => {
     j:() => step(1), '.':() => step(1), k:() => step(-1), ',':() => step(-1),
     a:() => o && accept(o), f:() => o && follow(o),
     w:() => setWipe(!wipe), x:() => setDiff(!diff),
-    r:() => !$('#t-radar').hidden && $('#t-radar').click(), d:() => !$('#t-radar').hidden && $('#t-radar').click(),
+    r:() => !$('#t-radar').hidden && $('#t-radar').click(), d:() => (mode === 'pin' && toggleDetail(o)) || (!$('#t-radar').hidden && $('#t-radar').click()),
     l:() => !$('#t-lint').hidden && $('#t-lint').click(), c:() => !$('#t-lint').hidden && $('#t-lint').click(),
     n:() => openList(), h:() => toggleHist(), t:() => $('#t-skin').click(), g:() => toggleAgent(), e:() => toggleShare(),
     escape:() => { if (histOpen) toggleHist(false); else if (mode) closePop(true); },
@@ -2606,22 +2656,72 @@ async function copyMarkdown(btn) {
   } catch { notice(asMarkdown()); }
 }
 
+// The first Send asks who fixes the notes: an agent on this machine, or the reviewer's own. The answer is saved, so it asks once.
+let chooseOpen = false, copyNext = false, early = false;   // early: an agent that waited for the notes reported while the badges still flew
+const foundAgents = () => HARNESSES.filter(h => h[0] !== 'manual' && agentCfg?.found?.[h[0]]);
+const needsChoice = () => !demo && waiting && !!agentCfg?.can && !agentCfg.chosen && foundAgents().length > 0;
+function toggleChoose(on) {
+  const pn = $('#choose'); if (on === chooseOpen) return;
+  chooseOpen = on;
+  if (!on) { pn.classList.remove('on'); setTimeout(() => { if (!chooseOpen) pn.hidden = true; }, still.matches ? 0 : 200); $('#send').focus({ preventScroll:true }); return; }
+  toggleShare(false); toggleHist(false); toggleAgent(false); closePop(true);
+  $('#ch-opts').innerHTML = foundAgents().map(([id, nm]) => `<button class="rw" type="button" data-h="${id}"><i class="sq"></i><b>${nm}</b><span class="t-mono">Start on Send</span></button>`).join('')
+    + '<button class="rw" type="button" data-h="manual"><i class="sq"></i><b>My own agent</b><span class="t-mono">Copy prompt</span></button>';
+  pn.hidden = false;
+  requestAnimationFrame(() => requestAnimationFrame(() => { pn.classList.add('on'); Lang.pass(pn); pn.focus({ preventScroll:true }); }));
+}
+async function choose(h) {
+  toggleChoose(false); copyNext = h === 'manual';
+  await saveAgent({ harness:h, auto:h !== 'manual' });     // saved first: the server reads it when the notes arrive
+  send();
+}
+// Start an agent on notes that were already sent (the card's Start action). The switch in the agent panel stays as it is.
+const startable = () => (!info.stay || !agentCfg?.can ? null : foundAgents().find(h => h[0] === agentCfg.harness) || foundAgents()[0]);
+async function startNow() {
+  const h = startable(); if (!h || !sent || agentOn || starting) return;
+  starting = true; $('#rc-start').disabled = true;
+  try { const r = await call('/start', { harness:h[0] }); if (r.agent === 'started') agentJoined(); else renderNone(); }
+  catch { notice(`${h[1]} did not start: the pin command has stopped.`, true); }
+  starting = false; $('#rc-start').disabled = false;
+}
+let starting = false;
+// The first sign of an agent on this round: the timer, the pulses and the steps start now, not at Send.
+function agentJoined() {
+  if (agentOn || !sent || !waiting) return;
+  agentOn = true; startWorking(); link();
+  if (!$('#receipt').hidden && lastSave) receipt(lastSave.path, lastSave.line, false);
+}
+// The agent this tab started stopped with an error: nobody works on the notes again, and the card says why.
+function agentStopped() {
+  if (!agentOn) return;
+  agentOn = false; stopWorking(); controls(); link();
+  if (!$('#receipt').hidden && lastSave) receipt(lastSave.path, lastSave.line, false);
+}
+function renderNone() {
+  const h = startable(), own = agentCfg?.chosen && agentCfg.harness === 'manual';
+  $('#rc-none .t-body').textContent = agentStep || (h ? `Your notes are saved. Start ${h[1]} on them, or give the prompt to your own agent.` : 'Your notes are saved. Give the prompt to your agent.');
+  $('#rc-start').hidden = !h; if (h) $('#rc-start').firstChild.textContent = `Start ${h[1]}`;
+  $('#rc-start').classList.toggle('dim', !!own);
+}
 async function send() {
   const s = $('#send'); if (s.disabled) return;
   const empty = pins.find(p => p.kind !== 'keep' && !p.note.trim());
   if (empty) { select(empty, true); notice(`Note ${pins.indexOf(empty) + 1} is empty. Write it, or delete it.`, true); return; }
-  sending = true; controls(); link(); clearTimeout(timer);
+  if (needsChoice()) return toggleChoose(true);
+  sending = true; early = false; controls(); link(); clearTimeout(timer);
   try {
     const fly = flight(), { marked, crops } = await pictures();
-    const { path } = await call('/save', { marked, overall, checked:{ ok:old.filter(o => o.state === 'ok').map(o => o.n) }, pins:plain().map((p, i) => ({ ...p, crop:crops[i] })) });
+    const saved = await call('/save', { marked, overall, checked:{ ok:old.filter(o => o.state === 'ok').map(o => o.n) }, pins:plain().map((p, i) => ({ ...p, crop:crops[i] })) }), { path } = saved;
     draftDue = false;   // the pins are saved as the round now. Left set, the reload into the next round sends them back as a draft.
     const line = `Read ${path} and act on each pin.`;
     await fly;
     sending = false; sent = true; flown.clear(); notices = notices.filter(m => !m.alarm); closePop(false);
-    if (waiting) startWorking();
+    agentOn = waiting && (!info.stay || saved.agent === 'started' || early);   // with --wait and no --stay, the command that waits gets the notes
+    if (agentOn) startWorking();
     controls(); link(); draw();
     let copied = false;
-    if (!waiting) try { await navigator.clipboard.writeText(line); copied = true; } catch {}
+    if (!waiting || copyNext) try { await navigator.clipboard.writeText(line); copied = true; } catch {}
+    copyNext = false;
     await nextTask();   // the card in its own task, after the page is drawn: together they passed the 50ms budget
     receipt(path, line, copied);
   } catch {
@@ -2648,7 +2748,7 @@ function pixels(cv) {
   return {
     dirty: false, get W() { return W; }, get H() { return H; },
     begin(w, h) { if (w !== W || h !== H) { W = cv.width = w; H = cv.height = h; img = g.createImageData(W, H); d = img.data; } else if (this.dirty) d.fill(0); this.dirty = false; },
-    px(x, y, c, dens = 1) { x |= 0; y |= 0; if (x < 0 || y < 0 || x >= W || y >= H || dens < B4[(y & 3) * 4 + (x & 3)]) return; const i = (y * W + x) * 4; d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; d[i + 3] = 255; this.dirty = true; },
+    px(x, y, c, dens = 1, al = 1) { x |= 0; y |= 0; if (x < 0 || y < 0 || x >= W || y >= H || dens < B4[(y & 3) * 4 + (x & 3)]) return; const i = (y * W + x) * 4; d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; d[i + 3] = al * 255; this.dirty = true; },
     slab(x0, x1, y0, y1, col, o = {}) {
       const tail = o.tail ?? 14, hot = o.hot ?? 6, tex = o.tex ?? 1, n = Math.max(1, x1 - x0), hc = beamHot();
       for (let x = Math.max(0, x0 | 0); x < Math.min(W, x1); x++) {
@@ -2717,7 +2817,7 @@ const FX = (() => {
     const r = win.getBoundingClientRect(), W = Math.ceil(r.width / 2), H = Math.ceil(r.height / 2);
     if (glowOn && last) { slow = now - last > 50 ? slow + 1 : 0; if (slow >= 3) noGlow(); }
     P.begin(W, H);
-    jobs = jobs.filter(j => j(now) !== false);
+    const run = jobs; jobs = []; jobs = run.filter(j => j(now) !== false).concat(jobs);   // a job can add a job (the pulse adds its ring)
     if (P.dirty || wasDirty) {
       P.end();
       if (!isLight()) {
@@ -2727,7 +2827,7 @@ const FX = (() => {
     }
     wasDirty = P.dirty;
     last = jobs.length ? now : 0;
-    if (jobs.length) raf = requestAnimationFrame(frame);
+    if (jobs.length && !raf) raf = requestAnimationFrame(frame);
   }
   return {
     P, add(job) { if (still.matches) return; jobs.push(job); if (!raf) raf = requestAnimationFrame(frame); },
@@ -2812,9 +2912,10 @@ function laneOf(p, i) {
 }
 const along = (ln, s) => { s = Math.min(ln.len, Math.max(0, s)); for (let k = 1; k < ln.pts.length; k++) { const a = ln.pts[k - 1], b = ln.pts[k]; if (s <= b[2]) { const f = (s - a[2]) / (b[2] - a[2] || 1); return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]; } } return ln.pts.at(-1); };
 // A short beam on a lane. Forward it runs badge to companion; reversed it runs companion to badge.
-function packet(ln, s, len, col, rev) {
+// `end`: a reversed beam is not drawn past this length, so its tail drains in at the badge's edge.
+function packet(ln, s, len, col, rev, end = Infinity) {
   const hot = beamHot();
-  for (let k = 0; k < len; k++) { const q = along(ln, rev ? ln.len - (s - k) : s - k), dn = 1 - k / len, c = k < 3 ? hot : col; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) FX.P.px(q[0] + a, q[1] + b, c, dn * dn + .08); }
+  for (let k = 0; k < len; k++) { if (s - k > end) continue; const q = along(ln, rev ? ln.len - (s - k) : s - k), dn = 1 - k / len, c = k < 3 ? hot : col; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) FX.P.px(q[0] + a, q[1] + b, c, dn * dn + .08); }
 }
 // Send: every badge leaves along its lane and the companion takes it in. Resolves when the last one has landed.
 function flight() {
@@ -2843,15 +2944,42 @@ function setLive(p) {
   livePin = p; SignalStrip.lookAt(p?.marker || null, Infinity);
 }
 let workJob = false;
+const PULSE = 2240, PULSE_RUN = 1260, RING_RUN = 588, RING_FADE = 532;
+// --ease, cubic-bezier(.23,1,.32,1), as a function: solve x for t, then read y.
+const easeUI = x => { x = cl01(x); if (x === 1) return 1; let t = x; for (let i = 0; i < 6; i++) { const u = 1 - t, e = 3 * u * u * t * .23 + 3 * u * t * t * .32 + t * t * t - x, g = 3 * u * u * .23 + 6 * u * t * .09 + 3 * t * t * .68; t = cl01(t - e / (g || 1)); } return 1 - (1 - t) ** 3; };
 function workFX() {
   if (workJob) return; workJob = true;
+  let cur = null, t0 = 0, hit = false;
   FX.add(now => {
-    if (!(sent && waiting) || down) { workJob = false; setLive(null); return false; }
-    const n = pins.length, t = (Date.now() - sentAt) / 1000, on = agentPhase !== 'done' && agentPin ? pins[agentPin - 1] : null;
+    if (!agentBusy() || down) { workJob = false; setLive(null); return false; }
+    const n = pins.length, on = agentPhase !== 'done' && agentPin ? pins[agentPin - 1] : null;
     setLive(on || null);
-    const p = on || (agentPhase === 'reading' && n ? pins[Math.floor(t / .9) % n] : null);
+    const p = on || (agentPhase === 'reading' && n ? pins[Math.floor((Date.now() - sentAt) / PULSE) % n] : null);
+    if (p !== cur || now - t0 >= PULSE) { cur = p; t0 = now; hit = false; }     // a new pin gets its pulse at once
     const ln = p && laneOf(p, pins.indexOf(p));
-    if (ln && !agentAsk) packet(ln, ((on ? t * 1.7 : t / .9) % 1) * (ln.len + 15), 15, beamSpec(.5), true);
+    if (!ln || agentAsk) return;
+    const k = (now - t0) / PULSE_RUN, edge = ln.len - p.marker.offsetWidth / 4 - 2, s = easeUI(k) * (edge + 15);   // effect pixels are half a CSS pixel
+    if (k < 1) packet(ln, s, 15, beamSpec(.5), true, edge);
+    if (!hit && s >= edge) { hit = true; ringIn(p); }
+  });
+}
+// The pulse arrives: its point splits into two lights that run round a ring outside the badge, over and under, and dim as
+// they meet on the far side. The ring then fades, and the badge grows 6% and settles in a blue glow (`.pin.took`).
+function ringIn(p) {
+  const m = p.marker, t0 = performance.now(), blue = mix3(isLight() ? [0, 133, 199] : [63, 210, 251], [29, 107, 255], .45);
+  m.classList.remove('took'); void m.offsetWidth; m.classList.add('took'); setTimeout(() => m.classList.remove('took'), RING_RUN + RING_FADE);
+  FX.add(now => {
+    const t = now - t0, k = cl01(t / RING_RUN), fade = 1 - cl01((t - RING_RUN) / RING_FADE);
+    if (!fade || !m.isConnected || !agentBusy()) return false;
+    const b = FX.box(m), x0 = Math.round(b.x) - 2, y0 = Math.round(b.y) - 2, x1 = Math.round(b.x + b.w) + 1, y1 = Math.round(b.y + b.h) + 1, my = Math.round((y0 + y1) / 2);
+    // Half the ring, from the middle of the left side over the top to the middle of the right side. The other half is its mirror.
+    const top = []; for (let y = my; y > y0; y--) top.push([x0, y]); for (let x = x0; x < x1; x++) top.push([x, y0]); for (let y = y0; y <= my; y++) top.push([x1, y]);
+    const low = top.map(([x, y]) => [x, y0 + y1 - y]), head = k * (top.length - 1), peak = .6 - .4 * k;
+    for (const side of [top, low]) side.forEach(([x, y], i) => {
+      if (i > head) return;
+      const near = k < 1 ? Math.max(0, 1 - (head - i) / 7) : 0;                // each light is 7 long
+      FX.P.px(x, y, blue, 1, Math.max(.2 * fade, peak * near));
+    });
   });
 }
 // The page moves aside and shrinks to fit beside the docked card, so the card never covers the work.
@@ -2943,7 +3071,10 @@ const SignalStrip = (() => {
     let pinCount = 0;
     try { pinCount = pins.length + (typeof overall === 'string' && overall.trim().length > 0 ? 1 : 0); } catch {}
     if (st) {
-      st.textContent = working ? (PHASES[phase] || 'LIVE') : (pinCount ? 'READY' : 'IDLE');
+      const alone = !working && !sending && sent && waiting; let none = false;   // alone: nobody has picked up the round. none: nobody was ever chosen
+      try { none = !demo && !!agentCfg?.can && !agentCfg.chosen; } catch {}      // the first sync runs before the settings exist
+      st.textContent = working ? (PHASES[phase] || 'LIVE') : alone ? 'NO AGENT' : none ? 'NONE' : (pinCount ? 'READY' : 'IDLE');
+      if (alone) lab.textContent = 'Agent';
       st.classList.toggle('live', working && !asking);
     }
     cells.forEach((c, i) => {
@@ -2966,7 +3097,7 @@ const SignalStrip = (() => {
     },
     lookAt() {},
     hop() {},
-    stop() { if (!sent || !waiting) { working = false; sync(); } },
+    stop() { if (!agentBusy()) { working = false; sync(); } },
     react(k) {
       if (working) return;
       const s = $('#status');
@@ -3016,7 +3147,7 @@ function agentInit() {
   renderAgent();
 }
 async function saveAgent(patch, moved) {
-  Object.assign(agentCfg, patch);
+  Object.assign(agentCfg, patch, { chosen:true });
   if (agentCfg.harness === 'manual') agentCfg.auto = false;
   renderAgent(moved); controls();
   const keepIt = { harness:agentCfg.harness, auto:agentCfg.auto, model:agentCfg.model, effort:agentCfg.effort };
@@ -3042,7 +3173,7 @@ function renderAgent(moved) {
   document.querySelectorAll('.ag-opt').forEach(o => {
     const h = o.dataset.h, ok = h === 'manual' || a.found?.[h], t = o.querySelector('.tag');
     o.setAttribute('aria-checked', h === a.harness); o.disabled = !ok;
-    t.textContent = h === 'manual' ? 'ALWAYS' : ok ? 'FOUND' : 'NOT INSTALLED';
+    t.textContent = h === 'manual' ? 'ALWAYS' : !ok ? 'NOT INSTALLED' : a.can ? 'FOUND' : 'NEEDS --STAY';
   });
   const sel = $('#ag-sel'); sel.style.transform = `translateY(${Math.max(0, at) * 32}px)`;
   if (moved && !still.matches) { sel.classList.remove('go'); void sel.offsetWidth; sel.classList.add('go'); SignalStrip.hop(); }
@@ -3053,7 +3184,7 @@ function renderAgent(moved) {
   $('#ag-autotag').textContent = on ? 'ON' : 'OFF'; $('#ag-autotag').className = 'tag' + (on ? ' live' : '');
   $('#ag-cmd').textContent = manual ? '' : a.preview || `${HARNESSES[at][2]} "Read notes.md and act on each pin."`; $('#ag-cmd').hidden = manual;
   $('#ag-note').textContent = manual ? 'Send saves the notes and copies the path. You paste it into your agent.' : !a.can ? 'Run pin with --stay to let Send start the agent.' : on ? 'Send runs this command on your machine. It can edit files in this folder. The tab shows its steps.' : 'Off: Send saves the notes. The agent that opened this tab picks them up.';
-  $('#ag-tag').textContent = demo ? 'DEMO' : sent && waiting ? 'WORKING' : on ? 'AUTO-START' : waiting ? 'WAITING' : 'MANUAL'; $('#ag-tag').className = 'tag' + (on || (sent && waiting) ? ' live' : '');
+  $('#ag-tag').textContent = demo ? 'DEMO' : agentBusy() ? 'WORKING' : on ? 'AUTO-START' : waiting ? 'WAITING' : 'MANUAL'; $('#ag-tag').className = 'tag' + (on || agentBusy() ? ' live' : '');
   $('#ag-rpath').innerHTML = dots(`${rulesInfo.path} · ${rulesInfo.list.length}`);
   const lv = roomOf(savedRules()), nx = ROOM[lv];
   $('#ag-roomlv').textContent = `Level ${lv} of ${ROOM.length}`;
@@ -3063,7 +3194,7 @@ function renderAgent(moved) {
     || `<p class="ag-note" style="margin:0 8px">No rules yet. A rule goes into every round's notes for the agent.</p>`;
   const ed = $('#ag-redit');
   if (ed) { const i = ruleEdit, done = () => { if (ruleEdit !== i) return; const v = ed.value.trim(); if (v && v !== rulesInfo.list[i]) ruleOp({ edit:i, was:rulesInfo.list[i], text:v }); else { ruleEdit = -1; renderAgent(); } }; ed.onblur = done; ed.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); done(); } else if (e.key === 'Escape') { e.stopPropagation(); ruleEdit = -1; renderAgent(); } }; }
-  $('#ag-round').textContent = two(info.round || 1); $('#ag-last').textContent = agentStep || 'none'; $('#ag-time').textContent = sent && waiting ? fmtElapsed(Date.now() - sentAt) : '0:00';
+  $('#ag-round').textContent = two(info.round || 1); $('#ag-last').textContent = agentStep || 'none'; $('#ag-time').textContent = agentBusy() ? fmtElapsed(Date.now() - sentAt) : '0:00';
   $('#ag-card').disabled = !(sent && lastSave);
 }
 function toggleAgent(on = !agentOpen) {
@@ -3297,7 +3428,7 @@ function renderAsk() {
   $('#receipt').classList.toggle('asking', !!a); $('#top').classList.toggle('asking', !!a);
   if (!a) { clearInterval(askTimer); askTimer = 0; if (askShown) { askShown = ''; box.classList.remove('on'); setTimeout(() => { if (!agentAsk) { box.hidden = true; box.innerHTML = ''; if (!$('#ask-host').hidden) { $('#ask-host').hidden = true; makeRoom(!!docked(), docked() || undefined); } } }, still.matches ? 0 : 300); } return; }
   // With a live card the question sits under the steps. With none (the tab was reloaded while the agent waited) it gets its own frame.
-  const host = sent && waiting ? $('#rc-flow') : $('#ask-host');
+  const host = agentBusy() ? $('#rc-flow') : $('#ask-host');
   if (box.parentNode !== host) host.append(box);
   if ($('#ask-host').hidden !== (host.id !== 'ask-host')) { $('#ask-host').hidden = host.id !== 'ask-host'; makeRoom(!!docked(), docked() || undefined); }
   if (!askTimer) askTimer = setInterval(() => { if (agentAsk && $('#ask-wait')) $('#ask-wait').textContent = Math.max(0, Math.floor((Date.now() - agentAsk.at) / 1000)) + 's'; }, 1000);
@@ -3342,18 +3473,19 @@ function receipt(path, line, copied) {
   $('#rc-name').textContent = info.name;
   const st = $('#rc-stamp'), rc = $('#receipt'), orbBox = $('#rc-orb-box'), flow = $('#rc-flow'), tray = $('#rc-tray'), stat = $('#rc-static');
   const docked = waiting && innerWidth > 760;                        // the live card docks under the companion; no scrim, the page stays in view
-  rc.classList.toggle('live-work', waiting); $('#rc-phase').hidden = !waiting;
+  rc.classList.toggle('live-work', waiting); $('#rc-phase').hidden = !waiting || !agentOn;
   st.hidden = waiting;
   if (!waiting) st.textContent = demo ? 'Sent' : 'Saved';
-  orbBox.hidden = !waiting;
-  flow.hidden = !waiting;
+  orbBox.hidden = !waiting || !agentBusy();
+  const none = waiting && !agentOn; $('#rc-none').hidden = !none; $('#rc-copy').hidden = none;   // the card has its own Copy prompt
+  flow.hidden = !waiting || none;
   tray.hidden = !waiting;
   stat.hidden = waiting;
   if (waiting) {
     const bits = [`Round ${two(info.round)}`, info.stay ? 'Live tab · Round ' + (info.round + 1) + ' loads here' : `${pins.length || 1} ${pins.length === 1 ? 'pin' : 'pins'} sent`];
     $('#rc-sub').innerHTML = bits.map(b => `<span>${dots(b)}</span>`).join('');
-    SignalStrip.start(pins, agentPhase);
-    renderFlow();
+    if (none) { $('#rc-loop').hidden = true; renderNone(); $('#rc-prompt').textContent = copied ? 'Copied' : 'Copy prompt'; if (copied) $('#rc-none .t-body').textContent = 'The prompt is copied. Paste it into your agent. Its steps show here when it starts.'; SignalStrip.sync(); }
+    else { SignalStrip.start(pins, agentPhase); renderFlow(); }
     renderTray();
   } else {
     $('#rc-sub').innerHTML = `<span>Round ${two(info.round)}</span><span>${date}, ${time}</span>`;
@@ -3376,13 +3508,18 @@ function receipt(path, line, copied) {
   const sc = $('#scrim'), wasOn = rc.classList.contains('on'); rc.hidden = false; sc.hidden = docked;
   const B = $('#rc-in'); if (!B._rail) { B._rail = Lang.rail(B); Lang.rail($('#fl-body')); }   // cells in place of scrollbars, bound once
   if (docked) { const o = $('#top-orb').getBoundingClientRect(), r = rc.getBoundingClientRect(); rc.style.setProperty('--ox', Math.max(0, Math.min(r.width, o.left + o.width / 2 - r.left)) + 'px'); makeRoom(true); }
-  requestAnimationFrame(() => requestAnimationFrame(() => { sc.classList.add('on'); rc.classList.add('on'); if (!wasOn) Lang.pass(rc); ($('#rc-qin') || $('#rc-close')).focus({ preventScroll:true }); }));
+  requestAnimationFrame(() => requestAnimationFrame(() => { sc.classList.add('on'); rc.classList.add('on'); if (!wasOn) Lang.pass(rc); if (!wasOn || !rc.contains(document.activeElement)) (none ? ($('#rc-start').matches('[hidden], .dim') ? $('#rc-prompt') : $('#rc-start')) : $('#rc-qin') || $('#rc-close')).focus({ preventScroll:true }); }));
 }
 function closeReceipt() {
   const sc = $('#scrim'), rc = $('#receipt'); sc.classList.remove('on'); rc.classList.remove('on'); makeRoom(false);
   setTimeout(() => { sc.hidden = rc.hidden = true; SignalStrip.stop(); }, still.matches ? 0 : rc.classList.contains('live-work') ? 200 : 140);
 }
 $('#rc-x').onclick = closeReceipt;
+$('#rc-start').onclick = startNow;
+$('#rc-prompt').onclick = async () => { try { await navigator.clipboard.writeText(lastSave.line); $('#rc-prompt').textContent = 'Copied'; } catch { $('#rc-prompt').textContent = 'Copy failed'; } };
+$('#ch-x').onclick = () => toggleChoose(false);
+$('#ch-opts').onclick = e => { const b = e.target.closest('[data-h]'); if (b) choose(b.dataset.h); };
+addEventListener('pointerdown', e => { if (chooseOpen && !e.target.closest('#choose, #send')) toggleChoose(false); }, true);
 $('#rc-close').onclick = closeReceipt; $('#scrim').onclick = () => { if (keysOpen) toggleKeys(false); else closeReceipt(); };
 $('#rc-copy').onclick = async () => { try { await navigator.clipboard.writeText(lastSave.line); $('#rc-copy').textContent = 'Copied'; } catch { $('#rc-copy').textContent = 'Select path'; } };
 
@@ -3519,6 +3656,7 @@ const Demo = (() => {
         if (d.type === 'agent' && d.agentState) {
           agentStep = d.agentState.step || agentStep;
           agentPhase = d.agentState.phase || agentPhase;
+          if (d.agentState.failed) agentStopped(); else if (d.agentState.steps?.length) { if (sending) early = true; agentJoined(); }
           if (Array.isArray(d.agentState.suggest)) agentSuggest = d.agentState.suggest;
           if (Array.isArray(d.agentState.steps)) agentSteps = d.agentState.steps;
           if (Array.isArray(d.agentState.files)) agentFiles = d.agentState.files;
@@ -3527,7 +3665,7 @@ const Demo = (() => {
           SignalStrip.setPhase(agentPhase);
           if ($('#rc-stage-lab')) $('#rc-stage-lab').textContent = agentStep || `Round ${two(info.round)} · Working`;
           if (agentAsk && $('#receipt').hidden && sent && lastSave) receipt(lastSave.path, lastSave.line, false);   // the agent is blocked: bring the question to the reviewer
-          else if (!$('#receipt').hidden && waiting) { renderFlow(); renderTray(); }
+          else if (!$('#receipt').hidden && waiting) { if (agentOn) renderFlow(); renderTray(); }
           renderAsk(); link();
         } else if (d.type === 'frame') {
           $('#use-img').src = 'data:image/jpeg;base64,' + d.d;
