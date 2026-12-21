@@ -429,9 +429,14 @@ const macros = () => {
     return done(ok ? 0 : list.length ? 1 : 2);
   }
 
+  // Rule ideas look at the last 40 rounds of every page in this store: a wish that repeats across pages is the one worth a rule.
+  const ruleIdeas = () => {
+    const at = d => d.slice(-24), dirs = (fs.existsSync(store) ? fs.readdirSync(store) : []).filter(d => /-\d{4}-\d\d-\d\dT[\dZ-]+$/.test(d)).sort((a, b) => (at(a) < at(b) ? -1 : 1)).slice(-40);
+    return S.ruleIdeas(dirs.map(d => ({ ...readJson(path.join(store, d, 'pins.json')), src: d })), rulesNow().list);
+  };
+  const suggest = () => S.buildSuggestions({ name: file ? path.basename(file) : target, width, lint, lintList, pages, ledger, unrequested, stay, watch, ideas: ruleIdeas() });
   const info = () => {
     const d = readJson(draftFile), draft = d && { ...d, pins: d.hash === hash ? d.pins : D.carry(d.pins, pages), moved: d.hash !== hash };
-    const suggestions = S.buildSuggestions({ name: file ? path.basename(file) : target, width, lint, lintList, pages, ledger, unrequested, stay, watch });
     const prefs = readPrefs(), agent = A.clean(prefs.agent);
     return {
       // The agent panel: what is installed, the saved choice, the exact command, and the reviewer's rules file.
@@ -441,7 +446,7 @@ const macros = () => {
       name: file ? path.basename(file) : target, wait, stay, watch, lint, width, live, canUse: canUse && !live, route, round: rounds().length + 1,
       pages: pages.map(p => ({ w: p.w || 0, joined: !!p.joined, boxes: p.boxes.map(b => [...[b.x, b.y, b.w, b.h].map(r4), b.tag || '']) })),
       draft, last: last && { ...last, pins: last.pins.map(({ pix, anchor, was, ...p }) => ({ ...p, ev: evidence({ ...p, anchor, was }) })) }, history,
-      unrequested, lint: lintList.map(l => ({ ...l, x: r4(l.x), y: r4(l.y), w: r4(l.w), h: r4(l.h) })), suggestions, replyWarning,
+      unrequested, lint: lintList.map(l => ({ ...l, x: r4(l.x), y: r4(l.y), w: r4(l.w), h: r4(l.h) })), suggestions: suggest(), replyWarning,
       skins: skins(), defaultSkin: defaultSkin || prefs.skin || '', queuedContext: readContextItems(), macros: macros(), hasOldPages, agentState, timing,
     };
   };
@@ -784,7 +789,7 @@ const macros = () => {
       } else {
         console.log(wait ? `Saved ${out}\n\n${md}` : 'Saved ' + out);
       }
-      send('application/json', JSON.stringify({ path: out, agent: startAgent(out) ? 'started' : 'none' }));
+      send('application/json', JSON.stringify({ path: out, agent: startAgent(out) ? 'started' : 'none', suggestions: suggest() }));
       // Exit once the tab has the answer. Exiting on 'finish' alone can reset the socket on Windows before the reply is read,
       // and the tab then says the round was not sent. End the socket and exit when it closes, or after 1s.
       if (wait && !stay) res.on('finish', () => { const bye = () => process.exit(0); req.socket.once('close', bye); req.socket.end(); setTimeout(bye, 1000).unref(); });

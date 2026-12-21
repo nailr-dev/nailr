@@ -24,9 +24,9 @@ const req = (port, p, opts = {}) => new Promise((resolve, reject) => {
   r.end();
 });
 
-async function startStay(file) {
+async function startStay(file, cwd = root) {
   return new Promise((resolve, reject) => {
-    const p = spawn(process.execPath, [path.join(root, 'pin.js'), file, '--stay', '--lint', '--no-open'], { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'] });
+    const p = spawn(process.execPath, [path.join(root, 'pin.js'), file, '--stay', '--lint', '--no-open'], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
     let out = '', err = '';
     const t = setTimeout(() => { p.kill(); reject(new Error('startStay timeout: ' + out + err)); }, 15000);
     p.stderr.on('data', c => err += c);
@@ -269,6 +269,31 @@ async function startStay(file) {
         await ctx.close();
         return '2 pins posted (1 with an extra target), deleted pin gone, notes.md + pins.json match';
       } finally { s.p.kill('SIGTERM'); }
+    });
+
+    await check('Rule ideas · the same wish on three elements is offered as a rule after Send, and one click saves it', async () => {
+      const d = fs.mkdtempSync(path.join(os.tmpdir(), 'pin-rule-')), f = path.join(d, 'page.html'), rulesFile = path.join(d, 'DESIGN.md');
+      fs.writeFileSync(f, '<!doctype html><html><head><meta charset="utf-8"><title>T</title></head><body style="font-family:sans-serif;max-width:700px;margin:0 auto;padding:30px">' + ['Revenue', 'Refunds', 'Churn'].map(t => `<h2 id="${t}" style="margin:0 0 60px">${t}</h2>`).join('') + '</body></html>');
+      const s = await startStay(f, d), ctx = await browser.newContext({ viewport: { width: 1360, height: 860 } }), page = await ctx.newPage();
+      try {
+        await page.goto(s.url, { waitUntil: 'networkidle' }); await page.waitForSelector('#paper.in');
+        const info = JSON.parse((await req(s.port, `/info?t=${s.token}`)).body), heads = info.pages[0].boxes.filter(b => b[4] === 'h2'), box = await page.locator('#paper').boundingBox();
+        assert.equal(heads.length, 3);
+        for (const [i, b] of heads.entries()) {
+          await page.mouse.click(box.x + (b[0] + b[2] / 2) * box.width, box.y + (b[1] + b[3] / 2) * box.height); await page.waitForSelector('#pop.on');
+          await page.fill('#pop textarea', ['Section titles in sentence case', 'Sentence case for section titles', 'Section titles: sentence case'][i]); await page.keyboard.press('Enter'); await sleep(200);
+        }
+        assert.ok(!info.suggestions.some(x => x.rule), 'an idea before anything was asked');
+        await page.click('#send'); await page.waitForSelector('#receipt.on'); await sleep(1800);
+        await page.click('[data-tab="plug"]');
+        assert.match(await page.textContent('.rc-rec'), /Section titles: sentence case.*3 elements/s);
+        assert.ok(!fs.existsSync(rulesFile), 'nothing is written before the click');
+        await page.click('[data-rule]'); await page.waitForFunction(() => !document.querySelector('[data-rule]'));
+        assert.match(fs.readFileSync(rulesFile, 'utf8'), /^- Section titles: sentence case$/m);
+        const after = JSON.parse((await req(s.port, `/info?t=${s.token}`)).body);
+        assert.equal(after.rules.saved, 1); assert.ok(!after.suggestions.some(x => x.rule), 'a saved rule is offered again');
+        return 'offered once, saved in DESIGN.md, not offered again';
+      } finally { await ctx.close().catch(() => {}); s.p.kill('SIGTERM'); fs.rmSync(d, { recursive: true, force: true }); }
     });
 
     // From bench/open-bugs.js (Findings 1 and 3 of the 2026-12-11 check), fixed 2026-12-13. Both fail on the old code.

@@ -1,6 +1,6 @@
 # Connect Nailr to your agent (MCP)
 
-`nailr mcp` runs Nailr as an MCP server on stdin and stdout. Your coding agent then runs the review loop with five tools instead of shell flags. The server needs Node 24 or later and a Chrome, Edge or Brave browser. It has no other dependencies.
+`nailr mcp` runs Nailr as an MCP server on stdin and stdout. Your coding agent then runs the review loop with five tools instead of shell flags. The server needs Node 20 or later and a Chrome, Edge or Brave browser. It has no other dependencies.
 
 Every client below starts the same command:
 

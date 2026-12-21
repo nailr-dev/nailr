@@ -2712,6 +2712,7 @@ async function send() {
   try {
     const fly = flight(), { marked, crops } = await pictures();
     const saved = await call('/save', { marked, overall, checked:{ ok:old.filter(o => o.state === 'ok').map(o => o.n) }, pins:plain().map((p, i) => ({ ...p, crop:crops[i] })) }), { path } = saved;
+    if (saved.suggestions) info.suggestions = saved.suggestions;   // this round can be the third time the reviewer asked for something
     draftDue = false;   // the pins are saved as the round now. Left set, the reload into the next round sends them back as a draft.
     const line = `Read ${path} and act on each pin.`;
     await fly;
@@ -3256,7 +3257,7 @@ function buildRecs() {
   const recs = [], seen = new Set();
   const push = r => { if (!r || seen.has(r.title)) return; seen.add(r.title); recs.push(r); };
   (agentSuggest || []).forEach(s => push({ title: 'Agent suggestion', sub: s, cmd: '' }));
-  (info.suggestions || []).forEach(s => push({ title: s.title, sub: s.sub, cmd: s.cmd || '' }));
+  (info.suggestions || []).forEach(s => push({ title: s.title, sub: s.sub, cmd: s.cmd || '', rule: s.rule }));
   const nm = info.name || 'page.html';
   if (/\.html?$/i.test(nm) && !info.lint) push({ title: 'Run automatic UI checks', sub: 'Catch contrast, tap targets, missing alt, heading skips, text clipping, and overflow.', cmd: `node pin.js ${nm} --lint` });
   if ((info.width || 1100) > 500) push({ title: 'Check mobile layout (390px)', sub: 'Verify spacing and tap targets at phone width.', cmd: `node pin.js ${nm} --mobile --lint` });
@@ -3333,7 +3334,14 @@ function renderTray() {
     const cs = $('#rc-copysum');
     if (cs) cs.onclick = () => copyMarkdown(cs);
   } else {
-    pane.innerHTML = recs.map((r, i) => `<div class="rc-rec"><div class="rc-rec-t"><b>${esc(r.title)}</b><span>${esc(r.sub)}</span></div>${r.cmd ? `<button class="act" type="button" data-cmd="${i}">Copy cmd</button>` : ''}</div>`).join('');
+    pane.innerHTML = recs.map((r, i) => `<div class="rc-rec"><div class="rc-rec-t"><b>${esc(r.title)}</b><span>${esc(r.sub)}</span></div>${r.cmd ? `<button class="act" type="button" data-cmd="${i}">Copy cmd</button>` : r.rule ? `<button class="act" type="button" data-rule="${i}">Save as rule</button>` : ''}</div>`).join('');
+    pane.querySelectorAll('[data-rule]').forEach(b => b.onclick = async () => {
+      const r = recs[+b.dataset.rule]; if (!r) return;
+      b.disabled = true; const was = rulesInfo; await ruleOp({ add: r.rule });
+      if (rulesInfo === was) { b.disabled = false; return; }   // not saved: ruleOp has said so
+      info.suggestions = (info.suggestions || []).filter(s => s.rule !== r.rule); b.textContent = 'Saved';
+      setTimeout(renderTray, 1400);
+    });
     pane.querySelectorAll('[data-cmd]').forEach(b => b.onclick = async () => {
       const cmd = recs[+b.dataset.cmd]?.cmd; if (!cmd) return;
       try { await navigator.clipboard.writeText(cmd); b.textContent = 'Copied'; setTimeout(() => { if (b.isConnected) b.textContent = 'Copy cmd'; }, 1400); } catch {}

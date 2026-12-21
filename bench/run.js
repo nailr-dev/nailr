@@ -729,6 +729,41 @@ test('suggest: prioritizes broken Keeps, lint clusters, dark-page skin tip, and 
   assert.ok(sugs.some(s => s.id === 'cli-mobile'));
 });
 
+test('rule ideas: the same wish on 3 elements becomes one, in the reviewer\'s words; re-pins, deleted pins, other sizes and existing rules do not', () => {
+  const w = [{ prop: 'contrast', op: 'min', value: '4.5:1' }], ask = (n, note, text, more = {}) => ({ n, kind: 'fix', note, page: 0, element: { tag: 'p' }, anchor: { tag: 'p', elId: '', text }, ...more });
+  const r = (src, pins, more) => ({ src, target: 'a.html', pins, ...more });
+  const said = [r('a-1', [ask(1, 'Make the caption text sentence case', 'A'), ask(2, 'Use sentence case for this caption text', 'B')]), r('b-1', [ask(1, 'Caption text in sentence case please', 'C')])];
+  assert.deepEqual(S.ruleIdeas(said), [{ text: 'Caption text in sentence case please', count: 3 }]);
+  assert.deepEqual(S.ruleIdeas(said.slice(0, 1)), [], 'two are not a habit');
+  assert.deepEqual(S.ruleIdeas(said, ['**[FIX · 2026-12-01]** `<p>`: Caption text in sentence case please. Style: 14px.']), [], 'already a rule');
+  assert.deepEqual(S.ruleIdeas([...said, r('b-2', [], { carried: [{ src: 'b-1', origN: 1, status: 'deleted' }] })]), []);
+  assert.deepEqual(S.ruleIdeas([r('a', [1, 2, 3].map(n => ask(n, 'Card title too small', 'same')))]), [], 'one element asked for three times is not three elements');
+  assert.deepEqual(S.ruleIdeas([r('a', [1, 2, 3].map(n => ask(n, 'Card title too small', 't' + n, { from: 1 })))]), [], 'a re-pin repeats a miss, not a taste');
+  assert.deepEqual(S.ruleIdeas([r('a', [16, 20, 24].map((v, i) => ask(i, `Set the card heading bottom padding to ${v}px`, 't' + i)))]), []);
+  assert.deepEqual(S.ruleIdeas([r('a', [1, 2, 3].map(n => ask(n, 'Keep this', 't' + n, { kind: 'keep' })))]), []);
+  const aims = [r('a', [ask(1, 'Too pale', 'A', { want: w }), ask(2, 'Hard to read', 'B', { want: w }), ask(3, 'Darker', 'C', { want: w })])];
+  assert.deepEqual(S.ruleIdeas(aims), [{ text: '`<p>`: contrast at least 4.5:1', count: 3 }]);
+  aims[0].pins[0].element = { tag: 'h1' }; assert.equal(S.ruleIdeas(aims)[0].text, 'Contrast at least 4.5:1');
+  assert.deepEqual(S.ruleIdeas(aims, ['Contrast at least 4.5:1']), []); assert.deepEqual(S.ruleIdeas([{}, { src: 'x', pins: null }]), []);
+  const rec = S.buildSuggestions({ ideas: S.ruleIdeas(said) })[0]; assert.equal(rec.rule, 'Caption text in sentence case please'); assert.equal(rec.title, rec.rule);
+});
+
+test('docs/review-format.md: its examples and its lists are what the code reads', () => {
+  const doc = fs.readFileSync(path.join(root, 'docs', 'review-format.md'), 'utf8'), d = tmpdir(), f = path.join(d, 'replies.json');
+  const examples = [...doc.matchAll(/```json\n([\s\S]*?)```/g)].map(m => m[1]); assert.equal(examples.length, 2);
+  fs.writeFileSync(f, examples[0]); assert.equal(F.validateReplies([{ n: 1 }, { n: 2 }], f), '');
+  fs.writeFileSync(f, examples[1]); assert.equal(F.validateReplies([{ n: 1 }], f, 'an overall note'), '');
+  const one = JSON.parse(examples[1])[1]; assert.equal(X.replyText(one), one.reply); assert.equal(X.replyDetail(one), one.detail);
+  assert.ok(X.check(X.replyChanges(one), { cssWas: { color: '#9aa0a6', font: '14px/400 Inter' }, cssNow: { color: '#3c4043', font: '16px/400 Inter' } }).every(c => c.ok === true));
+  const css = { color: '#111111', bg: '#ffffff', pad: '4px', margin: '4px', gap: '4px', radius: '4px', display: 'block', font: '14px/400 Inter', size: '100x20' };
+  const props = [...doc.match(/^Measured properties: (.*)\.$/m)[1].matchAll(/`([^`]+)`/g)].map(m => m[1]); assert.equal(props.length, 14);
+  for (const p of props) assert.notEqual(X.check({ [p]: 'zzz' }, { cssNow: css, textNow: 'a' })[0].ok, null, `${p} is listed as measured`);
+  const md = F.formatNotesMd({ title: 'x', round: 1, pins: ['fix', 'ask', 'keep'].map((kind, i) => ({ n: i + 1, kind, note: 'n', want: i ? [] : [{ prop: 'contrast', op: 'min', value: '4.5:1' }] })), repliesPath: 'r', again: 'x' });
+  for (const k of ['FIX', 'EXPLAIN', 'KEEP AS IS']) { assert.match(md, new RegExp(`## Pin \\d: ${k}`)); assert.ok(doc.includes('| `' + k + '` |')); }
+  assert.ok(md.includes(doc.match(/^Done when: .*$/m)[0]), 'the Done when line');
+  fs.rmSync(d, { recursive: true, force: true });
+});
+
 test('config: layered nailr.config.json, initConfig idempotency, and isolated custom JS lint plugins', () => {
   const d = tmpdir();
   try {

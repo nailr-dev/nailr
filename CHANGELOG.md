@@ -3,6 +3,8 @@
 ## Unreleased
 
 ### Added
+- **Rules from what you repeat.** The same wish on three different elements is offered as a rule in the waiting card (`Plug in`). One click saves it to `DESIGN.md`.
+- **The review format is documented.** `docs/review-format.md` describes `notes.md` and `replies.json` for any agent or tool. The tests run its examples.
 - **`nailr check`.** Measures approved Keep pins and "Done when" targets again, for CI. `nailr check page.html --save` writes them to `nailr.checks.json`, `nailr check` reads it and exits 1 when one broke. `--base=https://preview.example` runs pages saved from an address on another host, `--strict` also fails what could not be decided, `--json` prints data.
 - **Send leads to an agent.** The first Send asks who fixes the notes: an agent found on this machine, or your own. The answer is saved. A sent round that nobody works on says `No agent is working on them yet`, with `Start` (`G`) and `Copy prompt`, and the timer waits for the agent's first step. `/save` returns `agent: started` or `none` (it was `started: true`), and `POST /start` starts an allowed agent on notes that are already sent.
 - **Plain answer first.** A reply can carry `detail` next to `reply`. The card and the review view show the plain answer, with the files, lines and values behind `Details` (`D`). The review file has the same section. Old replies still work.
