@@ -3,12 +3,18 @@
 ## Unreleased
 
 ### Added
+- **Send leads to an agent.** The first Send asks who fixes the notes: an agent found on this machine, or your own. The answer is saved. A sent round that nobody works on says `No agent is working on them yet`, with `Start` (`G`) and `Copy prompt`, and the timer waits for the agent's first step. `/save` returns `agent: started` or `none` (it was `started: true`), and `POST /start` starts an allowed agent on notes that are already sent.
+- **Plain answer first.** A reply can carry `detail` next to `reply`. The card and the review view show the plain answer, with the files, lines and values behind `Details` (`D`). The review file has the same section. Old replies still work.
+- **The pulse goes into the pin.** While the agent edits, one pulse runs to its pin, two lights go round the badge, and the ring fades.
 - **Done when.** A Fix note can say what done looks like in words the page can be measured against (`contrast at least 4.5:1`, `padding to 16px`). The note card reads the target back before Send, `notes.md` tells the agent, and the next round reads `PASS` or `FAIL` with the measured value in the tab, the review view, the review file, `pin_reload` and `--reload --json`. Before this, any change under a pin read `FIXED`, also one that missed what the note asked for. A pin with no target is judged as before.
 
 ### Changed
 - **A landed round shows the new page clean.** The frames of last round's pins are drawn as the round lands, then fade and rest hidden. Only the small result badges stay. Point at a badge, move keyboard focus to it or open its pin, and that pin's frame is back. A broken Keep keeps its red frame. Result badges no longer sit on top of each other.
 - **Earned freedom.** The agent's room grows with the rules the reviewer saves in Nailr. A rule written straight into `DESIGN.md` is followed but does not count, so an agent cannot raise its own room (the record is `~/.nailr/saved-rules.json`). Under 5 rules: on the pin (a fix changes only what its pin points at). From 5: around the pin. From 15: free hand (other parts of the page too, where a rule covers it). `notes.md` and `pin_reload` state what the room allows, the agent panel shows the level and the rules still needed, and the tab says so when a saved rule opens more room. A round keeps the room it was sent with.
 - **Drift names the pin a change came with.** Drift no longer treats every change outside a pin as a mistake: a change within 120px of a last-round Fix pin is tagged with that pin ("New text · with R1·3"), and `pin_reload` tells the agent "beside pin 3" or "away from every FIX pin". The one-click note on a drift tag asks for the change to be put back. Keep pins are as strict as before.
+
+### Fixed
+- A pin on a whole picture (`svg`, `figure`) no longer lands on a small shape inside it in the next round.
 
 ## 1.1.1: first npm release, as `@nailr/cli`
 

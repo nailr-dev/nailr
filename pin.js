@@ -350,7 +350,7 @@ const macros = () => {
       const replies = readJson(lastDir + '/replies.json') || {};
       const own = new Set(lastR.pins.map(p => p.id || `r${lastR.round}-p${p.n}`));
       replyWarning = F.validateReplies(lastR.pins, lastDir + '/replies.json', lastR.overall);
-      ledger = D.buildLedger(all, pages, pixAt).map(p => ({ ...p, reply: own.has(p.id) ? X.replyText(replies[p.origN]) : String(p.reply || ''), changes: own.has(p.id) ? X.replyChanges(replies[p.origN]) : null }));
+      ledger = D.buildLedger(all, pages, pixAt).map(p => ({ ...p, reply: own.has(p.id) ? X.replyText(replies[p.origN]) : String(p.reply || ''), detail: own.has(p.id) ? X.replyDetail(replies[p.origN]) : String(p.detail || ''), changes: own.has(p.id) ? X.replyChanges(replies[p.origN]) : null }));
       last = { pins: ledger, overall: lastR.overall || '', overallReply: X.replyText(replies.overall), changed: lastR.hash !== hash };
       unrequested = D.unrequestedChanges(lastR.boxes, pages, ledger.filter(p => own.has(p.id)));
       if (Array.isArray(replies.suggest)) replySuggest = replies.suggest.map(String).filter(Boolean);
@@ -375,7 +375,7 @@ const macros = () => {
     const prefs = readPrefs(), agent = A.clean(prefs.agent);
     return {
       // The agent panel: what is installed, the saved choice, the exact command, and the reviewer's rules file.
-      agent: { ...agent, found: A.found(), can: stay, preview: A.preview(agent), efforts: Object.fromEntries(Object.entries(A.HARNESS).map(([k, h]) => [k, h.efforts])) },
+      agent: { ...agent, chosen: !!readPrefs().agent, found: A.found(), can: stay, preview: A.preview(agent), efforts: Object.fromEntries(Object.entries(A.HARNESS).map(([k, h]) => [k, h.efforts])) },
       rules: rulesNow(),
       lastRoom: lastR?.room || 0,     // the room last round was sent with (0: a round from before rooms)
       name: file ? path.basename(file) : target, wait, stay, watch, lint, width, live, canUse: canUse && !live, route, round: rounds().length + 1,
@@ -454,20 +454,20 @@ const macros = () => {
   }
 
   // Load the next round into the open tab. Used by --reload and when a started agent exits.
-  async function reloadRound() { endAsk('', 'timeout'); await loadState(); saved = false; sent = { pins: new Set(), overall: '' }; broadcast({ type: 'reload', round: rounds().length + 1 }); }
+  async function reloadRound() { endAsk('', 'timeout'); await loadState(); saved = false; sentNotes = ''; sent = { pins: new Set(), overall: '' }; broadcast({ type: 'reload', round: rounds().length + 1 }); }
   // "Start the agent on Send": run the chosen harness on this round's notes. Only with --stay, only from the allowlist in lib/agent.js.
-  let agentChild = null;
-  function startAgent(notes) {
-    const a = A.clean(readPrefs().agent);
+  // `Start` in the tab (POST /start) runs it once on notes that were already sent, with the switch left as it is.
+  let agentChild = null, sentNotes = '';
+  function startAgent(notes, a = A.clean(readPrefs().agent)) {
     if (!stay || !a.auto || !A.found()[a.harness] || agentChild) return false;
     const label = A.HARNESS[a.harness].label, logFile = path.join(store, name + '.agent.log');
-    const say = (step, phase) => { agentState = { ...agentState, step, phase, steps: [...(agentState.steps || []).map(s => ({ ...s, done: true })), { text: step, phase, done: phase === 'done', pin: 0 }].slice(-8) }; broadcast({ type: 'agent', agentState }); };
+    const say = (step, phase, failed = false) => { agentState = { ...agentState, step, phase, failed, steps: [...(agentState.steps || []).map(s => ({ ...s, done: true })), { text: step, phase, done: phase === 'done', pin: 0 }].slice(-8) }; broadcast({ type: 'agent', agentState }); };
     const runJs = A.runner(__filename, home);
-    if (!runJs) { say(`${label} was not started: the paths to pin.js, to ${home} and to the temp folder all have a space or a shell character`, 'done'); return false; }
+    if (!runJs) { say(`${label} was not started: the paths to pin.js, to ${home} and to the temp folder all have a space or a shell character`, 'done', true); return false; }
     agentChild = A.start(a, { notes, pinJs: runJs, target: file || target, cwd: process.cwd(), logFile, onExit: async (code, err) => {
       agentChild = null;
       if (code === 0) { try { await reloadRound(); } catch (e) { say(`Reload failed: ${e.message}`, 'done'); } }
-      else say(err ? `${label} did not start: ${err.code || err.message}` : `${label} stopped with exit ${code}. Log: ${path.relative(process.cwd(), logFile)}`, 'done');
+      else say(err ? `${label} did not start: ${err.code || err.message}` : `${label} stopped with exit ${code}. Log: ${path.relative(process.cwd(), logFile)}`, 'done', true);
     } });
     if (agentChild) say(`${label} started`, 'reading');
     return !!agentChild;
@@ -475,7 +475,7 @@ const macros = () => {
 
   // One open question from the agent (`--ask`). Its HTTP reply is held until the reviewer answers in the tab.
   let asking = null;
-  const pushStep = (text, phase, pin, more) => { agentState = { ...agentState, ...more, step: text, phase, pin, steps: [...(agentState.steps || []).map(s => ({ ...s, done: true })), { text, phase, done: false, pin }].slice(-8) }; broadcast({ type: 'agent', agentState }); };
+  const pushStep = (text, phase, pin, more) => { agentState = { ...agentState, ...more, failed: false, step: text, phase, pin, steps: [...(agentState.steps || []).map(s => ({ ...s, done: true })), { text, phase, done: false, pin }].slice(-8) }; broadcast({ type: 'agent', agentState }); };
   function endAsk(answer, how) {
     if (!asking) return;
     const a = asking; asking = null; clearTimeout(a.timer);
@@ -492,11 +492,11 @@ const macros = () => {
       const dir = path.join(store, r.src), rep = readJson(dir + '/replies.json') || {}, n = fs.readdirSync(dir).filter(f => /^page-\d+\.png$/.test(f)).length;
       return { label: 'R' + r.round, title: 'Round ' + r.round, at: r.src.slice(name.length + 1, name.length + 17).replace('T', ' ').replace(/-(\d\d)$/, ':$1'), overall: r.overall || '', overallReply: X.replyText(rep.overall),
         pages: Array.from({ length: n }, (_, i) => (pics ? url(fs.readFileSync(`${dir}/page-${i + 1}.png`), `${dir}/page-${i + 1}.webp`) : '')),
-        pins: r.pins.map(p => ({ label: two(p.n), kind: p.kind, note: p.note, reply: X.replyText(rep[p.n]), page: p.page, x: p.x, y: p.y, w: p.w, h: p.h })) };
+        pins: r.pins.map(p => ({ label: two(p.n), kind: p.kind, note: p.note, reply: X.replyText(rep[p.n]), detail: X.replyDetail(rep[p.n]), page: p.page, x: p.x, y: p.y, w: p.w, h: p.h })) };
     });
     if (ledger.length) views.push({ label: 'NOW', title: `Round ${all.length + 1}, not sent yet`, at: '', overall: '', overallReply: '',
       pages: pages.map(pg => (pics && pg.type === 'image/png' ? url(pg.data) : '')),
-      pins: ledger.map(o => ({ label: `R${o.originRound}·${o.origN}`, kind: o.kind, note: o.note, reply: o.reply, result: d.results !== false && d.results ? d.results[o.n] : '', ev: evidence(o), page: o.page, ...D.pinRect(pages[o.page]?.boxes, o, D.pageAspect(pages[o.page])) })) });
+      pins: ledger.map(o => ({ label: `R${o.originRound}·${o.origN}`, kind: o.kind, note: o.note, reply: o.reply, detail: o.detail, result: d.results !== false && d.results ? d.results[o.n] : '', ev: evidence(o), page: o.page, ...D.pinRect(pages[o.page]?.boxes, o, D.pageAspect(pages[o.page])) })) });
     // Pictures go in as WebP when a browser is at hand (the warm one with --stay), else as the PNG they were taken as.
     // A sent round never changes, so its WebP is saved next to its PNG and the next Share reuses it.
     const enc = keep.map(f => { try { return f && fs.existsSync(f) ? 'data:image/webp;base64,' + fs.readFileSync(f).toString('base64') : ''; } catch { return ''; } });
@@ -686,7 +686,7 @@ const macros = () => {
         if (!use) return send('application/json', JSON.stringify({ on: false }));
         const was = use; use = null;
         try { await was.stop(); await useQ; await loadState(await was.read({ lint, lintRules: cfg.lintRules })); } finally { was.close(); }
-        broadcast({ type: 'reload', round: rounds().length + 1, snap: true });
+        sentNotes = ''; broadcast({ type: 'reload', round: rounds().length + 1, snap: true });
         send('application/json', JSON.stringify({ on: false }));
       } catch (e) { res.writeHead(500); res.end(String(e.message || e).slice(0, 300)); }
     });
@@ -703,13 +703,17 @@ const macros = () => {
         send('application/json', JSON.stringify({ ok: true, round: rounds().length + 1, hash, timing, ...landed, room: { level: lastR?.room || F.freedom(rulesNow().saved).level }, replyWarning, runtime: F.runtimeSummary(runtime) }));
       } catch (e) { res.writeHead(500); res.end(e.message); }
     });
+    if (u.pathname === '/start' && req.method === 'POST') return body(d => {
+      const on = !!sentNotes && startAgent(sentNotes, A.clean({ ...readPrefs().agent, harness: d?.harness, auto: true }));
+      send('application/json', JSON.stringify({ agent: on ? 'started' : 'none' }));
+    });
     if (u.pathname === '/save') return body(d => {
       // An unknown kind would reach the agent as FIX and get changed. The tab only sends these three.
       const bad = (d.pins || []).find(p => !['fix', 'ask', 'keep'].includes(p?.kind));
       if (bad) { res.writeHead(400); return res.end(`Unknown pin kind "${String(bad?.kind).slice(0, 20)}". Use fix, ask or keep.`); }
       const lost = (d.pins || []).find(p => !Number.isInteger(p.page) || !pages[p.page]);
       if (lost) { res.writeHead(400); return res.end(`A pin is on page ${String(lost.page).slice(0, 10)}, but this target has ${pages.length}.`); }
-      const { out, md } = save(d); saved = true;
+      const { out, md } = save(d); saved = true; sentNotes = out;
       if (jsonOut) {
         console.log(JSON.stringify({
           path: out, round: rounds().length, hash, timing,
@@ -720,7 +724,7 @@ const macros = () => {
       } else {
         console.log(wait ? `Saved ${out}\n\n${md}` : 'Saved ' + out);
       }
-      send('application/json', JSON.stringify({ path: out, started: startAgent(out) }));
+      send('application/json', JSON.stringify({ path: out, agent: startAgent(out) ? 'started' : 'none' }));
       // Exit once the tab has the answer. Exiting on 'finish' alone can reset the socket on Windows before the reply is read,
       // and the tab then says the round was not sent. End the socket and exit when it closes, or after 1s.
       if (wait && !stay) res.on('finish', () => { const bye = () => process.exit(0); req.socket.once('close', bye); req.socket.end(); setTimeout(bye, 1000).unref(); });
@@ -739,7 +743,7 @@ const macros = () => {
         broadcast({ type: 'agent', agentState });
         await loadState();
         if (hash !== prevHash || saved) {
-          saved = false; sent = { pins: new Set(), overall: '' };
+          saved = false; sentNotes = ''; sent = { pins: new Set(), overall: '' };
           broadcast({ type: 'reload', round: rounds().length + 1 });
         }
       } while (watchDirty);
