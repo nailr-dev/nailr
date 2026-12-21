@@ -1425,15 +1425,15 @@ test('check: saving keeps what does not hold as it was, keeps other people\'s pi
   assert.deepEqual(K.runEntry({ pins: [null, 5, { kind: 'x' }] }, pages, () => null, 'linux'), []); assert.deepEqual(K.runEntry({ pins: 'no' }, pages, () => null, 'linux'), []);
 });
 test('nailr check: saves approved pins, then exits 0 when they hold, 1 when one breaks, 2 when it cannot check', async () => {
-  const d = tmpdir(), f = path.join(d, 'report.html'), good = fs.readFileSync(fx('report.html'), 'utf8'), env = { ...process.env, HOME: d, USERPROFILE: d };
-  const run = (...a) => new Promise(res => { const p = spawn(process.execPath, [path.join(root, 'pin.js'), 'check', ...a], { cwd: d, env }); let out = '', err = ''; p.stdout.on('data', x => { out += x; }); p.stderr.on('data', x => { err += x; }); p.on('close', code => res({ code, out, err })); });
+  const d = tmpdir(), f = path.join(d, 'report.html'), good = fs.readFileSync(fx('report.html'), 'utf8');   // the real home folder: with a throwaway one Chrome does not start on Windows
+  const run = (...a) => new Promise(res => { const p = spawn(process.execPath, [path.join(root, 'pin.js'), 'check', ...a], { cwd: d }); let out = '', err = ''; p.stdout.on('data', x => { out += x; }); p.stderr.on('data', x => { err += x; }); p.on('close', code => res({ code, out, err })); });
   const results = r => JSON.parse(r.out).pages[0].results.map(x => [x.kind, x.result]);
   fs.writeFileSync(f, good);
   const web = http.createServer((q, r) => { r.writeHead(q.url.startsWith('/report') ? answer : 404, { 'content-type': 'text/html' }); r.end(fs.readFileSync(f)); }); let answer = 200; await new Promise(r => web.listen(0, '127.0.0.1', r));
   try {
     assert.equal((await run()).code, 2); assert.equal((await run('report.html')).code, 2);
     const none = await run('report.html', '--save'); assert.equal(none.code, 2); assert.match(none.err, /Nothing to save/); assert.ok(!fs.existsSync(path.join(d, K.FILE)));
-    const s = await startPin(f, ['--stay'], { HOME: d, USERPROFILE: d }, d);
+    const s = await startPin(f, ['--stay'], {}, d);
     try {
       const b = json(await call(s, 'GET', '/info')).pages[0].boxes, mid = t => { const [x, y, w, h] = b[reportCapture.pages[0].boxes.findIndex(o => o.tag === t)]; return { page: 0, x: x + w / 2, y: y + h / 2, w: 0, h: 0, crop: tinyPng }; };
       assert.equal((await call(s, 'POST', '/save', { marked: [tinyPng], overall: '', checked: {}, pins: [
