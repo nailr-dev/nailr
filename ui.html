@@ -2095,7 +2095,7 @@ addEventListener('paste', e => {
 });
 
 let timer;
-const plain = () => pins.map(({ page, kind, note, x, y, w, h, on, from, ref, extra }) => { const want = kind === 'fix' ? wantOf(note) : []; return { page, kind, note, x, y, w, h, on, from, ref: ref || null, extra: extra?.length ? extra : undefined, want: want.length ? want : undefined }; });
+const plain = () => pins.map(({ page, kind, note, auto, x, y, w, h, on, from, ref, extra }) => { const want = kind === 'fix' ? wantOf(note) : []; return { page, kind, note, auto: auto === note ? auto : undefined, x, y, w, h, on, from, ref: ref || null, extra: extra?.length ? extra : undefined, want: want.length ? want : undefined }; });
 const ghosts = () => Object.fromEntries(old.filter(o => o.state).map(o => [o.n, o.state]));
 let draftDue = false;   // a change waits in the 300ms timer; pagehide sends it so a reload right after an edit keeps it
 function changed() {
@@ -3255,9 +3255,9 @@ addEventListener('pointerdown', e => { if (shareOpen && !e.target.closest('#shar
 
 function buildRecs() {
   const recs = [], seen = new Set();
-  const push = r => { if (!r || seen.has(r.title)) return; seen.add(r.title); recs.push(r); };
+  const push = r => { const k = r && r.title + (r.title === 'Agent suggestion' ? r.sub : ''); if (!r || seen.has(k)) return; seen.add(k); recs.push(r); };
   (agentSuggest || []).forEach(s => push({ title: 'Agent suggestion', sub: s, cmd: '' }));
-  (info.suggestions || []).forEach(s => push({ title: s.title, sub: s.sub, cmd: s.cmd || '', rule: s.rule }));
+  (info.suggestions || []).filter(s => !s.rule || !rulesInfo.list.some(r => r.toLowerCase().includes(s.rule.toLowerCase().replace(/[.!?]+$/, '')))).forEach(s => push({ title: s.title, sub: s.sub, cmd: s.cmd || '', rule: s.rule }));
   const nm = info.name || 'page.html';
   if (/\.html?$/i.test(nm) && !info.lint) push({ title: 'Run automatic UI checks', sub: 'Catch contrast, tap targets, missing alt, heading skips, text clipping, and overflow.', cmd: `node pin.js ${nm} --lint` });
   if ((info.width || 1100) > 500) push({ title: 'Check mobile layout (390px)', sub: 'Verify spacing and tap targets at phone width.', cmd: `node pin.js ${nm} --mobile --lint` });
@@ -3334,12 +3334,12 @@ function renderTray() {
     const cs = $('#rc-copysum');
     if (cs) cs.onclick = () => copyMarkdown(cs);
   } else {
-    pane.innerHTML = recs.map((r, i) => `<div class="rc-rec"><div class="rc-rec-t"><b>${esc(r.title)}</b><span>${esc(r.sub)}</span></div>${r.cmd ? `<button class="act" type="button" data-cmd="${i}">Copy cmd</button>` : r.rule ? `<button class="act" type="button" data-rule="${i}">Save as rule</button>` : ''}</div>`).join('');
+    pane.innerHTML = recs.map((r, i) => `<div class="rc-rec"><div class="rc-rec-t"><b>${esc(r.title)}</b><span>${esc(r.sub)}</span></div>${r.cmd ? `<button class="act" type="button" data-cmd="${i}">Copy cmd</button>` : r.rule && (demo || info.stay) && !down ? `<button class="act" type="button" data-rule="${i}">Save as rule</button>` : ''}</div>`).join('');
     pane.querySelectorAll('[data-rule]').forEach(b => b.onclick = async () => {
       const r = recs[+b.dataset.rule]; if (!r) return;
       b.disabled = true; const was = rulesInfo; await ruleOp({ add: r.rule });
       if (rulesInfo === was) { b.disabled = false; return; }   // not saved: ruleOp has said so
-      info.suggestions = (info.suggestions || []).filter(s => s.rule !== r.rule); b.textContent = 'Saved';
+      b.textContent = 'Saved';   // the list leaves out what is a rule now
       setTimeout(renderTray, 1400);
     });
     pane.querySelectorAll('[data-cmd]').forEach(b => b.onclick = async () => {
@@ -3724,7 +3724,7 @@ const Demo = (() => {
       pick('fix');
       add(m.page, { x: m.x, y: m.y, w: m.w || 0, h: m.h || 0, ax: m.x, ay: m.y });
       if (live(current)) {
-        current.note = fixNote;
+        current.note = current.auto = fixNote;   // auto: Nailr's words, until the reviewer changes them
         current.fresh = false;
         changed(); draw(); renderPop(false);
         $('#note')?.focus({ preventScroll:true });

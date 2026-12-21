@@ -21,8 +21,8 @@ Note: Hard to read. Raise the contrast to at least 4.5:1.
 
 Done when: contrast at least 4.5:1. Nailr measures this on the next round, so a change that misses it reads FAIL.
 
-- Element: `<p>` class="lede"
-- Style: 14px/400 Inter, #9aa0a6 on #ffffff
+- Element: `<p.lede>`
+- Style: 14px/400 Inter · #9aa0a6 on #ffffff
 - Under the pin: "Revenue grew in every region"
 ```
 
