@@ -11,6 +11,15 @@ const test = (name, fn, needs, concurrent = false) => tests.push({ name, fn, nee
 const box = (text, x, y, w = 0.2, h = 0.04, more = {}) => ({ text, x, y, w, h, sum: D.textSum(text), ...more });
 const page = (boxes, more = {}) => ({ type: 'image/png', data: Buffer.from('x'), boxes, w: 1000, h: 1000, top: 0, ...more });
 const tmpdir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'pin-bench-'));
+// Windows locks a folder while a process that was started in it, or that process's browser, is still closing. Node 20 and 22 throw
+// EBUSY on the first try and never use rmSync's own maxRetries for it, so the wait is here. Up to 15s.
+async function rmLater(dir) {
+  for (let i = 0; ; i++) {
+    try { return fs.rmSync(dir, { recursive: true, force: true }); }
+    catch (e) { if (i >= 75 || !['EBUSY', 'EPERM', 'ENOTEMPTY'].includes(e.code)) throw e; }
+    await sleep(200);
+  }
+}
 const solid = (w, h, f) => { const rgb = Buffer.alloc(w * h * 3); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) rgb.set(f(x, y), (y * w + x) * 3); return encodePng(w, h, rgb); };
 
 // ---------- roundHash ----------
@@ -199,7 +208,7 @@ test('pin.js server: earned freedom: only rules saved through Nailr open room, t
     for (let i = 10; i < 25; i++) await op({ add: `Later ${i}` });     // rules saved after Send do not change how the sent round is read
     assert.equal(json(await call(s, 'POST', '/reload', {})).room.level, 2);
     assert.equal(json(await call(s, 'GET', '/info')).lastRoom, 2);
-  } finally { s.p.kill('SIGTERM'); fs.rmSync(d, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); fs.rmSync(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); }
+  } finally { s.p.kill('SIGTERM'); await rmLater(d); await rmLater(home); }
 }, 'browser', true);
 test('drift: the tab tags a change with the pin it came with and no longer calls it a violation', () => {
   const ui = fs.readFileSync(path.join(__dirname, '..', 'ui.html'), 'utf8');
@@ -550,7 +559,7 @@ test('pin.js server: security, /info, /ref, /rule, /save, then Round 2 with ledg
     const pj = JSON.parse(fs.readFileSync(path.join(path.dirname(saved.path), 'pins.json'), 'utf8'));
     assert.deepEqual(pj.carried.map(c => [c.id, c.status]), [['r1-p1', 'accepted'], ['r1-p2', 'locked']]);
     assert.match(fs.readFileSync(saved.path, 'utf8'), /Standing KEEP pins[\s\S]*WARNING/);
-  } finally { s2.p.kill(); fs.rmSync(d, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); }
+  } finally { s2.p.kill(); await rmLater(d); }
 }, 'browser', true);
 
 test('pin -: rejects empty or blank piped input without touching the clipboard', () => {
@@ -1136,7 +1145,7 @@ test('nailr mcp end to end: open, wait for Send, notes carry runtime errors + so
     const saved2 = json(await call(s, 'POST', '/save', { marked: [tinyPng], overall: 'Good', checked: { ok: [1, 2] }, pins: [] }));
     assert.ok(!fs.readFileSync(saved2.path, 'utf8').includes('Runtime') && !fs.existsSync(path.join(path.dirname(saved2.path), 'runtime.json')));
   } finally { c.p.kill(); if (pid) try { process.kill(pid, 'SIGTERM'); } catch {} app.close(); app.closeAllConnections?.(); await sleep(200);
-    fs.rmSync(d, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); }   // Windows: the stopped session and its browser let go of the folder a moment later
+    await rmLater(d); }   // Windows: the stopped session and its browser let go of the folder a moment later
 }, 'browser', true);
 
 // ---------- Claude Code plugin ----------
@@ -1227,6 +1236,10 @@ test('done when: the tab reads targets out of plain words, only firm ones, and j
     ['Color should be #222, not #888', 'color is #222'], ['Text colour #222 instead of #888', 'color is #222'], ['The colour should not be #888, use #222', 'color is #222'],
     ["Text color: don't use #888, #222 is right", 'color is #222'], ['Make the text color #222 on a #fff background', 'color is #222'], ['Use #222 for the color, not #888', ''],
     ['The colour of this line is much too pale for it: #222222', 'color is #222222'],   // a long hex is never cut short
+    // two colours in one note: each property takes its own hex, and a border's colour is not the text colour
+    ['Color #222, background #fff', 'color is #222 | background is #fff'], ['Background #111 and text color #eee', 'background is #111 | color is #eee'],
+    ['Set colour to #222 and background to #fff', 'color is #222 | background is #fff'], ['Change the colour of the background to #fff', 'background is #fff'],
+    ['Give it a background and #222 color', ''], ['Border color #ddd', ''], ['Text color #222, border color #ddd', 'color is #222'],
     ['background #fff looks off, use #f5f5f5', 'background is #f5f5f5'], ['colour #888 → #222', 'color is #222'],
     // not firm enough to measure: taste, a question, a description, a number with no unit, a target in another sentence
     ['Bars are too heavy. Use one ink and lighter gridlines.', ''], ['Contrast is bad here.', ''], ['Why is the width 600px?', ''],

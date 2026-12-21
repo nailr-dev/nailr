@@ -1609,10 +1609,18 @@ function wantOf(note) {
   // A colour target is the hex the note asks for: the one after "to", "use", "make it", "into" or an arrow, else the last
   // one in that sentence. The first hex is often the colour the element has now ("from #888 to #222"). A colour the note
   // turns down ("not #888", "instead of #888") or only sits on ("on a #fff background") is never the target.
-  const cm = /[^a-z](background|colou?r)([^.;\n]{0,48}[0-9a-f]*)/.exec(t), HEX = '#(?:[0-9a-f]{6}|[0-9a-f]{3})(?![0-9a-f])';
-  const said = cm && cm[2].replace(new RegExp(`(?:\\b(?:not|never|no|from|instead of|rather than|on|against)|n['’]t)(?: (?:be|use|a|an|the))* ?${HEX}`, 'g'), ' ');
-  const hex = cm && (new RegExp(`(?:\\bto|\\buse|\\bmake(?: it)?|\\binto|→|->) ?(${HEX})`).exec(said)?.[1] || said.match(new RegExp(HEX, 'g'))?.pop());
-  if (hex) out.push({ prop:/^b/.test(cm[1]) ? 'background' : 'color', op:'is', value:hex });
+  // Each property reads only up to the next one it names ("color #222, background #fff"), and a hex right before that word
+  // belongs to it ("#222 color"). A border or outline colour is not measured.
+  const HEX = '#(?:[0-9a-f]{6}|[0-9a-f]{3})(?![0-9a-f])', at = [...t.matchAll(/[^a-z](background(?: colou?r)?|colou?r)/g)];
+  at.forEach((m, i) => {
+    const prop = /^b/.test(m[1]) ? 'background' : 'color', next = at[i + 1]?.index;
+    if (/(?:border|outline)$/.test(t.slice(0, m.index)) || out.some(w => w.prop === prop)) return;
+    let said = t.slice(m.index + m[0].length, next);
+    if (next) said = said.replace(new RegExp(`${HEX}(?: (?:as|for|the|a|text|font|border|outline))*$`), ' ');
+    said = /^[^.;\n]{0,48}[0-9a-f]*/.exec(said)[0].replace(new RegExp(`(?:\\b(?:not|never|no|from|instead of|rather than|on|against)|n['’]t)(?: (?:be|use|a|an|the))* ?${HEX}`, 'g'), ' ');
+    const hex = new RegExp(`(?:\\bto|\\buse|\\bmake(?: it)?|\\binto|→|->) ?(${HEX})`).exec(said)?.[1] || said.match(new RegExp(HEX, 'g'))?.pop();
+    if (hex) out.push({ prop, op:'is', value:hex });
+  });
   return out.slice(0, 3);
 }
 const wantSay = w => `${w.prop} ${WANT_SAY[w.op]} ${w.value}`;
