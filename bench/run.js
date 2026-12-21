@@ -1362,6 +1362,8 @@ test('check: a page key is a relative path or the path of an address; nothing ou
   assert.equal(K.keyOf('http://localhost:3000/pricing?x=1#top', cwd), '/pricing?x=1');
   assert.equal(K.keyOf('https://preview-7.example.app/pricing?x=1', cwd), '/pricing?x=1');
   assert.equal(K.keyOf('https://p.example/a?tab=2&x-vercel-protection-bypass=abc&code=9&id=0123456789abcdef0123456789', cwd), '/a?tab=2', 'a secret in the address must not reach a committed file');
+  assert.equal(K.keyOf('https://p.example/a?q=aGVsbG8+d29ybGQ/aGVsbG8=', cwd), '/a');
+  assert.equal(K.out('page.goto: net::ERR at https://me:pw@p.example/a?token=abc&tab=2 stop'), 'page.goto: net: :ERR at https://p.example/a?tab=2 stop', 'an error must not print the secret');
   for (const bad of ['--plugins', '-x.html', 'http://evil.example/', 'HTTPS://evil.example', 'file:///etc/passwd', '../b.html', '/etc/../x', 'a\u001b[2J.html', './a.html', '', 'x/../a.html']) assert.ok(!K.okKey(bad, cwd), bad);
   for (const ok of ['a.html', 'site/a b.html', '/', '/pricing?x=1', '//evil.example/x']) assert.ok(K.okKey(ok, cwd), ok);
   for (const out of ['../b.html', path.resolve('/etc/hosts'), '.']) assert.equal(K.keyOf(out, cwd), null, out);
@@ -1383,7 +1385,7 @@ test('check: the file goes through base64 and back; a broken or newer file is re
   for (const bad of ['{', '[]', '{"version":2,"pages":{}}', '{"version":1,"pages":[]}', '{"version":1,"pages":{"--plugins":{"pins":[]}}}', '{"version":1,"pages":{"http://evil.example/":{"pins":[]}}}']) { fs.writeFileSync(path.join(d, K.FILE), bad); assert.throws(() => K.load(d), /nailr\.checks\.json/); }
   const line = K.report('a\u001b[2Jb', [{ id: 'x', kind: 'keep', note: 'red \u001b[31m\u202e\r\nnext', result: 'BROKEN', why: ['text a\u0007'] }]);
   assert.ok(!/[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u202e]/.test(line), JSON.stringify(line)); assert.match(line, /^nailr check a \[2Jb: 1 of 1 broken\n/);
-  assert.ok(!/^\s*(::|##\[)/m.test(K.report('::error::x', [{ id: 'x', kind: 'fix', note: '::stop-commands::x', result: 'FAIL', why: ['::set-env name=a::b'] }])), 'a line must not read as a CI command');
+  assert.ok(!/::|##/.test(K.report('::error::x', [{ id: 'x', kind: 'fix', note: 'a ##vso[task.setvariable]b', result: 'FAIL', why: ['::set-env name=a::b'] }])), 'a line must not read as a CI command');
   fs.rmSync(d, { recursive: true, force: true });
 });
 test('check: a Keep breaks on its text or its picture; on another system the style decides and a changed picture alone is CHECK; a target passes or fails', () => {

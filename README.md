@@ -156,7 +156,7 @@ A page saved from an address is stored by its path only (`/pricing`), so pins sa
 
 - Pictures are compared only on the kind of system they were saved on, because fonts draw differently elsewhere. A Keep saved on macOS and checked on Linux breaks when its text or measured style changed. When only its picture differs it reads `CHECK`: a person has to look. `CHECK` does not fail the run unless you add `--strict`.
 - Saving again never approves something that broke. It is listed, and the file keeps the pin as it was. To end a pin, follow it up or delete it in the tab and save again, or remove its entry from the file.
-- A query value in the address that looks like a secret (`token=`, `key=`, a long random value) is not saved. If the page needs it, check that page with its full address: `nailr check "$URL"`.
+- A query value in the address that looks like a secret (`token=`, `key=`, any value of 20 characters or more) is not saved. If the page needs it, check that page with its full address: `nailr check "$URL"`.
 - The file holds each pin's note, the text and style of its element, and a 16x16 picture. Read it before you commit it to a public repo.
 
 ## What makes the engine different

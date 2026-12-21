@@ -33,7 +33,7 @@ const jsonOut = has('--json'), paste = has('--paste'), live = has('--live'), fre
 const notifyMode = has('--notify'), reloadMode = has('--reload'), askMode = has('--ask');
 const skinFlag = (args.find(a => a.startsWith('--skin=')) || '').slice(7);
 if (has('--help') || (!target && !paste)) { console.log(USAGE); process.exit(has('--help') ? 0 : 1); }
-const checkMode = target === 'check', fail = m => { console.error(checkMode ? K.plain(m, 2000) : m); process.exit(checkMode ? 2 : 1); };   // in CI a message can name a page from a repo file
+const checkMode = target === 'check', fail = m => { console.error(checkMode ? K.out(m, 2000) : m); process.exit(checkMode ? 2 : 1); };   // in CI a message can name a page from a repo file
 boostProcess();
 // The started agent may run pin.js only as --notify and --ask (lib/agent.js). Those only talk to an open --stay session, so
 // with them no subcommand and no --reload may run: `mcp` and `--reload` lead to a capture, and a capture loads config plugins.
@@ -127,7 +127,7 @@ if (checkMode) {
   if (!key) fail('Run nailr check from a folder above the file, so its path in the checks file is the same for everyone.');
   if (!K.okKey(key, process.cwd())) fail(`nailr check cannot name this page in its file: ${key}. Rename the file.`);
   checkEntry = { key, book, save, old: book.pages[key] || null };
-  if (!save && !checkEntry.old) fail(`No saved pins for ${key} in ${K.FILE}. Save it with: nailr check ${target} --save`);
+  if (!save && !checkEntry.old) fail(`No saved pins for ${key} in ${K.FILE}. Save it with: nailr check ${/^https?:/.test(target) ? '<address>' : target} --save`);
 }
 
 const cfgStartDir = (!paste && target && target !== '-' && !/^https?:\/\//.test(target) && fs.existsSync(path.resolve(target)))
@@ -406,11 +406,11 @@ const macros = () => {
     const { key, book, save, old } = checkEntry, done = code => { fs.rmSync(tmp, { recursive: true, force: true }); process.stdout.write('', () => process.exit(code)); };   // after the last line has left, which on Windows is later
     if (save) {
       const { entry, saved, refused } = K.entryOf({ old, rounds: all, pages, pixAt, width, platform: process.platform });
-      if (!entry.pins.length && !old) { console.error(`Nothing to save for ${key}: no Keep pin and no "Done when" target holds on this page.${refused.length ? '\n' + K.report(key, refused) : ''}`); return done(2); }
+      if (!entry.pins.length && !old) { console.error(`Nothing to save for ${K.out(key)}: no Keep pin and no "Done when" target holds on this page.${refused.length ? '\n' + K.report(key, refused) : ''}`); return done(2); }
       if (entry.pins.length) book.pages[key] = entry; else delete book.pages[key];
       K.store(process.cwd(), book);
       if (jsonOut) console.log(JSON.stringify({ page: key, saved, total: entry.pins.length, refused: refused.map(K.publicRow) }, null, 2));
-      else console.log(`Saved ${saved} for ${key} in ${K.FILE}. Commit that file.${refused.length ? `\nNot saved, because they do not hold now:\n${K.report(key, refused)}` : ''}`);
+      else console.log(`Saved ${saved} for ${K.out(key)} in ${K.FILE}. Commit that file.${K.isPath(key) && /[\w-]{20,}/.test(key) ? ' The address in it has a long random part: make sure that it is not a secret link.' : ''}${refused.length ? `\nNot saved, because they do not hold now:\n${K.report(key, refused)}` : ''}`);
       return done(0);
     }
     const list = K.runEntry(old, pages, pixAt, process.platform), t = K.tally(list), ok = list.length > 0 && !t.bad && !(has('--strict') && t.look);
