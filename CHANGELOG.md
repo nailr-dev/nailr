@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Added
+- **Motion tuning.** In USE, `MOTION` lists the moves you just saw in your app and plays one side by side: as it is, and versions that each change one thing. Pick one, press `More like this one`, or type the time and travel. The choice is a Fix pin with exact values. Next round, set the move off again in USE and the pin reads `PASS` or `FAIL`.
 - **Rules from what you repeat.** The same wish on three different elements is offered as a rule in the waiting card (`Plug in`). One click saves it to `DESIGN.md`.
 - **The review format is documented.** `docs/review-format.md` describes `notes.md` and `replies.json` for any agent or tool. The tests run its examples.
 - **`nailr check`.** Measures approved Keep pins and "Done when" targets again, for CI. `nailr check page.html --save` writes them to `nailr.checks.json`, `nailr check` reads it and exits 1 when one broke. `--base=https://preview.example` runs pages saved from an address on another host, `--strict` also fails what could not be decided, `--json` prints data.
