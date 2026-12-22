@@ -441,6 +441,7 @@ const settled = pg => pg.waitForFunction(() => !document.querySelector('#status 
       assert.ok(drawn >= 3, `the sweep line was drawn on ${drawn} of ${f.length} frames (lit: ${f.map(x => x.lit).slice(0, 40).join(' ')}; ${seen})`);
       assert.ok(Math.max(...f.map(x => x.hit)) >= 2, 'frames were not drawn as the sweep passed');
       await sleep(200); await shot(pg, 'landed');
+      assert.deepEqual((await languageLint(pg, '.pin-reply')).filter(e => e.startsWith('centre')), [], 'a reply label is not in the middle of its box');
       const g = await pg.evaluate(() => ({ round: document.querySelector('#round').textContent, badges: [...document.querySelectorAll('.pin.old')].map(n => n.textContent), status: document.querySelector('#status').textContent,
         over: [...document.querySelectorAll('.pin.old')].some(b => { const r = b.getBoundingClientRect(); return [...document.querySelectorAll('.wash.old')].some(w => { const q = w.getBoundingClientRect(); return r.left < q.right - 1 && r.right > q.left + 1 && r.top < q.bottom - 1 && r.bottom > q.top + 1; }); }) }));
       assert.equal(g.round, 'R2'); assert.equal(g.badges.length, 3);
@@ -689,7 +690,7 @@ const settled = pg => pg.waitForFunction(() => !document.querySelector('#status 
         const word = () => pg.evaluate(() => verdictOf(old[0])); assert.equal(await word(), 'CHECK', 'two still pictures cannot say how it moves');
         assert.deepEqual(await pg.evaluate(() => { follow(old[0], 'Again'); const m = pins.at(-1).motion; remove(pins.at(-1)); old[0].state = null; return m.now.dur; }), 390, 'a re-pin lost what the pin asked for');
         await useIt(); await pg.waitForFunction(() => /moves the way you asked/.test(document.querySelector('#status').title), null, { timeout: 8000 });
-        await pinMode(); assert.equal(await word(), 'PASS');
+        await pinMode(); assert.equal(await word(), 'PASS'); assert.equal(await pg.evaluate(() => passedPins().length), 1, 'Accept all leaves out a move that was measured as asked');
         return `${rows.length} frames part way, then CHECK, then PASS`;
       } finally { await pg.context().close().catch(() => {}); }
     });

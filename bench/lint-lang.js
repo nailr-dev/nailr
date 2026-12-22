@@ -2,7 +2,7 @@
 // in the open page and returns one line per breach, each starting with its rule key. `npm run motion` runs it.
 // `FIXTURE` holds one surface built only from the parts, and one small surface per rule that breaks that rule.
 
-// Runs in the page. Keys: size, weight, radius, gap, filled, dot, dashed, glow, scrollbar, clipped.
+// Runs in the page. Keys: size, weight, radius, gap, filled, dot, dashed, glow, scrollbar, clipped, centre.
 function lintIn(roots) {
   const SIZES = [10.5, 12.5, 15, 17], WEIGHTS = [450, 600], RADII = [0, 2, 6], GAPS = [4, 6, 8, 12, 16, 24], CELL_GAP = 3;
   const out = [], on = (v, set) => set.some(s => Math.abs(s - v) < .01);
@@ -56,6 +56,11 @@ function lintIn(roots) {
     const scrolls = /auto|scroll/.test(cs.overflowY + cs.overflowX) && (el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1);
     const bar = el.offsetWidth - el.clientWidth - parseFloat(cs.borderLeftWidth) - parseFloat(cs.borderRightWidth) > 0 || el.offsetHeight - el.clientHeight - parseFloat(cs.borderTopWidth) - parseFloat(cs.borderBottomWidth) > 0;
     if (scrolls && (cs.scrollbarWidth !== 'none' || bar)) out.push(`scrollbar: ${at}`);
+    // A label sits in the middle of its box: a line height or an alignment that another rule overrides leaves it at the top.
+    if (text.length && el.matches('.tag, .bd, .pin-reply')) {
+      const r = document.createRange(); r.selectNodeContents(el); const a = r.getBoundingClientRect(), b = el.getBoundingClientRect(), d = (a.top + a.bottom - b.top - b.bottom) / 2;
+      if (Math.abs(d) > 1.5) out.push(`centre: ${at} text ${d.toFixed(1)}px off the middle`);
+    }
     if (el.matches('#status, .st-line') && el.scrollWidth > el.clientWidth + 1) out.push(`clipped: ${at} ${el.scrollWidth} > ${el.clientWidth}`);
   }
   return out;
@@ -71,7 +76,7 @@ const GOOD = `<section class="pn lang focus" id="lx-good" style="--c:var(--fix);
     ${[1, 2, 3, 4, 5, 6].map(i => `<div class="rw${i === 1 ? ' cur' : ''}"><span class="bd">0${i}</span><span class="t-mono">FIX<span class="sep"></span>h2.title</span><span class="tag ${i % 2 ? 'ok' : 'bad'}">${i % 2 ? 'FIXED' : 'UNCHANGED'}</span><p class="t-body" style="margin:0">${T}</p></div>`).join('')}
     <div class="sec">Evidence<span class="sep"></span>Round 1 to now</div>
     <div style="padding:0 16px 16px"><div class="wipe" style="height:60px"><i class="wb"></i><div class="fr" style="left:24px;top:16px;width:80px;height:24px"></div></div><div class="cap"><span>Round 1</span><span>Now</span></div>
-      <div class="ro" style="margin-top:12px"><span>Colour:<b>#222</b></span><span>Size:<b>15px</b></span></div><span class="beam" style="margin-top:12px"></span></div>
+      <div class="ro" style="margin-top:12px"><span>Colour:<b>#222</b></span><span>Size:<b>15px</b></span><span class="tag ok">MATCHES</span></div><span class="beam" style="margin-top:12px"></span></div>
   </div>
   <div class="pn-f"><span class="st-line">Round 2 landed</span><span class="acts" style="margin-left:auto"><button class="act go" type="button">Accept<kbd>A</kbd></button><button class="act fix" type="button">Re-pin<kbd>R</kbd></button></span></div>
 </section>`;
@@ -88,6 +93,7 @@ const BAD = {
   glow: '<div style="width:12px;height:12px;background:var(--cell);box-shadow:0 0 8px var(--cyan)"></div>',
   scrollbar: '<div style="height:24px;overflow:auto;scrollbar-width:auto"><p class="t-body" style="margin:0;height:80px">Tall</p></div>',
   clipped: `<div class="st-line" style="width:60px;overflow:hidden;white-space:nowrap">${T}</div>`,
+  centre: '<span class="tag" style="align-items:flex-start">FIXED</span>',
 };
 const RULE = { circle: 'radius' };
 const FIXTURE = `<div id="lx" style="position:fixed;left:8px;top:56px;z-index:9999;display:flex;flex-direction:column;gap:8px">${GOOD}

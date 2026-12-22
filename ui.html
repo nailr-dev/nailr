@@ -307,7 +307,7 @@ body.using #paper, body.using .wires { display:none; }
 @keyframes nd-pop { 0% { opacity:1; transform:scale(0); } 60% { opacity:1; transform:scale(1.7); } 100% { opacity:1; transform:scale(1); } }
 @keyframes wash-fill { from { background:color-mix(in srgb, var(--c) 22%, transparent); } to { background:color-mix(in srgb, var(--c) 5%, transparent); } }
 @keyframes badge-in { from { opacity:0; transform:translateX(-14px); } to { opacity:1; transform:none; } }
-.pin-reply { position:absolute; z-index:3; height:21px; display:block; line-height:21px; border-radius:2px; background:#0B0B0D; color:rgba(242,242,242,.72); font:450 11.5px/1 var(--sans); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; box-shadow:inset 0 0 0 1px rgba(255,255,255,.14); pointer-events:none; max-width:0; padding-inline:0; margin:0; transition:max-width 420ms var(--ease), padding 420ms var(--ease), opacity 300ms var(--ease); }
+.pin-reply { position:absolute; z-index:3; height:21px; display:block; border-radius:2px; background:#0B0B0D; color:rgba(242,242,242,.72); font:450 11.5px/21px var(--sans); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; box-shadow:inset 0 0 0 1px rgba(255,255,255,.14); pointer-events:none; max-width:0; padding-inline:0; margin:0; transition:max-width 420ms var(--ease), padding 420ms var(--ease), opacity 300ms var(--ease); }
 .pin-reply.on { max-width:var(--mw, 320px); padding-inline:8px; }
 .pin-reply.off { opacity:0; }
 body.rq-on .pin-reply { display:none; }        /* the review queue shows the reply; once is enough */
@@ -677,6 +677,7 @@ body.rq-on .pin-reply { display:none; }        /* the review queue shows the rep
 .lang .tag.ok { color:var(--keep); } .lang .tag.bad { color:var(--alarm); } .lang .tag.live { color:var(--cyan); }
 .lang .ro { display:flex; flex-wrap:wrap; align-items:baseline; gap:6px 16px; font:450 12.5px/1.25 var(--sans); color:var(--ink-3); }
 .lang .ro > span { display:inline-flex; align-items:baseline; gap:6px; }
+.lang .ro > .tag { align-items:center; }
 .lang .ro b { font:600 10.5px/1 var(--mono); color:var(--ink); }
 .lang .sep { display:inline-block; flex:none; width:2px; height:2px; margin:0 8px; border-radius:0; vertical-align:middle; background:var(--ink-3); opacity:1; }
 
@@ -1707,7 +1708,9 @@ const wanted = o => { const w = o.kind === 'fix' ? (o.ev?.want || []) : []; retu
 // One measured target as a readout and a tag, for the note card and the review view.
 const wantRow = w => `<span>Done when ${esc(w.prop)}:<b>${esc(w.goal)}</b></span>` + (w.ok === true ? `<span class="tag ok">MEASURED ${esc(w.seen)}</span>` : w.ok === false ? `<span class="tag bad">MEASURED ${esc(w.seen || '(none)')}</span>` : '<span class="tag">NOT MEASURED</span>');
 // A claim that the page contradicts needs a look, and so does a target that was met with nothing changed: the note asked for a change.
-const passedPins = () => old.filter(o => !o.state && PASSED.has(verdictOf(o)) && !lied(o) && (o.kind !== 'fix' || o.unchanged === false || o.visualChanged));
+// A tuned move looks the same in two still pictures, so its change is the move itself: how it was against how it was seen now.
+const moved = ({ motion:m, ev }) => !!m && !!ev?.motionNow && ['dur', 'dist', 'ease'].some(k => ev.motionNow[k] !== m.was[k]);
+const passedPins = () => old.filter(o => !o.state && PASSED.has(verdictOf(o)) && !lied(o) && (o.kind !== 'fix' || o.unchanged === false || o.visualChanged || moved(o)));
 // Review view. After a round lands, its results wait behind the Review button (Q). The view is its own screen:
 // every result on the left, open first and then decided, so an earlier decision can be opened again and undone.
 // The chosen result shows the element in the old and the new picture as one wipe, what changed, and the agent's claims.
