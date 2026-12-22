@@ -690,7 +690,9 @@ const settled = pg => pg.waitForFunction(() => !document.querySelector('#status 
         const word = () => pg.evaluate(() => verdictOf(old[0])); assert.equal(await word(), 'CHECK', 'two still pictures cannot say how it moves');
         assert.deepEqual(await pg.evaluate(() => { follow(old[0], 'Again'); const m = pins.at(-1).motion; remove(pins.at(-1)); old[0].state = null; return m.now.dur; }), 390, 'a re-pin lost what the pin asked for');
         await useIt(); await pg.waitForFunction(() => /moves the way you asked/.test(document.querySelector('#status').title), null, { timeout: 8000 });
-        await pinMode(); assert.equal(await word(), 'PASS'); assert.equal(await pg.evaluate(() => passedPins().length), 1, 'Accept all leaves out a move that was measured as asked');
+        await pinMode(); assert.equal(await word(), 'PASS');
+        // The card is closed in one picture and open in the other. With two equal pictures, as in a real round, the move alone must be enough.
+        assert.equal(await pg.evaluate(() => { old[0].unchanged = true; old[0].visualChanged = false; return passedPins().length; }), 1, 'Accept all leaves out a move that was measured as asked');
         return `${rows.length} frames part way, then CHECK, then PASS`;
       } finally { await pg.context().close().catch(() => {}); }
     });
