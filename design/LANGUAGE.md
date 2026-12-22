@@ -271,4 +271,5 @@ Every surface and moment must hold 60fps, including under a `4x` CPU throttle:
 - `box-shadow` glow on a static (non-live, non-selected) element. Coloured light planes (`.bd`, `#send:not(:disabled)`) are exempt (`plane()` in `bench/lint-lang.js`); `.cells s.on` passes as live. Matte panels, divs and tags stay strictly glow-free.
 - A visible native OS scrollbar.
 - Clipped text on `#status` (`scrollWidth > clientWidth`).
+- Text more than `1.5px` off the middle of its box, in a tag, a pin badge or a reply label.
 - A long task over `50ms` or frame-budget breach during the three moments. On CI (`CI` set) the task budget is `300ms`: shared runners have no GPU and 2 to 3 cores, so canvas encoding and layout run many times slower than on a laptop. `MOTION_BUDGET=<ms>` sets it by hand. Locally it stays `50ms`.

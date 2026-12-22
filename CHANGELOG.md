@@ -18,6 +18,7 @@
 - **Drift names the pin a change came with.** Drift no longer treats every change outside a pin as a mistake: a change within 120px of a last-round Fix pin is tagged with that pin ("New text · with R1·3"), and `pin_reload` tells the agent "beside pin 3" or "away from every FIX pin". The one-click note on a drift tag asks for the change to be put back. Keep pins are as strict as before.
 
 ### Fixed
+- Reply labels on the page and result tags in the review view sit in the middle of their boxes.
 - A pin on a whole picture (`svg`, `figure`) no longer lands on a small shape inside it in the next round.
 
 ## 1.1.1: first npm release, as `@nailr/cli`
