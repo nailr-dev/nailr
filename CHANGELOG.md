@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.2.0: measured results, agents on Send, `nailr check`, motion tuning
 
 ### Added
 - **Motion tuning.** In USE, `MOTION` lists the moves you just saw in your app and plays one side by side: as it is, and versions that each change one thing. Pick one, press `More like this one`, or type the time and travel. The choice is a Fix pin with exact values. Next round, set the move off again in USE and the pin reads `PASS` or `FAIL`.
@@ -16,6 +16,8 @@
 - **A landed round shows the new page clean.** The frames of last round's pins are drawn as the round lands, then fade and rest hidden. Only the small result badges stay. Point at a badge, move keyboard focus to it or open its pin, and that pin's frame is back. A broken Keep keeps its red frame. Result badges no longer sit on top of each other.
 - **Earned freedom.** The agent's room grows with the rules the reviewer saves in Nailr. A rule written straight into `DESIGN.md` is followed but does not count, so an agent cannot raise its own room (the record is `~/.nailr/saved-rules.json`). Under 5 rules: on the pin (a fix changes what its pin points at, and may adjust what sits right beside it when the note needs that). From 5: around the pin. From 15: free hand (other parts of the page too, where a rule covers it). `notes.md` and `pin_reload` state what the room allows, the agent panel shows the level and the rules still needed, and the tab says so when a saved rule opens more room. A round keeps the room it was sent with.
 - **Drift names the pin a change came with.** Drift no longer treats every change outside a pin as a mistake: a change within 120px of a last-round Fix pin is tagged with that pin ("New text · with R1·3"), and `pin_reload` tells the agent "beside pin 3" or "away from every FIX pin". The one-click note on a drift tag asks for the change to be put back. Keep pins are as strict as before.
+- The soft glow behind the beams is left out on slow or virtual graphics, where it cost about 300ms a frame.
+- The Claude Code plugin starts `@nailr/cli@1.2.0`.
 
 ### Fixed
 - A pin on a whole picture (`svg`, `figure`) no longer lands on a small shape inside it in the next round.

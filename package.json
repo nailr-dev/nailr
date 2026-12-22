@@ -1,6 +1,6 @@
 {
   "name": "@nailr/cli",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "description": "Nailr is a visual review loop for AI coding agents. Point at what is wrong on a rendered page, and your coding agent gets each note with its element, style and source.",
   "license": "MIT",
   "homepage": "https://nailr.dev",
