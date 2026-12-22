@@ -1458,7 +1458,7 @@ const until = async (f, ms = 15000) => { for (const t0 = Date.now(); Date.now() 
 test('motion: USE sees a move with its time and travel, takes two pictures, and leaves the page as it was', async () => {
   const d = tmpdir(), f = path.join(d, 'app.html');
   fs.writeFileSync(f, MOVER(700) + `<style>#door{position:absolute;left:0;top:400px;width:200px;height:60px;background:#345;transform:translateX(-150px);transition:transform 300ms ease-out}#door.on{transform:none;transition-duration:200ms}
-#toast{position:absolute;left:600px;top:400px;transition:all 900ms}#q{position:absolute;left:20px;top:500px;width:100px;height:30px;transition:all 700ms}</style><div id="door"></div><div id="toast">Saved</div><input id="q" onblur="document.title = 'blurred'">
+#toast{position:absolute;left:600px;top:400px;transition:all 3000ms}#q{position:absolute;left:20px;top:500px;width:100px;height:30px;transition:all 700ms}</style><div id="door"></div><div id="toast">Saved</div><input id="q" onblur="document.title = 'blurred'">
 <script>window.gone = 0; document.querySelector('#toast').addEventListener('transitionend', e => { gone++; }); addEventListener('keydown', e => { const c = document.querySelector('#door').classList; if (e.key === 'o') c.toggle('on'); if (e.key === 't') document.querySelector('#toast').style.opacity = 0; });</script>`);
   const browser = await C.launchBrowser(); let last = { moves: [], skipped: 0 }, use, pg;
   const wait = ms => new Promise(r => setTimeout(r, ms)), click = async (x, y) => { for (const t of ['down', 'up']) await use.input({ t, x, y, b: 0 }); }, key = async k => { for (const t of ['kd', 'ku']) await use.input({ t, k }); };
@@ -1474,13 +1474,15 @@ test('motion: USE sees a move with its time and travel, takes two pictures, and 
     await wait(60); await pg.evaluate(() => { document.querySelector('#toast').style.opacity = 0; }); const p = await shot;
     for (const k of ['el', 'back']) assert.match(p[k], /^data:image\/png;base64,.{200}/);
     assert.ok(p.anims.length === 2 && p.box.w === 320, JSON.stringify(p.box)); assert.notEqual(p.el, p.back);
-    await until(() => last.moves.length === 2, 3000); await wait(1000); assert.equal(await pg.evaluate(() => gone), 1, 'the page did not hear its own transition end');
+    // The toast takes 3 s, so it outlasts the pictures on a slow machine too: one that is over before they are done is not listed.
+    await until(() => last.moves.length === 2); await pg.waitForFunction(() => window.gone, null, { timeout: 15000 }).catch(() => {}); assert.equal(await pg.evaluate(() => gone), 1, 'the page did not hear its own transition end');
     assert.deepEqual(last.moves.map(x => x.elId), ['toast', ''], 'what the page did during the pictures is a move; what the pictures did is not');
     await pg.evaluate(() => document.querySelector('#toast').removeAttribute('style')); assert.deepEqual(await state(), before, 'the page is not as it was'); assert.equal(before.focus, 'q');
     // A door that opens in 200 ms and closes in 300 ms is two moves, and one turned round half way is none.
     await pg.evaluate(() => document.activeElement.blur()); await wait(300);
-    const doors = () => last.moves.filter(x => x.elId === 'door'); await key('o'); await wait(500); assert.deepEqual(doors().map(x => [x.dur, x.dist]), [[200, 150]]);
-    await key('o'); await wait(500); assert.deepEqual(doors().map(x => x.dur), [300, 200]); assert.notEqual(doors()[0].way, doors()[1].way);
+    const doors = () => last.moves.filter(x => x.elId === 'door'), still = async () => { await wait(300); await pg.evaluate(() => Promise.allSettled(document.querySelector('#door').getAnimations().map(a => a.finished))); };
+    await key('o'); await until(() => doors().length); await still(); assert.deepEqual(doors().map(x => [x.dur, x.dist]), [[200, 150]]);
+    await key('o'); await until(() => doors().length === 2); await still(); assert.deepEqual(doors().map(x => x.dur), [300, 200]); assert.notEqual(doors()[0].way, doors()[1].way);
     await key('o'); await wait(80); await key('o'); await wait(500); assert.deepEqual(new Set(doors().map(x => x.dur)), new Set([200, 300]), 'a move cut short was listed with its short numbers');
     await assert.rejects(use.shoot(999), /no longer in the list/);
   } finally { await use?.close(); await browser.close(); fs.rmSync(d, { recursive: true, force: true }); }
