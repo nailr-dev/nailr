@@ -316,6 +316,7 @@ const SAFE = /^[\w.-]+\.png$/;
 const home = P.homeDir();
 const prefsFile = path.join(home, 'prefs.json'), rulesFile = path.join(process.cwd(), 'DESIGN.md');
 const savedFile = process.env.PIN_SAVED_RULES || path.join(home, 'saved-rules.json');   // tests point it elsewhere: a throwaway HOME stops Chrome on Windows
+const sentFile = path.join(path.dirname(savedFile), 'sent-rounds.json');
 // The rules in the file, and how many of them the reviewer saved through Nailr: only those open more room for the agent.
 const rulesNow = (list = F.readRules(rulesFile)) => ({ path: path.relative(process.cwd(), rulesFile), list, saved: R.savedCount(savedFile, rulesFile, list) });
 const readPrefs = () => readJson(prefsFile) || {};
@@ -429,9 +430,16 @@ const macros = () => {
     return done(ok ? 0 : list.length ? 1 : 2);
   }
 
+  // Rule ideas look at the last 40 rounds of every page in this store that the reviewer sent: a wish that repeats across pages is the one worth a rule.
+  // An idea is an extra, so nothing in the store may stop /info or /save.
+  const ruleIdeas = () => {
+    const at = d => d.slice(-24), dirs = (fs.existsSync(store) ? fs.readdirSync(store) : []).filter(d => /-\d{4}-\d\d-\d\dT[\dZ-]+$/.test(d)).sort((a, b) => (at(a) < at(b) ? -1 : 1)).slice(-40);
+    const text = d => { try { return fs.readFileSync(path.join(store, d, 'pins.json'), 'utf8'); } catch { return ''; } };
+    try { return S.ruleIdeas(R.sentRounds(sentFile, dirs.map(text)), rulesNow().list, macros().map(m => m.text)); } catch { return []; }
+  };
+  const suggest = () => S.buildSuggestions({ name: file ? path.basename(file) : target, width, lint, lintList, pages, ledger, unrequested, stay, watch, ideas: ruleIdeas() });
   const info = () => {
     const d = readJson(draftFile), draft = d && { ...d, pins: d.hash === hash ? d.pins : D.carry(d.pins, pages), moved: d.hash !== hash };
-    const suggestions = S.buildSuggestions({ name: file ? path.basename(file) : target, width, lint, lintList, pages, ledger, unrequested, stay, watch });
     const prefs = readPrefs(), agent = A.clean(prefs.agent);
     return {
       // The agent panel: what is installed, the saved choice, the exact command, and the reviewer's rules file.
@@ -441,7 +449,7 @@ const macros = () => {
       name: file ? path.basename(file) : target, wait, stay, watch, lint, width, live, canUse: canUse && !live, route, round: rounds().length + 1,
       pages: pages.map(p => ({ w: p.w || 0, joined: !!p.joined, boxes: p.boxes.map(b => [...[b.x, b.y, b.w, b.h].map(r4), b.tag || '']) })),
       draft, last: last && { ...last, pins: last.pins.map(({ pix, anchor, was, ...p }) => ({ ...p, ev: evidence({ ...p, anchor, was }) })) }, history,
-      unrequested, lint: lintList.map(l => ({ ...l, x: r4(l.x), y: r4(l.y), w: r4(l.w), h: r4(l.h) })), suggestions, replyWarning,
+      unrequested, lint: lintList.map(l => ({ ...l, x: r4(l.x), y: r4(l.y), w: r4(l.w), h: r4(l.h) })), suggestions: suggest(), replyWarning,
       skins: skins(), defaultSkin: defaultSkin || prefs.skin || '', queuedContext: readContextItems(), macros: macros(), hasOldPages, agentState, timing,
     };
   };
@@ -497,17 +505,18 @@ const macros = () => {
       keeps: ledger.filter(o => o.kind === 'keep' && carried.find(c => c.id === o.id)?.status === 'locked').map(o => ({ label: labelOf(o), note: o.note, element: o.element, broken: o.keepBroken })),
     });
     fs.writeFileSync(`${dir}/notes.md`, md);
-    fs.writeFileSync(`${dir}/pins.json`, JSON.stringify({
+    const record = JSON.stringify({
       schema: 2, round, target: file || target, route, live, width, hash, overall,
       room: F.freedom(rulesNow().saved).level,     // the agent's room when these notes were sent: rules saved later do not change how this round is read
       boxes: D.boxesForRound(pages),
       pins: pins.map((p, i) => ({
-        n: i + 1, id: `r${round}-p${i + 1}`, originRound: round, page: p.page, kind: p.kind, status: p.kind === 'keep' ? 'locked' : 'open', note: p.note,
+        n: i + 1, id: `r${round}-p${i + 1}`, originRound: round, page: p.page, kind: p.kind, status: p.kind === 'keep' ? 'locked' : 'open', note: p.note, auto: p.auto && p.auto === p.note ? true : undefined,
         ref: blocks[i].ref, from: p.from || null, x: p.x, y: p.y, w: p.w, h: p.h, extra: p.extra?.length ? p.extra : undefined, want: blocks[i].want.length ? blocks[i].want : undefined,
         pix: pixAt(p.page, D.pinRect(pages[p.page].boxes, p, D.pageAspect(pages[p.page]))), element: blocks[i].element, anchor: D.anchorOf(pages, p),
       })),
       carried,
-    }));
+    });
+    fs.writeFileSync(`${dir}/pins.json`, record); R.markSent(sentFile, record);
     fs.rmSync(draftFile, { force: true });
     sent = { pins: new Set(pins.map(pinKey)), overall };
     return { out: path.join(dir, 'notes.md'), md };
@@ -784,7 +793,7 @@ const macros = () => {
       } else {
         console.log(wait ? `Saved ${out}\n\n${md}` : 'Saved ' + out);
       }
-      send('application/json', JSON.stringify({ path: out, agent: startAgent(out) ? 'started' : 'none' }));
+      send('application/json', JSON.stringify({ path: out, agent: startAgent(out) ? 'started' : 'none', suggestions: suggest() }));
       // Exit once the tab has the answer. Exiting on 'finish' alone can reset the socket on Windows before the reply is read,
       // and the tab then says the round was not sent. End the socket and exit when it closes, or after 1s.
       if (wait && !stay) res.on('finish', () => { const bye = () => process.exit(0); req.socket.once('close', bye); req.socket.end(); setTimeout(bye, 1000).unref(); });

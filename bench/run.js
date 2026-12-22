@@ -4,7 +4,10 @@
 const assert = require('assert/strict'), fs = require('fs'), path = require('path'), os = require('os'), http = require('http');
 const { spawn, spawnSync } = require('child_process');
 const root = path.join(__dirname, '..'), fx = f => path.join(__dirname, 'fixtures', f);
-const D = require('../lib/diff'), F = require('../lib/format'), C = require('../lib/capture'), S = require('../lib/suggest'), CFG = require('../lib/config'), X = require('../lib/facts'), MCP = require('../lib/mcp'), { decodePng, encodePng } = require('../lib/png');
+const D = require('../lib/diff'), F = require('../lib/format'), C = require('../lib/capture'), S = require('../lib/suggest'), R = require('../lib/rules'), CFG = require('../lib/config'), X = require('../lib/facts'), MCP = require('../lib/mcp'), { decodePng, encodePng } = require('../lib/png');
+
+// The server records saved rules and sent rounds in the user's home folder. Tests must not write there.
+process.env.PIN_SAVED_RULES ||= path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'pin-bench-home-')), 'saved-rules.json');
 
 const tests = [];
 const test = (name, fn, needs, concurrent = false) => tests.push({ name, fn, needs, concurrent });
@@ -727,6 +730,54 @@ test('suggest: prioritizes broken Keeps, lint clusters, dark-page skin tip, and 
   assert.ok(sugs.some(s => s.id === 'lint-contrast'));
   assert.ok(sugs.some(s => s.id === 'dark-page-skin'));
   assert.ok(sugs.some(s => s.id === 'cli-mobile'));
+});
+
+test('rule ideas: the same wish on 3 elements becomes one, in the reviewer\'s words; re-pins, opposites, other sizes, Nailr\'s own notes and existing rules do not', () => {
+  const w = [{ prop: 'contrast', op: 'min', value: '4.5:1' }], ask = (n, note, text, more = {}) => ({ n, kind: 'fix', note, page: 0, element: { tag: 'p' }, anchor: { tag: 'p', elId: '', text }, ...more });
+  const r = (src, pins, more) => ({ src, target: 'a.html', pins, ...more });
+  const said = [r('a-1', [ask(1, 'Make the caption text sentence case', 'A'), ask(2, 'Use sentence case for this caption text', 'B')]), r('b-1', [ask(1, 'Caption text in sentence case please', 'C')])];
+  assert.deepEqual(S.ruleIdeas(said), [{ text: 'Caption text in sentence case please', count: 3 }]);
+  assert.deepEqual(S.ruleIdeas(said.slice(0, 1)), [], 'two are not a habit');
+  assert.deepEqual(S.ruleIdeas(said, ['**[FIX · 2026-12-01]** `<p>`: Caption text in sentence case please. Style: 14px.']), [], 'already a rule');
+  const three = (...notes) => S.ruleIdeas([r('a', notes.map((n, i) => ask(i, n, 't' + i)))]);
+  for (const mixed of [['Make this card title text bigger', 'Make this card title text bigger', 'Make this card title text smaller'], ['Use rounded corners on card buttons', 'Use rounded corners on card buttons', 'Do not use rounded corners on card buttons'],
+    ['Mehr Abstand über dem Titel', 'Mehr Abstand unter dem Titel', 'Mehr Abstand neben dem Titel']]) assert.deepEqual(three(...mixed), [], mixed.join(' / '));
+  assert.deepEqual(S.ruleIdeas(['REVENUE', 'Revenue', 'Revenue.'].map((t, i) => r('a-' + i, [ask(1, 'Section titles in sentence case', t, { anchor: { tag: 'h2', elId: 'rev', text: t } })]))), [], 'one element whose text changed');
+  assert.equal(S.ruleIdeas([r('a', ['Home', 'Search', 'Help'].map((t, i) => ask(i, 'Icon strokes are too thin', '', { anchor: { tag: 'svg', elId: '', text: '', next: t } })))])[0].count, 3, 'three icons with no text');
+  assert.deepEqual(S.ruleIdeas([r('a', [1, 2, 3].map(n => ask(n, 'Put this back the way it was', 't' + n, { auto: true })))]), [], 'a note Nailr wrote');
+  assert.deepEqual(S.ruleIdeas([r('a', [1, 2, 3].map(n => ask(n, 'The spacing is uneven here.', 't' + n)))], [], ['The spacing is uneven here.']), [], 'a macro');
+  assert.equal(S.ruleIdeas(said, ['Never use sentence case in caption text']).length, 1, 'the opposite rule is not this rule');
+  const long = 'word '.repeat(120) + 'end'; assert.deepEqual(three(long, long, long).map(x => x.text.length <= 400), [true]);
+  for (const odd of [{ pins: [null] }, { pins: {} }, { pins: 'abc' }, { carried: {} }, null, 5]) assert.deepEqual(S.ruleIdeas([odd]), []);
+  const d = tmpdir(), file = path.join(d, 'sent.json'); R.markSent(file, '{"pins":[1]}'); assert.deepEqual(R.sentRounds(file, ['{"pins":[1]}', '{"pins":[2]}', '', 'not json']), [{ pins: [1] }], 'only what the reviewer sent');
+  fs.rmSync(d, { recursive: true, force: true });
+  assert.deepEqual(S.ruleIdeas([r('a', [1, 2, 3].map(n => ask(n, 'Card title too small', 'same')))]), [], 'one element asked for three times is not three elements');
+  assert.deepEqual(S.ruleIdeas([r('a', [1, 2, 3].map(n => ask(n, 'Card title too small', 't' + n, { from: 1 })))]), [], 'a re-pin repeats a miss, not a taste');
+  assert.deepEqual(S.ruleIdeas([r('a', [16, 20, 24].map((v, i) => ask(i, `Set the card heading bottom padding to ${v}px`, 't' + i)))]), []);
+  assert.deepEqual(S.ruleIdeas([r('a', [1, 2, 3].map(n => ask(n, 'Keep this', 't' + n, { kind: 'keep' })))]), []);
+  const aims = [r('a', [ask(1, 'Too pale', 'A', { want: w }), ask(2, 'Hard to read', 'B', { want: w }), ask(3, 'Darker', 'C', { want: w })])];
+  assert.deepEqual(S.ruleIdeas(aims), [{ text: '`<p>`: contrast at least 4.5:1', count: 3 }]);
+  aims[0].pins[0].element = { tag: 'h1' }; assert.equal(S.ruleIdeas(aims)[0].text, 'Contrast at least 4.5:1');
+  assert.deepEqual(S.ruleIdeas(aims, ['Contrast at least 4.5:1']), []); assert.equal(S.ruleIdeas(aims, ['Line height 1.5. Contrast at least 4:1 for body text']).length, 1); assert.deepEqual(S.ruleIdeas([{}, { src: 'x', pins: null }]), []);
+  const rec = S.buildSuggestions({ ideas: S.ruleIdeas(said) })[0]; assert.equal(rec.rule, 'Caption text in sentence case please'); assert.equal(rec.title, rec.rule);
+});
+
+test('docs/review-format.md: its examples and its lists are what the code reads', () => {
+  const doc = fs.readFileSync(path.join(root, 'docs', 'review-format.md'), 'utf8').replace(/\r\n/g, '\n'),   // Windows checks it out with CRLF
+    d = tmpdir(), f = path.join(d, 'replies.json');
+  const examples = [...doc.matchAll(/```json\n([\s\S]*?)```/g)].map(m => m[1]); assert.equal(examples.length, 2);
+  fs.writeFileSync(f, examples[0]); assert.equal(F.validateReplies([{ n: 1 }, { n: 2 }], f), '');
+  fs.writeFileSync(f, examples[1]); assert.equal(F.validateReplies([{ n: 1 }], f, 'an overall note'), '');
+  const one = JSON.parse(examples[1])[1]; assert.equal(X.replyText(one), one.reply); assert.equal(X.replyDetail(one), one.detail);
+  assert.ok(X.check(X.replyChanges(one), { cssWas: { color: '#9aa0a6', font: '14px/400 Inter' }, cssNow: { color: '#3c4043', font: '16px/400 Inter' } }).every(c => c.ok === true));
+  const css = { color: '#111111', bg: '#ffffff', pad: '4px', margin: '4px', gap: '4px', radius: '4px', display: 'block', font: '14px/400 Inter', size: '100x20' };
+  const props = [...doc.match(/^Measured properties: (.*)\.$/m)[1].matchAll(/`([^`]+)`/g)].map(m => m[1]); assert.equal(props.length, 14);
+  for (const p of props) assert.notEqual(X.check({ [p]: 'zzz' }, { cssNow: css, textNow: 'a' })[0].ok, null, `${p} is listed as measured`);
+  const md = F.formatNotesMd({ title: 'x', round: 1, pins: ['fix', 'ask', 'keep'].map((kind, i) => ({ n: i + 1, kind, note: 'n', want: i ? [] : [{ prop: 'contrast', op: 'min', value: '4.5:1' }] })), repliesPath: 'r', again: 'x' });
+  for (const k of ['FIX', 'EXPLAIN', 'KEEP AS IS']) { assert.match(md, new RegExp(`## Pin \\d: ${k}`)); assert.ok(doc.includes('| `' + k + '` |')); }
+  const shown = F.pinBlock({ n: 1, kind: 'fix', note: 'Hard to read. Raise the contrast to at least 4.5:1.', want: [{ prop: 'contrast', op: 'min', value: '4.5:1' }], element: { tag: 'p', cls: 'lede', css: { font: '14px/400 Inter', color: '#9aa0a6', bg: '#ffffff' } }, under: [{ text: 'Revenue grew in every region' }] });
+  assert.equal(doc.match(/```markdown\n([\s\S]*?)```/)[1], shown.trimStart(), 'the example block is what Nailr writes');
+  fs.rmSync(d, { recursive: true, force: true });
 });
 
 test('config: layered nailr.config.json, initConfig idempotency, and isolated custom JS lint plugins', () => {
