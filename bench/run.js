@@ -1370,10 +1370,13 @@ test('done when: the tab reads targets out of plain words, only firm ones, and j
     }
   assert.equal(wanted({ kind: 'fix', ev: { want: X.measure([{ prop: 'contrast', op: 'min', value: '4.5:1' }], ev) } }), 'FAIL');
   // PASS on an element that did not change: the word stays, but one click never accepts it.
-  const line = re => re.exec(ui)[0], bulk = new Function('o', `const lied = () => false, old = [o]; ${line(/^const PASSED = .*$/m)}\n${ui.slice(a, b)}\n${line(/^const verdictOf = .*$/m)}\n${line(/^const passedPins = .*$/m)}\nreturn [verdictOf(o), passedPins().length];`);
+  const line = re => re.exec(ui)[0], bulk = new Function('o', `const lied = () => false, old = [o]; ${line(/^const PASSED = .*$/m)}\n${ui.slice(a, b)}\n${line(/^const verdictOf = .*$/m)}\n${line(/^const moved = .*$/m)}\n${line(/^const passedPins = .*$/m)}\nreturn [verdictOf(o), passedPins().length];`);
   const met = { kind: 'fix', visualChanged: false, ev: { want: X.measure([{ prop: 'contrast', op: 'min', value: '3:1' }], ev) } };
   assert.deepEqual(bulk({ ...met, unchanged: true }), ['PASS', 0], 'bulk accept took a pin on an element that did not change');
   assert.deepEqual([bulk({ ...met, unchanged: false }), bulk({ kind: 'keep', unchanged: true, visualChanged: false }), bulk({ kind: 'ask', unchanged: true, reply: 'Yes.' })], [['PASS', 1], ['HELD', 1], ['ANSWERED', 1]]);
+  // Two still pictures of a tuned move are the same, so what counts is whether the move itself changed.
+  const was = { dur: 700, dist: 40, ease: 'ease' }, tuned = motionNow => ({ ...met, unchanged: true, motion: { was, now: { ...was, dur: 695 } }, ev: { want: [{ ok: true }], motionNow } });
+  assert.deepEqual([bulk(tuned({ ...was, dur: 695 })), bulk(tuned(was)), bulk(tuned(undefined))], [['PASS', 1], ['PASS', 0], ['PASS', 0]]);
 });
 test('pin.js server: a "Done when" target goes to the agent, is measured on the next round, and reads FAIL then PASS', async () => {
   const d = tmpdir(), f = path.join(d, 'report.html'), page = fs.readFileSync(fx('report.html'), 'utf8');

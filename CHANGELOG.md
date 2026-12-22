@@ -20,6 +20,7 @@
 - The Claude Code plugin starts `@nailr/cli@1.2.0`.
 
 ### Fixed
+- Reply labels on the page and result tags in the review view sit in the middle of their boxes.
 - A pin on a whole picture (`svg`, `figure`) no longer lands on a small shape inside it in the next round.
 
 ## 1.1.1: first npm release, as `@nailr/cli`
