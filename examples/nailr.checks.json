@@ -1,0 +1,130 @@
+{
+  "version": 1,
+  "pages": {
+    "report.html": {
+      "width": 1100,
+      "pins": [
+        {
+          "id": "a7360c0a4f",
+          "kind": "keep",
+          "note": "Keep the title.",
+          "page": 0,
+          "x": 0.49995,
+          "y": 0.07,
+          "w": 0,
+          "h": 0,
+          "pix": "////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////yMjI////////////////////////////////////////////////////////////UFBY////////////////////////////////////////////////////////////KCgo////////////////////////////////////////////////////////////gICIcHB4iIiQ0NDY////////////////////////////////////////////////iIiQYGBgMDA4yMjI////////////////////////////////////////////////iIiQqKioQEBI////////////////////////////////////////////////////iIiQiIiQaGho////////////////////////////////////////////////////QEBIuLi4UFhY////////////////////////////////////////////////////GCAgoKCgYGBg0NDY////////////////////////////////////////////////iIiIiIiQmJigyMjI////////////////////////////////////////////////////uLi4+Pj48PDw////////////////////////////////////////////////////yMjI////////////////////////////////////////////////////////////yMjI////////////////////////////////////////////////////////////8PDw////////////////////////////////////////////////////////",
+          "platform": "darwin",
+          "element": {
+            "css": {
+              "font": "40px/700 Avenir Next",
+              "color": "#16181d",
+              "bg": "#ffffff",
+              "margin": "0px 0px 8px 0px",
+              "display": "block",
+              "size": "960x48"
+            }
+          },
+          "anchor": {
+            "text": "Q3 report",
+            "sum": 3240841,
+            "tag": "h1",
+            "cls": "",
+            "testid": "",
+            "elId": "",
+            "aria": "",
+            "component": "",
+            "fx": 0.49994270833333343,
+            "fy": 0.5000000000000001,
+            "prev": "",
+            "next": "Revenue rose 40%, from $2.0M in Q2 to $2.8M in Q3. New accounts brought in $0.6M of the $0.8M increase. The West sales region contributed $1.2M of Q3 revenue."
+          }
+        },
+        {
+          "id": "f50e6bbc94",
+          "kind": "fix",
+          "note": "Body text is readable.",
+          "page": 0,
+          "x": 0.49995,
+          "y": 0.1475,
+          "w": 0,
+          "h": 0,
+          "want": [
+            {
+              "prop": "contrast",
+              "op": "min",
+              "value": "4.5:1"
+            },
+            {
+              "prop": "font-size",
+              "op": "min",
+              "value": "14px"
+            }
+          ],
+          "platform": "darwin",
+          "element": {
+            "css": {
+              "font": "20px/400 Avenir Next",
+              "color": "#16181d",
+              "bg": "#ffffff",
+              "margin": "0px 0px 24px 0px",
+              "display": "block",
+              "size": "960x60"
+            }
+          },
+          "anchor": {
+            "text": "Revenue rose 40%, from $2.0M in Q2 to $2.8M in Q3. New accounts brought in $0.6M of the $0.8M increase. The West sales region contributed $1.2M of Q3 revenue.",
+            "sum": 731224247,
+            "tag": "p",
+            "cls": "",
+            "testid": "",
+            "elId": "p",
+            "aria": "",
+            "component": "",
+            "fx": 0.49994270833333343,
+            "fy": 0.4999999999999999,
+            "prev": "Q3 report",
+            "next": "Revenue was $2.0M in Q2 and $2.8M in Q3"
+          }
+        },
+        {
+          "id": "d895ddd62b",
+          "kind": "keep",
+          "note": "Keep the button.",
+          "page": 0,
+          "x": 0.1385,
+          "y": 0.7255999999999999,
+          "w": 0,
+          "h": 0,
+          "pix": "eJjoIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYcJDoOGjYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYKFjYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYWHjgOGjgIFDYIFDYIFDYIFDYIFDYIFDYOGDgYIjoYIDgOGjgIFDYIFDYIFDYIFDYYIjoOGDgQHDgOGDgMGDYcJDoMFjYOGDYcJDomLDwgJjoYIDgIFDYIFDYIFDYIFDYgJjogJjoqLjwqMDwyNj4mLDwmLDweJjoWHjgSHDgkKjoWHjgIFDYIFDYIFDYIFDYWHjgWHjgaIjomLDwkKjwWHjgqLjwcJDoYIDgKFjYmLDwWHjgIFDYIFDYIFDYIFDYcJDoiKDooLDwgKDogKDoaIjokKjocJDoYIDguMjwWIDgSHDgIFDYIFDYIFDYIFDYIFDYIFDYWHjgIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYKFjYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYOGDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYKFjYcIjYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYIFDYYIDY",
+          "platform": "darwin",
+          "element": {
+            "css": {
+              "font": "18px/600 Avenir Next",
+              "color": "#ffffff",
+              "bg": "#1d4ed8",
+              "pad": "12px 24px",
+              "radius": "8px",
+              "display": "inline-block",
+              "size": "165x49"
+            }
+          },
+          "anchor": {
+            "text": "Export as CSV",
+            "sum": 1648831605,
+            "tag": "button",
+            "cls": "",
+            "testid": "",
+            "elId": "b",
+            "aria": "",
+            "component": "",
+            "fx": 0.4996587030716724,
+            "fy": 0.49959183673469326,
+            "prev": "",
+            "next": "Sample report. All figures are invented."
+          }
+        }
+      ]
+    }
+  }
+}

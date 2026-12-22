@@ -7,7 +7,10 @@ const root = path.join(__dirname, '..'), fx = f => path.join(__dirname, 'fixture
 const D = require('../lib/diff'), F = require('../lib/format'), C = require('../lib/capture'), S = require('../lib/suggest'), R = require('../lib/rules'), CFG = require('../lib/config'), X = require('../lib/facts'), MCP = require('../lib/mcp'), { decodePng, encodePng } = require('../lib/png');
 
 // The server records saved rules and sent rounds in the user's home folder. Tests must not write there.
-process.env.PIN_SAVED_RULES ||= path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'pin-bench-home-')), 'saved-rules.json');
+const benchHome = fs.mkdtempSync(path.join(os.tmpdir(), 'pin-bench-home-'));
+process.env.PIN_SAVED_RULES ||= path.join(benchHome, 'saved-rules.json');
+// Nor may they read the user's settings: with "Start the agent on Send" on, every test that sends would start a real agent.
+process.env.PIN_PREFS = path.join(benchHome, 'prefs.json');
 
 const tests = [];
 const test = (name, fn, needs, concurrent = false) => tests.push({ name, fn, needs, concurrent });
@@ -938,7 +941,8 @@ test('pin.js --stay: a sent pin is not a draft until the next round; dropped aga
   const s = await startPin(f, ['--stay']), pin = { page: 0, kind: 'fix', note: 'Make the heading bigger', x: 0.1, y: 0.05, w: 0, h: 0 };
   const notes = () => (fs.existsSync(draft) ? JSON.parse(fs.readFileSync(draft, 'utf8')).pins.map(p => p.note) : []);
   try {
-    assert.equal((await call(s, 'POST', '/save', { marked: [tinyPng], overall: '', checked: {}, pins: [{ ...pin, crop: tinyPng }] })).status, 200);
+    const sent = await call(s, 'POST', '/save', { marked: [tinyPng], overall: '', checked: {}, pins: [{ ...pin, crop: tinyPng }] });
+    assert.equal(sent.status, 200); assert.equal(json(sent).agent, 'none', 'a test must not start a real agent');
     await call(s, 'POST', '/draft', { pins: [pin, { ...pin, note: 'NEW', x: 0.5 }], overall: '', ghosts: {} });
     assert.deepEqual(notes(), ['NEW'], 'Finding 1: the sent pin came back as a draft');
     await call(s, 'POST', '/reload', {});
@@ -969,7 +973,7 @@ test('pin.js --stay: Send says that no agent was started; Start runs only an all
   if (process.platform === 'win32') return;   // the stand-in agent is a sh script, and a throwaway HOME stops Chrome there
   const d = tmpdir(), f = path.join(d, 'report.html'), bin = path.join(d, 'bin'); fs.copyFileSync(fx('report.html'), f); fs.mkdirSync(bin);
   fs.writeFileSync(path.join(bin, 'claude'), `#!/bin/sh\necho "ARGV: $@"\nn=0; while [ ! -f "${path.join(d, 'stop')}" ] && [ $n -lt 200 ]; do sleep 0.1; n=$((n+1)); done\nexit 3\n`, { mode: 0o755 });
-  const s = await startPin(f, ['--stay'], { HOME: d, PATH: bin + path.delimiter + process.env.PATH }, d);
+  const s = await startPin(f, ['--stay'], { HOME: d, PIN_PREFS: '', PATH: bin + path.delimiter + process.env.PATH }, d);
   try {
     assert.equal(json(await call(s, 'GET', '/info')).agent.chosen, false, 'no saved choice yet');
     const start = async h => json(await call(s, 'POST', '/start', { harness: h })).agent;

@@ -25,6 +25,9 @@ jobs:
       - run: node pin.js doctor --json
       - run: node pin.js tui --spec
       - run: npm test
+      # The pins in examples/nailr.checks.json were approved on macOS. Here they must hold on every system.
+      - run: node ../pin.js check
+        working-directory: examples
       # Not on Windows yet: its stand-in agent is a sh script, and Chrome exits at launch under the suite's
       # throwaway USERPROFILE (cause not found). npm test covers the engine on Windows. See CLAUDE.md, PR #7.
       # On macOS the motion suite reports but does not block: the hosted runner's virtual GPU stalls the page for up
