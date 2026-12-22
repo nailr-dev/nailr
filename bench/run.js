@@ -990,7 +990,7 @@ test('pin.js --stay bridge: --notify streams steps/files/suggest and --reload ho
     });
   });
   try {
-    const nRes = spawnSync(process.execPath, [path.join(root, 'pin.js'), '--notify', f, 'Adjusting header', '--phase=editing', '--file=report.html:+12:-4', '--suggest=Try mobile audit', '--json'], { encoding: 'utf8', timeout: 8000 });
+    const nRes = spawnSync(process.execPath, [path.join(root, 'pin.js'), '--notify', f, 'Adjusting header', '--phase=editing', '--file=report.html:+12:-4', '--suggest=Try mobile audit', '--json'], { encoding: 'utf8', timeout: 90000 });
     assert.equal(nRes.status, 0);
     assert.equal(JSON.parse(nRes.stdout).ok, true);
     const bStat = fs.statSync(path.join(d, '.nailr', 'report.html.bridge.json'));
@@ -1007,8 +1007,8 @@ test('pin.js --stay bridge: --notify streams steps/files/suggest and --reload ho
     const savedMd = fs.readFileSync(saved.path, 'utf8');
     assert.match(savedMd, /--reload/);
     assert.match(savedMd, /\.context\.md/);
-    const rRes = spawnSync(process.execPath, [path.join(root, 'pin.js'), '--reload', f], { encoding: 'utf8', timeout: 10000 });
-    assert.equal(rRes.status, 0);
+    const rRes = spawnSync(process.execPath, [path.join(root, 'pin.js'), '--reload', f], { encoding: 'utf8', timeout: 90000 });   // same limit as the start: a slow macOS runner took over 10s
+    assert.equal(rRes.status, 0, `--reload: ${rRes.error?.message || rRes.stderr}`);
     const rJson = JSON.parse(rRes.stdout);
     assert.equal(rJson.ok, true);
     assert.equal(rJson.timing.warm, true);
