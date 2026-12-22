@@ -18,7 +18,7 @@ Two bundled variable fonts only (`fonts/hubot-sans-latin-var.woff2`, `fonts/geis
 | Mono readout | `Geist Mono` | `10.5px` | `450` or `600` | `1` | Tags, badges, key hints, timestamps, readouts, section labels |
 | Body and controls | `Hubot Sans` | `12.5px` | `450` (text) / `600` (actions, active tab) | `1.45` (body) / `1` (controls) | Notes, replies, status line, buttons, tabs, rows |
 | Panel title | `Hubot Sans` | `15px` | `600` | `1.25` | Panel headers, note card primary prompt |
-| Review title | `Hubot Sans` | `17px` | `600` | `1.25` | Full-screen Review view active note heading only |
+| Review title | `Hubot Sans` | `17px` | `600` | `1.25` | Heading of the active item in a full-screen view (Review, Motion) only |
 
 Allowed font sizes: `10.5px`, `12.5px`, `15px`, `17px`.
 Allowed font weights: `450`, `600`.

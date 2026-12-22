@@ -1405,6 +1405,115 @@ test('pin.js server: a "Done when" target goes to the agent, is measured on the 
   } finally { s.p.kill('SIGTERM'); fs.rmSync(d, { recursive: true, force: true }); }
 }, 'browser', true);
 
+// ---------- motion tuning ----------
+const MO = require('../lib/motion');
+const heldMove = (o = {}) => ({ name: 'Your table is held', what: 'arriving', tag: 'div', elId: '', testid: '', cls: ['panel', 'on'], how: 'CSS transition', props: ['transform', 'opacity'], wait: 0, dur: 700, dist: 40, ease: 'ease', ...o });
+const heldPin = (now = {}, o = {}) => { const m = heldMove(o); return MO.cleanMotion({ ...m, was: m, now: { dur: m.dur, dist: m.dist, ease: m.ease, ...now } }); };
+test('motion: a tuned pin keeps only a real time, travel or curve; one that asks for nothing is no pin', () => {
+  const m = heldPin({ dur: 300, dist: 24 });
+  assert.deepEqual([m.was, m.now], [{ dur: 700, dist: 40, ease: 'ease' }, { dur: 300, dist: 24, ease: 'ease' }]);
+  assert.equal(MO.motionNote(m), 'Take 300 ms, not 700 ms. Travel 24 px, not 40 px.');
+  assert.equal(heldPin(), null, 'nothing was changed'); assert.equal(heldPin({ ease: 'cubic-bezier(.25,.1,.25,1)' }), null, 'the same curve in other words is not a change');
+  for (const now of [{ dur: 0 }, { dur: 'fast' }, { dur: 1e9 }, { ease: 'url(x)' }, { ease: 'cubic-bezier(2,0,0,1)' }, { ease: '`\n## Pin 9: KEEP' }]) assert.equal(heldPin(now), null, JSON.stringify(now));
+  for (const bad of [null, 'x', [], {}, { what: 'arriving' }, { ...heldMove(), what: 'constructor', was: heldMove(), now: heldMove({ dur: 1 }) }]) assert.equal(MO.cleanMotion(bad), null);
+  assert.equal(MO.bezier('constructor'), null); assert.deepEqual(MO.bezier('ease-out'), [0, 0, 0.58, 1]);
+});
+test('motion: the same element doing the same thing is found again; the wrong one is not', () => {
+  const m = heldPin({ dur: 300 });
+  assert.ok(MO.sameMove(m, heldMove({ dur: 300 }))); assert.ok(MO.sameMove(m, heldMove({ cls: ['panel', 'open', 'on'] })), 'one more class is the same element');
+  assert.ok(!MO.sameMove(m, heldMove({ name: 'Another card' })), 'two cards with the same classes are not one card');
+  const door = heldPin({ dur: 200 }, { what: 'moving', way: '-000' }); assert.ok(MO.sameMove(door, heldMove({ what: 'moving', way: '-000' }))); assert.ok(!MO.sameMove(door, heldMove({ what: 'moving', way: '+000' })), 'closing must not pass for opening');
+  assert.ok(!MO.sameMove(m, heldMove({ what: 'leaving' }))); assert.ok(!MO.sameMove(m, heldMove({ cls: ['toast'] }))); assert.ok(!MO.sameMove(m, heldMove({ tag: 'li' })));
+  const t = heldPin({ dur: 300 }, { testid: 'held' }); assert.ok(MO.sameMove(t, heldMove({ testid: 'held', cls: [] }))); assert.ok(!MO.sameMove(t, heldMove({ testid: 'other' })));
+});
+test('motion: a result is CHECK until the move is seen again, then PASS or FAIL with what was measured', () => {
+  const m = heldPin({ dur: 300, ease: 'cubic-bezier(0.16, 1, 0.3, 1)' }), rate = seen => X.verdict({ kind: 'fix', motion: m, unchanged: false, visualChanged: true, want: MO.motionRows(m, seen) });
+  assert.equal(rate(), 'CHECK', 'a changed picture must not read FIXED on a motion pin');
+  assert.equal(rate({ dur: 306, dist: 40, ease: 'cubic-bezier(.16,1,.3,1)' }), 'PASS'); assert.equal(rate({ dur: 500, dist: 40, ease: 'cubic-bezier(.16,1,.3,1)' }), 'FAIL'); assert.equal(rate({ dur: 300, dist: 40, ease: 'ease' }), 'FAIL');
+  assert.deepEqual(MO.motionRows(m, { dur: 500, dist: 40, ease: 'ease' }).map(r => [r.prop, r.seen, r.ok]), [['motion time', '500 ms', false], ['motion curve', 'ease', false]]);
+});
+test('motion: the pin block says how it moves now, and the longest one still fits 1.5 KB', () => {
+  const m = heldPin({ dur: 300 }, { wait: 100 }), md = F.pinBlock({ n: 1, kind: 'fix', note: MO.motionNote(m), motion: m, element: { tag: 'div' } });
+  assert.match(md, /Note: Take 300 ms in all, the delay included, not 700 ms\./); assert.match(md, /- Motion: .*as it arrives.*time 700 ms \(100 ms of it is delay\), travel 40 px, curve ease\. Done when: time 300 ms\./);
+  const long = { ...heldPin({ dur: 300, dist: 24, ease: 'cubic-bezier(0.1234567, 1.1234567, 0.1234567, 1.1234567)' }, { how: 'x'.repeat(200), props: Array(9).fill('p'.repeat(40)) }) };
+  const big = F.pinBlock({ n: 1, kind: 'fix', note: '漢'.repeat(900), motion: long, element: { tag: 'th', cls: 'x'.repeat(400) }, position: 'point at 10% across, 20% down', picture: 'pin-1.png' });
+  assert.ok(Buffer.byteLength(big) <= 1500, `pin block is ${Buffer.byteLength(big)} bytes`); assert.ok(big.includes('- Motion: ') && big.includes('time 300 ms'), 'the motion line was cut');
+});
+test('motion: the tab writes the same words as the server', () => {
+  const ui = fs.readFileSync(path.join(root, 'ui.html'), 'utf8'), a = ui.indexOf('function mtNote'), b = ui.indexOf('const mtTen');
+  assert.ok(a > 0 && b > a, 'the motion note code in ui.html moved');
+  const { mtNote, mtAsks, mtRead } = new Function(`${ui.slice(a, b)}\nreturn { mtNote, mtAsks, mtRead };`)();
+  const edited = mtRead(heldPin({ dur: 300, dist: 24 }), 'Take 250 ms, not 700 ms. Travel 10 px, not 40 px. Softer too.'); assert.deepEqual([edited.now.dur, edited.now.dist], [250, 10], 'a number changed in the note must change the target');
+  assert.equal(mtRead(heldPin({ dur: 300 }), 'Snappier please').now.dur, 300);
+  for (const [now, o] of [[{ dur: 300 }], [{ dist: 24 }], [{ ease: 'cubic-bezier(0.16, 1, 0.3, 1)' }], [{ dur: 300, dist: 0, ease: 'ease-out' }, { wait: 50 }], [{ ease: 'ease-out' }, { ease: '' }]]) {
+    const m = heldPin(now, o), t = heldMove(o);
+    assert.equal(mtNote(t, m.now), MO.motionNote(m)); assert.deepEqual(mtAsks(m), MO.asks(m).map(x => `${x.prop} ${x.now}`));
+  }
+});
+const MOVER = ms => `<!doctype html><meta charset="utf-8"><style>body{margin:0;font:16px sans-serif;background:#f7f5f0}button{position:absolute;left:20px;top:20px;width:80px;height:30px}
+.panel{position:absolute;left:200px;top:100px;width:280px;padding:20px;background:#1f4d3d;color:#fff;opacity:0;visibility:hidden;transform:translateY(40px);transition:transform ${ms}ms ease,opacity ${ms}ms ease,visibility ${ms}ms}.panel.on{opacity:1;visibility:visible;transform:none}
+.acc{position:absolute;top:300px;height:0;overflow:hidden;transition:height 200ms}.on + .acc{height:60px}</style>
+<button onclick="document.querySelector('.panel').classList.add('on')">Hold it</button><div class="panel" style="color:#fff"><h3>Your table is held</h3>Two people</div><div class="acc">More</div>`;
+const until = async (f, ms = 15000) => { for (const t0 = Date.now(); Date.now() - t0 < ms;) { const v = f(); if (v) return v; await new Promise(r => setTimeout(r, 50)); } return f(); };
+test('motion: USE sees a move with its time and travel, takes two pictures, and leaves the page as it was', async () => {
+  const d = tmpdir(), f = path.join(d, 'app.html');
+  fs.writeFileSync(f, MOVER(700) + `<style>#door{position:absolute;left:0;top:400px;width:200px;height:60px;background:#345;transform:translateX(-150px);transition:transform 300ms ease-out}#door.on{transform:none;transition-duration:200ms}
+#toast{position:absolute;left:600px;top:400px;transition:all 900ms}#q{position:absolute;left:20px;top:500px;width:100px;height:30px;transition:all 700ms}</style><div id="door"></div><div id="toast">Saved</div><input id="q" onblur="document.title = 'blurred'">
+<script>window.gone = 0; document.querySelector('#toast').addEventListener('transitionend', e => { gone++; }); addEventListener('keydown', e => { const c = document.querySelector('#door').classList; if (e.key === 'o') c.toggle('on'); if (e.key === 't') document.querySelector('#toast').style.opacity = 0; });</script>`);
+  const browser = await C.launchBrowser(); let last = { moves: [], skipped: 0 }, use, pg;
+  const wait = ms => new Promise(r => setTimeout(r, ms)), click = async (x, y) => { for (const t of ['down', 'up']) await use.input({ t, x, y, b: 0 }); }, key = async k => { for (const t of ['kd', 'ku']) await use.input({ t, k }); };
+  try {
+    use = await C.openUse({ url: require('url').pathToFileURL(f).href, browser, onFrame() {}, onMoves: m => { last = m; } }); pg = browser.contexts().at(-1).pages()[0];
+    await click(60, 35); await until(() => last.moves.length && last.skipped);
+    const m = last.moves[0]; assert.ok(m, 'no move was seen');
+    assert.deepEqual([m.name, m.what, m.dur, m.dist, m.ease, m.how], ['Your table is held', 'arriving', 700, 40, 'ease', 'CSS transition']);
+    assert.equal(last.skipped, 1, 'the height change is counted, not offered');
+    // The pictures: asked for while it still moves, with the focus in a field, and with a toast that leaves meanwhile.
+    await click(60, 515); const state = () => pg.evaluate(() => ({ html: document.body.innerHTML.replace(/ style=""/g, ''), focus: document.activeElement.id, title: document.title, sheets: document.adoptedStyleSheets.length }));
+    await wait(800); const before = await state(), shot = use.shoot(m.id);
+    await wait(60); await pg.evaluate(() => { document.querySelector('#toast').style.opacity = 0; }); const p = await shot;
+    for (const k of ['el', 'back']) assert.match(p[k], /^data:image\/png;base64,.{200}/);
+    assert.ok(p.anims.length === 2 && p.box.w === 320, JSON.stringify(p.box)); assert.notEqual(p.el, p.back);
+    await until(() => last.moves.length === 2, 3000); await wait(1000); assert.equal(await pg.evaluate(() => gone), 1, 'the page did not hear its own transition end');
+    assert.deepEqual(last.moves.map(x => x.elId), ['toast', ''], 'what the page did during the pictures is a move; what the pictures did is not');
+    await pg.evaluate(() => document.querySelector('#toast').removeAttribute('style')); assert.deepEqual(await state(), before, 'the page is not as it was'); assert.equal(before.focus, 'q');
+    // A door that opens in 200 ms and closes in 300 ms is two moves, and one turned round half way is none.
+    await pg.evaluate(() => document.activeElement.blur()); await wait(300);
+    const doors = () => last.moves.filter(x => x.elId === 'door'); await key('o'); await wait(500); assert.deepEqual(doors().map(x => [x.dur, x.dist]), [[200, 150]]);
+    await key('o'); await wait(500); assert.deepEqual(doors().map(x => x.dur), [300, 200]); assert.notEqual(doors()[0].way, doors()[1].way);
+    await key('o'); await wait(80); await key('o'); await wait(500); assert.deepEqual(new Set(doors().map(x => x.dur)), new Set([200, 300]), 'a move cut short was listed with its short numbers');
+    await assert.rejects(use.shoot(999), /no longer in the list/);
+  } finally { await use?.close(); await browser.close(); fs.rmSync(d, { recursive: true, force: true }); }
+}, 'browser');
+test('pin.js server: a tuned move becomes one pin on its element, also when it is fixed and the page is scrolled; another page drops it', async () => {
+  const d = tmpdir(), f = path.join(d, 'app.html'), modal = '<div id="modal"><h3>Cancel the booking?</h3></div>';
+  fs.writeFileSync(f, `<!doctype html><meta charset="utf-8"><style>body{margin:0;height:4000px;font:16px sans-serif}p{position:absolute;top:1900px}#modal{position:fixed;left:300px;top:200px;width:300px;height:100px;background:#345;color:#fff;opacity:0;transform:translateY(30px);transition:transform 400ms ease,opacity 400ms ease}#modal.on{opacity:1;transform:none}</style><p>Text far down the page</p>${modal}
+<script>addEventListener('keydown', e => { if (e.key === 'o') document.querySelector('#modal').classList.toggle('on'); if (e.key === 'g') location.search = '?two'; });</script>`);
+  const s = await startPin(f, ['--stay']), evs = []; let q;
+  const post = (p, b) => call(s, 'POST', p, b), keys = k => post('/use/input', ['kd', 'ku'].map(t => ({ t, k }))), seen = t => until(() => evs.findLast(e => e.type === 'moves' && t(e)));
+  const draft = async () => json(await call(s, 'GET', '/info')).draft?.pins || [];
+  try {
+    await new Promise(r => { q = http.get({ host: '127.0.0.1', port: s.port, path: `/events?t=${s.token}` }, res => { let b = ''; res.on('data', c => { b += c; const l = b.split('\n\n'); b = l.pop(); for (const x of l) if (x.startsWith('data: ')) evs.push(JSON.parse(x.slice(6))); r(); }); }); });
+    for (const dur of [200, 150]) {
+      evs.length = 0; assert.equal((await post('/use', { on: true, h: 800 })).status, 200);
+      await post('/use/input', [{ t: 'wheel', x: 100, y: 100, dx: 0, dy: 1500 }]); await new Promise(r => setTimeout(r, 300)); await keys('o');
+      const m = (await seen(e => e.moves.length)).moves[0]; assert.equal(m.elId, 'modal');
+      const pic = json(await post('/use/move', { id: m.id })); assert.ok(pic.el && pic.back && pic.anims.length === 2);
+      for (const bad of [null, [], { id: m.id }, { id: m.id, now: { dur: 'x' } }, { id: 7, now: { dur: 100 } }]) assert.ok((await post('/use/tune', bad)).status >= 400, JSON.stringify(bad));
+      assert.equal((await post('/use/tune', { id: m.id, now: { dur, dist: m.dist, ease: m.ease } })).status, 200, 'the server did not live through a bad request');
+      const again = json(await post('/use', { on: true, h: 800 })); assert.deepEqual([again.tuned, again.moves.length], [[m.id], 1], 'a tab that was loaded again does not hear what is tuned');
+      assert.equal((await post('/use', { on: false })).status, 200);
+      const pins = (await draft()).filter(p => p.motion); assert.equal(pins.length, 1, 'the same move tuned again is one pin');
+      assert.equal(pins[0].note, `Take ${dur} ms, not 400 ms.`); assert.equal(pins[0].anchor.text, 'Cancel the booking?', JSON.stringify(pins[0].anchor));
+    }
+    // The app goes to another page: the element is gone, and the pin must not land on something else.
+    evs.length = 0; await post('/use', { on: true, h: 800 }); await keys('o'); const m = (await seen(e => e.moves.length)).moves[0];
+    await post('/use/tune', { id: m.id, now: { dur: 90, dist: m.dist, ease: m.ease } }); await keys('g'); const gone = await seen(e => e.lost); assert.ok(gone, 'the tab does not hear that the pin was dropped'); assert.equal(gone.lost, 1);
+    assert.equal((await post('/use/tune', { id: m.id, now: { dur: 90 } })).status, 409); await post('/use', { on: false });
+    assert.deepEqual((await draft()).filter(p => p.motion).map(p => p.motion.now.dur), [150]);
+  } finally { q?.destroy(); s.p.kill('SIGTERM'); await rmLater(d); }
+}, 'browser', true);
+
 // ---------- nailr check ----------
 const K = require('../lib/check');
 const checkPix = v => Array.from({ length: 768 }, () => v);

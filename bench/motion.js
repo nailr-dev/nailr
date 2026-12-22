@@ -70,6 +70,29 @@ const MIGRATED_STATES = {
     await pg.waitForFunction(() => document.querySelector('#rq').hidden);
     return out;
   },
+  // The motion view. It needs the live app, so this gives it two moves and two small pictures, and lints it as it opens,
+  // with a version picked, with "More like this one", and with a typed number.
+  async '#mt'(pg, lint) {
+    const out = [];
+    await pg.evaluate(() => {
+      const pic = (w, h, c) => { const k = document.createElement('canvas'); k.width = w; k.height = h; const x = k.getContext('2d'); x.fillStyle = c; x.fillRect(0, 0, w, h); return k.toDataURL(); };
+      const by = [{ offset:0, easing:'ease', transform:'translateY(40px)', opacity:'0', by:[0, 40] }, { offset:1, easing:'ease', transform:'none', opacity:'1', by:[0, 0] }];
+      const m = { id:1, name:'Your table is held', what:'arriving', how:'CSS transition', props:['transform', 'opacity'], n:1, dur:700, dist:40, wait:0, ease:'ease', bend:true };
+      window.__call = call; window.call = async () => ({ id:1, w:360, h:200, box:{ x:24, y:24, w:280, h:112 }, pic:{ x:0, y:0, w:280, h:112 }, origin:'140px 56px', el:pic(280, 112, '#1f4d3d'), back:pic(360, 200, '#f7f5f0'), anims:[{ duration:700, delay:0, easing:'linear', direction:'normal', frames:by }] });
+      using = true; mtMoves = [m, { ...m, id:2, name:'18:30', n:3, what:'leaving' }]; mtSkipped = 2; swShow(); toggleMt(true);
+    });
+    await pg.waitForSelector('#mt.on.lang #mt-lanes .lane:nth-child(4)');
+    const settle = () => pg.waitForFunction(() => !document.querySelector('#mt-side.ps') && !document.querySelector('#mt').getAnimations({ subtree: true }).some(a => a.playState === 'running'));
+    const look = async k => { await settle(); out.push(...(await lint('#mt')).map(e => k + ' ' + e)); const o = await pg.evaluate(() => { const M = document.querySelector('#mt-main'); return Math.max(M.scrollWidth - M.clientWidth, document.documentElement.scrollWidth - innerWidth); }); if (o > 0) out.push(`${k}: ${o}px wider than the window`); };
+    await look('open');
+    await pg.click('#mt .lane:nth-child(2)'); await pg.mouse.move(2, 2); await look('picked');
+    await pg.keyboard.press('m'); await look('more');
+    await pg.click('#mt .in[data-k="dur"]'); await pg.keyboard.type('320'); await pg.keyboard.press('Enter'); await look('typed');
+    if (await pg.textContent('#mt-note') !== 'Take 320 ms, not 700 ms.') out.push('typed: the note reads ' + await pg.textContent('#mt-note'));
+    await pg.evaluate(() => { toggleMt(false); using = false; mtMoves = []; mtSkipped = 0; swShow(); window.call = window.__call; });
+    await pg.waitForFunction(() => document.querySelector('#mt').hidden);
+    return out;
+  },
   // The agent panel, docked on the left under the companion. On a wide window the page makes room.
   async '#agent'(pg, lint) {
     await pg.evaluate(() => toggleAgent(true)); await pg.waitForSelector('#agent.on.lang');
@@ -631,6 +654,44 @@ const settled = pg => pg.waitForFunction(() => !document.querySelector('#status 
       } catch (e) { await why(e); }
       // Closed even on a failure: an open tab retries /events after the next check stops this server, and Console fails too.
       finally { await pg.context().close().catch(() => {}); }
+    });
+
+    await check('Motion tuning · a move seen in USE plays side by side, the pick is a pin, and the next round measures it', async () => {
+      const app = path.join(tmp, 'move.html'), write = (ms, px) => fs.writeFileSync(app, `<!doctype html><meta charset="utf-8"><style>body{margin:0;font:16px system-ui;background:#f7f5f0}button{position:absolute;left:20px;top:20px;width:120px;height:40px}
+#held{position:absolute;left:300px;top:120px;width:280px;padding:20px;background:#1f4d3d;color:#fff;opacity:0;visibility:hidden;transform:translateY(${px}px);transition:transform ${ms}ms ease,opacity ${ms}ms ease,visibility ${ms}ms}#held.on{opacity:1;visibility:visible;transform:none}</style>
+<button onclick="held.classList.add('on')">Hold it</button><section id="held"><h3>Your table is held</h3>Two people</section>`);
+      write(700, 40); await pg.context().close().catch(() => {}); srv.p.kill('SIGTERM'); await sleep(300); fs.rmSync(path.join(tmp, 'home', '.nailr'), { recursive: true, force: true });   // the agent panel check left "start on Send" on: its stand-in would land a round of its own
+      srv = await start(app); pg = await open(browser, srv.url);
+      const useIt = async () => {
+        await pg.click('#sw-use'); await pg.waitForFunction(() => document.body.classList.contains('using') && document.querySelector('#use-img').naturalWidth > 0, null, { timeout: 15000 });
+        await sleep(500); const b = await pg.locator('#use-img').boundingBox(), k = b.width / 1100; await pg.mouse.click(b.x + 80 * k, b.y + 40 * k); await pg.waitForSelector('#sw-mt:not([hidden])', { timeout: 8000 });
+      };
+      const pinMode = async () => { const l = pg.waitForEvent('load', { timeout: 30000 }); await pg.click('#sw-pin'); await l; await pg.waitForSelector('#paper.in'); };
+      try {
+        await useIt(); await sleep(900); await pg.click('#sw-mt'); await pg.waitForSelector('#mt-lanes', { timeout: 15000 });
+        assert.deepEqual(await pg.$$eval('#mt .nm', n => n.map(x => x.textContent)), ['Before', 'Faster', 'Softer landing', 'Shorter travel']);
+        // Slow motion, so the lanes are caught part way on a slow runner too: at one moment the faster one is further on.
+        const at = pg.evaluate(() => new Promise(done => { const T = i => { const m = new DOMMatrix(getComputedStyle(document.querySelectorAll('#mt .mv')[i]).transform); return m.m42; }, out = []; const f = () => { out.push([T(0), T(1), T(3)]); out.length < 400 && !(out.length > 9 && out.at(-1)[0] === 0) ? requestAnimationFrame(f) : done(out); }; mtDo.slow(); requestAnimationFrame(f); }));
+        await sleep(500); await shot(pg, 'motion-lanes'); const rows = (await at).filter(r => r[0] > 2 && r[0] < 38);
+        assert.ok(rows.length >= 3, `the lanes did not play: ${rows.length} frames part way`);
+        assert.ok(rows.every(r => r[1] < r[0]), 'the faster version is not ahead of the one before'); assert.ok(rows.every(r => Math.abs(r[2] - r[0] * .4) < .6), 'the shorter version does not travel 40% of the way');
+        await pg.keyboard.press('2'); await pg.click('#mt .in[data-k="dist"]'); await pg.keyboard.type('9'); await pg.keyboard.press('Escape'); assert.equal(await pg.textContent('#mt-note'), 'Take 390 ms, not 700 ms.', 'Esc does not put the number back');
+        await pg.focus('#mt'); for (let i = 0; i < 4; i++) { await pg.keyboard.press('Shift+Tab'); assert.ok(!(await pg.evaluate(() => document.querySelector('#stage').contains(document.activeElement))), 'the app under the view can take the keys'); }
+        await pg.click('#mt .in[data-k="dist"]'); await pg.keyboard.type('24');      // no Enter: one click on Add pin must be enough
+        const note = await pg.textContent('#mt-note'); assert.equal(note, 'Take 390 ms, not 700 ms. Travel 24 px, not 40 px.');
+        await shot(pg, 'motion-pick'); await pg.click('[data-mt="add"]'); await pg.waitForFunction(() => document.querySelector('#mt').hidden);
+        await pinMode(); await pg.waitForSelector('.pin.fix');
+        const near = await pg.evaluate(() => { const p = pins[0]; return [p.note, Math.round(p.x * 1100), p.motion.elId]; }); assert.deepEqual(near, [note, 300, 'held'], 'the pin is not on the element that moves');
+        await pg.click('#send'); await pg.waitForSelector('#choose.on, #receipt.on'); if (await pg.isVisible('#ch-opts [data-h="manual"]')) await pg.click('#ch-opts [data-h="manual"]'); await pg.waitForSelector('#receipt.on');
+        const dir = path.join(tmp, '.nailr', fs.readdirSync(path.join(tmp, '.nailr')).find(f => /^move\.html-/.test(f))), md = fs.readFileSync(path.join(dir, 'notes.md'), 'utf8');
+        assert.match(md, /- Motion: .*Now: time 700 ms, travel 40 px, curve ease\. Done when: time 390 ms, travel 24 px\./);
+        write(390, 24); const l = pg.waitForEvent('load', { timeout: 30000 }); execFileSync(process.execPath, [pinJs, '--reload', app], { cwd: tmp, env }); await l; await pg.waitForSelector('#paper.in');
+        const word = () => pg.evaluate(() => verdictOf(old[0])); assert.equal(await word(), 'CHECK', 'two still pictures cannot say how it moves');
+        assert.deepEqual(await pg.evaluate(() => { follow(old[0], 'Again'); const m = pins.at(-1).motion; remove(pins.at(-1)); old[0].state = null; return m.now.dur; }), 390, 'a re-pin lost what the pin asked for');
+        await useIt(); await pg.waitForFunction(() => /moves the way you asked/.test(document.querySelector('#status').title), null, { timeout: 8000 });
+        await pinMode(); assert.equal(await word(), 'PASS');
+        return `${rows.length} frames part way, then CHECK, then PASS`;
+      } finally { await pg.context().close().catch(() => {}); }
     });
 
     await check('Reduced motion · no flight, no beams, the card still opens', async () => {

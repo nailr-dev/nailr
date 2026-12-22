@@ -4,7 +4,7 @@
 const fs = require('fs'), path = require('path'), http = require('http'), os = require('os');
 const crypto = require('crypto'), { execFileSync, spawnSync } = require('child_process');
 const { openUrl, readClipboardText, readClipboardPng, boostProcess } = require('./lib/platform');
-const D = require('./lib/diff'), F = require('./lib/format'), C = require('./lib/capture'), S = require('./lib/suggest'), CFG = require('./lib/config'), A = require('./lib/agent'), SH = require('./lib/share'), X = require('./lib/facts'), MK = require('./lib/mark'), P = require('./lib/paths'), R = require('./lib/rules'), K = require('./lib/check'), { decodePng } = require('./lib/png');
+const D = require('./lib/diff'), F = require('./lib/format'), C = require('./lib/capture'), S = require('./lib/suggest'), CFG = require('./lib/config'), A = require('./lib/agent'), SH = require('./lib/share'), X = require('./lib/facts'), MK = require('./lib/mark'), P = require('./lib/paths'), R = require('./lib/rules'), K = require('./lib/check'), M = require('./lib/motion'), { decodePng } = require('./lib/png');
 
 const USAGE = `usage: nailr <what | check | doctor | init | tui | mcp> [--wait] [--stay] [--watch] [--json] [--no-open] [--mobile | --width=390] [--lint] [--live [--fresh-profile]]
   what: a file (html, md, txt, code, csv, json, pdf, docx, rtf, png, jpg, webp, gif, svg),
@@ -347,6 +347,8 @@ const macros = () => {
   let all = [], lastR = null, lastDir = null, ledger = [], last = null, replyWarning = '', unrequested = [], hasOldPages = false, history = [];
   let agentState = { step: '', phase: 'idle', suggest: [], steps: [], files: [] };
   const sseClients = new Set();
+  let moves = { moves: [], skipped: 0 }, tuned = [];   // USE: the moves seen in the live app, and the ones the reviewer tuned into a pin
+  const motionSeen = new Map();                        // last-round pins about a move, by id: how that move played when the reviewer set it off again
   const broadcast = ev => {
     const msg = `data: ${JSON.stringify(ev)}\n\n`;
     for (const c of sseClients) try { c.write(msg); } catch { sseClients.delete(c); }
@@ -371,7 +373,7 @@ const macros = () => {
       cssWas: p.element?.css || null, cssNow: now?.css || null,
       textWas: String(p.anchor?.text ?? '').slice(0, 600), textNow: String(now?.text ?? '').slice(0, 600),
     };
-    return { ...ev, facts: X.facts(ev), claims: X.check(p.changes, { ...ev, textNow: now ? ev.textNow : undefined }), want: p.kind === 'fix' ? X.measure(p.want, { cssNow: now?.css || null }) : [] };
+    return { ...ev, motionNow: motionSeen.get(p.id), facts: X.facts(ev), claims: X.check(p.changes, { ...ev, textNow: now ? ev.textNow : undefined }), want: p.kind === 'fix' ? [...X.measure(p.want, { cssNow: now?.css || null }), ...(p.motion ? M.motionRows(p.motion, motionSeen.get(p.id)) : [])] : [] };
   };
 
   async function loadState(given) {
@@ -481,7 +483,7 @@ const macros = () => {
         };
       });
       return {
-        n, kind: p.kind, note: p.note, want: p.kind === 'fix' ? X.cleanWant(p.want) : [], ref, element: elementOf(p), route, view: F.viewLine(view), extraTargets,
+        n, kind: p.kind, note: p.note, want: p.kind === 'fix' ? X.cleanWant(p.want) : [], motion: p.kind === 'fix' ? M.cleanMotion(p.motion) : null, ref, element: elementOf(p), route, view: F.viewLine(view), extraTargets,
         followUp: old && { label: labelOf(old), note: old.note, reply: old.reply },
         source: lines.length ? `${from === to ? `line ${from}` : `lines ${from} to ${to}`} of ${path.basename(file)}` : '',
         under: boxes, near,
@@ -511,7 +513,7 @@ const macros = () => {
       boxes: D.boxesForRound(pages),
       pins: pins.map((p, i) => ({
         n: i + 1, id: `r${round}-p${i + 1}`, originRound: round, page: p.page, kind: p.kind, status: p.kind === 'keep' ? 'locked' : 'open', note: p.note, auto: p.auto && p.auto === p.note ? true : undefined,
-        ref: blocks[i].ref, from: p.from || null, x: p.x, y: p.y, w: p.w, h: p.h, extra: p.extra?.length ? p.extra : undefined, want: blocks[i].want.length ? blocks[i].want : undefined,
+        ref: blocks[i].ref, from: p.from || null, x: p.x, y: p.y, w: p.w, h: p.h, extra: p.extra?.length ? p.extra : undefined, want: blocks[i].want.length ? blocks[i].want : undefined, motion: blocks[i].motion || undefined,
         pix: pixAt(p.page, D.pinRect(pages[p.page].boxes, p, D.pageAspect(pages[p.page]))), element: blocks[i].element, anchor: D.anchorOf(pages, p),
       })),
       carried,
@@ -523,7 +525,7 @@ const macros = () => {
   }
 
   // Load the next round into the open tab. Used by --reload and when a started agent exits.
-  async function reloadRound() { endAsk('', 'timeout'); await loadState(); saved = false; sentNotes = ''; sent = { pins: new Set(), overall: '' }; broadcast({ type: 'reload', round: rounds().length + 1 }); }
+  async function reloadRound() { endAsk('', 'timeout'); motionSeen.clear(); await loadState(); saved = false; sentNotes = ''; sent = { pins: new Set(), overall: '' }; broadcast({ type: 'reload', round: rounds().length + 1 }); }
   // "Start the agent on Send": run the chosen harness on this round's notes. Only with --stay, only from the allowlist in lib/agent.js.
   // `Start` in the tab (POST /start) runs it once on notes that were already sent, with the switch left as it is.
   let agentChild = null, sentNotes = '';
@@ -605,6 +607,31 @@ const macros = () => {
     return { ...res, saved: rulesNow().saved, path: path.relative(process.cwd(), res.path) };
   }
 
+  // The live app reports a move. When it is one a last-round pin asked for, that pin is measured now: a picture cannot show motion.
+  function onMoves(d) {
+    const lost = d?.fresh ? tuned.length : 0; if (lost) tuned = [];     // another document: the elements they were about went with it
+    moves = { moves: Array.isArray(d?.moves) ? d.moves.slice(0, 12).filter(m => m && Number.isFinite(m.id)) : [], skipped: +d?.skipped || 0 };
+    const hits = [];
+    for (const o of ledger) {
+      const seen = o.kind === 'fix' && o.motion && moves.moves.find(m => M.sameMove(o.motion, m)); if (!seen) continue;
+      const now = { dur: seen.dur, dist: seen.dist, ease: seen.ease }; if (JSON.stringify(motionSeen.get(o.id)) === JSON.stringify(now)) continue;
+      motionSeen.set(o.id, now); const rows = M.motionRows(o.motion, now), miss = rows.find(r => r.ok === false);
+      hits.push({ label: `R${o.originRound}·${o.origN}`, ok: !miss && rows.every(r => r.ok), say: (miss || rows[0]) && `${(miss || rows[0]).prop} ${(miss || rows[0]).seen || 'not measured'}`, goal: miss?.value || '' });
+    }
+    broadcast({ type: 'moves', ...moves, hits, fresh: !!d?.fresh, lost });
+  }
+  // Tuned moves become pins on the page USE just read: each on its element, or where that element was when it was tuned.
+  // A move that already has an unsent pin gets the new numbers, not a second pin.
+  function placeTuned(list) {
+    const d = readJson(draftFile) || { hash, pins: [], overall: '', ghosts: {} }, G = D.geom(pages);
+    const add = list.map(({ at, motion }) => {
+      const i = Math.max(0, G.findLastIndex(g => at.y + at.h / 2 >= g.top)), g = G[i], x = D.clamp(at.x / g.W), y = D.clamp((at.y - g.top) / g.H);
+      const p = { page: i, kind: 'fix', note: M.motionNote(motion), x: r4(x), y: r4(y), w: r4(Math.min(at.w / g.W, 1 - x)), h: r4(Math.min(at.h / g.H, 1 - y)), ref: null, motion };
+      return { ...p, auto: p.note, anchor: D.anchorOf(pages, p) };
+    });
+    fs.mkdirSync(store, { recursive: true }); fs.writeFileSync(draftFile, JSON.stringify({ ...d, pins: [...d.pins.filter(p => !(p.motion && list.some(t => M.sameMove(t.motion, p.motion)))), ...add] }));
+  }
+
   const token = crypto.randomBytes(16).toString('hex');
   let closing, saved = false;
   let use = null, useQ = Promise.resolve(), useBrowser = null;     // the USE page, its input queue, and a browser of its own when there is no pool
@@ -621,7 +648,7 @@ const macros = () => {
     if (req.headers.host !== `127.0.0.1:${port}` || u.searchParams.get('t') !== token) { res.writeHead(403); return res.end('forbidden'); }
     clearTimeout(closing);
     const send = (type, body) => { res.writeHead(200, { 'content-type': type, 'cache-control': 'no-store' }); res.end(body); };
-    const body = then => { const chunks = []; let size = 0; req.on('data', c => { size += c.length; if (size > 120e6) req.destroy(); else chunks.push(c); }); req.on('end', () => { try { then(JSON.parse(Buffer.concat(chunks))); } catch (e) { console.error(e); res.writeHead(500); res.end(e.message); } }); };
+    const body = then => { const chunks = []; let size = 0; req.on('data', c => { size += c.length; if (size > 120e6) req.destroy(); else chunks.push(c); }); req.on('end', () => { const fail = e => { console.error(e); if (!res.headersSent) res.writeHead(500); res.end(e.message); }; try { then(JSON.parse(Buffer.concat(chunks)))?.catch?.(fail); } catch (e) { fail(e); } }); };
     const m = u.pathname.match(/^\/page\/(\d+)$/), oldPg = u.pathname.match(/^\/old-page\/(\d+)$/), old = u.pathname.match(/^\/old\/(\d+)$/), ref = u.pathname.match(/^\/ref\/([^/]+)$/);
     if (u.pathname === '/') return send('text/html; charset=utf-8', fs.readFileSync(path.join(__dirname, 'ui.html')));
     if (u.pathname === '/info') return send('application/json', JSON.stringify(info()));
@@ -744,20 +771,41 @@ const macros = () => {
         if (!canUse || live) { res.writeHead(400); return res.end('USE works with an address or an .html file.'); }
         if (d.on) {
           const h = Math.max(300, Math.min(2400, Math.round(+d.h) || 800));
-          if (use) await use.resize(h);
-          else {
+          // The tab was loaded again while the app ran: the app goes on, and the tab gets the moves it has not heard of.
+          if (use) try { await use.resize(h); await use.play(); } catch { use.close(); use = null; }
+          if (!use) {
+            tuned = []; moves = { moves: [], skipped: 0 };
             const b = browserPool ? await browserPool.get() : (useBrowser ||= await C.launchBrowser());
             use = await C.openUse({ url: isUrl ? target : 'file://' + file, width, height: h, browser: b,
-              onFrame: (data, m) => broadcast({ type: 'frame', d: data, sy: Math.round(m.scrollOffsetY || 0) }) });
+              onFrame: (data, m) => broadcast({ type: 'frame', d: data, sy: Math.round(m.scrollOffsetY || 0) }), onMoves });
           }
-          return send('application/json', JSON.stringify({ on: true, width, height: h }));
+          return send('application/json', JSON.stringify({ on: true, width, height: h, ...moves, tuned: tuned.map(t => t.id) }));
         }
         if (!use) return send('application/json', JSON.stringify({ on: false }));
-        const was = use; use = null;
-        try { await was.stop(); await useQ; await loadState(await was.read({ lint, lintRules: cfg.lintRules })); } finally { was.close(); }
+        const was = use, mine = tuned; use = null;
+        try {
+          await was.stop(); await useQ;
+          const read = await was.read({ lint, lintRules: cfg.lintRules });
+          for (const t of mine) t.at = await was.spot(t.id) || t.at;      // after the read, which scrolls to the top: a fixed element moves with the window
+          await loadState(read);
+          if (mine.length) placeTuned(mine);
+        } catch (e) { use = was; await was.play().catch(() => {}); throw e; }   // the app and the tuned moves stay, so PIN can be pressed again
+        tuned = []; was.close();
         sentNotes = ''; broadcast({ type: 'reload', round: rounds().length + 1, snap: true });
         send('application/json', JSON.stringify({ on: false }));
       } catch (e) { res.writeHead(500); res.end(String(e.message || e).slice(0, 300)); }
+    });
+    // Motion tuning: the pictures of one move, then the pin the reviewer made from it. Both wait for the input sent before them.
+    if (u.pathname === '/use/move' && req.method === 'POST') return body(async d => {
+      const s = use, job = s ? useQ.then(() => s.shoot(+d.id)) : Promise.reject(new Error('The app is not running. Switch to USE first.'));
+      if (s) useQ = job.catch(() => {});
+      try { send('application/json', JSON.stringify(await job)); } catch (e) { res.writeHead(409); res.end(String(e.message || e).slice(0, 300)); }
+    });
+    if (u.pathname === '/use/tune' && req.method === 'POST') return body(async d => {
+      const m = moves.moves.find(x => x.id === +d.id), motion = m && M.cleanMotion({ ...m, was: m, now: d.now }), at = motion && use && await use.spot(m.id);
+      if (!at) { res.writeHead(409); return res.end(!m || !use ? 'That move is no longer in the list.' : motion ? `“${m.name}” is not on the page now. Bring it back in the app, then add the pin.` : 'Nothing is changed yet.'); }
+      tuned = [...tuned.filter(t => t.id !== m.id), { id: m.id, at, motion }];
+      send('application/json', JSON.stringify({ count: tuned.length }));
     });
     if (u.pathname === '/use/input' && req.method === 'POST') return body(d => {
       const s = use, evs = Array.isArray(d) ? d.slice(0, 200) : [];
@@ -810,7 +858,7 @@ const macros = () => {
         const prevHash = hash;
         agentState = { ...agentState, step: `File changed · re-capturing ${path.basename(file)}`, phase: 'checking' };
         broadcast({ type: 'agent', agentState });
-        await loadState();
+        motionSeen.clear(); await loadState();
         if (hash !== prevHash || saved) {
           saved = false; sentNotes = ''; sent = { pins: new Set(), overall: '' };
           broadcast({ type: 'reload', round: rounds().length + 1 });

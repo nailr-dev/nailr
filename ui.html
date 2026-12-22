@@ -203,6 +203,7 @@ textarea { font:inherit; color:inherit; }
 #sw button:first-child { border-radius:2px 0 0 2px; } #sw button + button { border-left:0; border-radius:0 2px 2px 0; }
 #sw button[aria-pressed="true"] { color:var(--ink); box-shadow:inset 0 -2px 0 var(--ink); }
 #sw #sw-use[aria-pressed="true"] { color:var(--cyan); box-shadow:inset 0 -2px 0 var(--cyan); }
+#sw #sw-mt { display:inline-flex; gap:8px; margin-left:8px; border-left:1px solid var(--hair); border-radius:2px; color:var(--ink); } #sw #sw-mt[hidden] { display:none; } #sw-mt b { font-weight:600; color:var(--cyan); }
 #sw[aria-busy="true"] button { cursor:progress; }
 #use { position:relative; width:calc(var(--pw, 760px) * var(--zoom, 1)); max-width:100%; min-height:200px; margin:0 auto; background:var(--paper); outline:0; box-shadow:0 0 0 1px var(--cyan), 0 0 12px color-mix(in srgb, var(--cyan) 35%, transparent); }
 #use img { display:block; width:100%; user-select:none; -webkit-user-drag:none; }
@@ -566,6 +567,37 @@ body.rq-on .pin-reply { display:none; }        /* the review queue shows the rep
   #rq .card { padding:16px; } #rq .wipe, #rq .cap { width:100%; }
 }
 
+/* Motion tuning: one move of the live app, played side by side. Same frame as the review view. A lane holds two pictures,
+   the page without the element and the element alone, so the browser plays the real keyframes at full frame rate. */
+#mt { position:absolute; z-index:11; inset:var(--bar) 0 0 0; display:grid; grid-template-columns:280px minmax(0, 1fr); background:var(--desk); color:var(--ink); outline:0; opacity:0; transition:opacity 200ms var(--ease); }
+#mt[hidden] { display:none; } #mt.on { opacity:1; transition-duration:300ms; }
+#mt-side.pn { border-radius:0; box-shadow:inset -1px 0 0 var(--hair); } #mt-side .pn-h > .act { margin-left:0; }
+#mt .sec + .rw { border-top:0; } #mt .rw { cursor:pointer; --c:var(--cyan); }
+#mt .rw .note { grid-column:1 / 3; min-width:0; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } #mt .rw .t-mono { grid-column:1 / -1; color:var(--ink-3); }
+#mt-more { margin:0; padding:12px 16px; border-top:1px solid var(--hair); color:var(--ink-3); } #mt-more:empty { display:none; }
+#mt-main { overflow:auto; scrollbar-width:none; }
+#mt .card { display:grid; gap:24px; align-content:start; width:100%; max-width:1168px; margin:0 auto; padding:24px; }
+#mt .top { display:flex; flex-wrap:wrap; align-items:center; gap:8px; } #mt .top .t-review { min-width:0; overflow-wrap:anywhere; } #mt .top .t-mono { flex-basis:100%; color:var(--ink-3); }
+#mt-lanes { display:grid; gap:24px 16px; justify-content:start; align-items:start; }
+#mt .lane { display:block; min-width:0; padding:0; border:0; background:none; color:inherit; text-align:left; cursor:pointer; }
+#mt .crop { position:relative; display:block; box-shadow:0 0 0 1px var(--line); } #mt .see { position:absolute; inset:0; display:block; overflow:hidden; } #mt .scene { position:absolute; left:0; top:0; display:block; transform-origin:0 0; }
+#mt .scene img { position:absolute; display:block; max-width:none; user-select:none; -webkit-user-drag:none; } #mt .mv { position:absolute; display:block; }
+#mt .lane .fr { inset:0; opacity:0; } #mt .lane[aria-pressed="true"] .fr { opacity:1; }
+#mt .track { display:block; height:2px; margin-top:12px; background:var(--hair); } #mt .track .beam { transform-origin:0 50%; }
+#mt .lane .nm { display:block; margin-top:12px; font:600 12.5px/1.25 var(--sans); color:var(--ink-2); transition:color 200ms var(--ease); } #mt .lane[aria-pressed="true"] .nm, #mt .lane:hover .nm { color:var(--ink); }
+#mt .lane .t-mono { display:block; margin-top:6px; color:var(--ink-3); }
+#mt .bar { display:flex; flex-wrap:wrap; align-items:center; gap:16px 24px; } #mt .nums { display:flex; flex-wrap:wrap; gap:12px 24px; margin-left:auto; }
+#mt .nums label { display:inline-flex; align-items:center; gap:8px; font-size:12.5px; color:var(--ink-3); } #mt .nums .in { width:88px; text-align:right; font:600 10.5px/1 var(--mono); cursor:ew-resize; touch-action:none; } #mt .nums .in:focus { cursor:text; }
+#mt .gets { display:flex; align-items:baseline; gap:24px; padding-top:16px; border-top:1px solid var(--hair); } #mt .gets p { flex:1; min-width:0; margin:0; color:var(--ink); } #mt .gets p.none { color:var(--ink-3); }
+#mt .act:disabled { opacity:.38; cursor:default; color:inherit; } #mt .act[aria-pressed="true"] { color:var(--cyan); }
+#mt .card > p { margin:0; color:var(--ink-2); }
+@media (max-width:600px) {
+  #mt { grid-template-columns:minmax(0, 1fr); grid-template-rows:auto minmax(0, 1fr); }
+  #mt-side.pn { box-shadow:inset 0 -1px 0 var(--hair); } #mt-side .sec, #mt-more { display:none; } #mt-side .pn-h { padding:12px 16px; }
+  #mt-list.pn-b { display:flex; gap:4px; overflow-x:auto; padding:8px; } #mt .rw { flex:none; display:flex; align-items:center; gap:8px; width:auto; max-width:260px; padding:8px 12px; border-top:0; } #mt .rw .t-mono { display:none; }
+  #mt .card { padding:16px; } #mt .act { white-space:nowrap; } #mt .act kbd { display:none; } #mt .bar .acts { flex-wrap:wrap; gap:16px 24px; } #mt .nums { margin-left:0; } #mt .gets { flex-direction:column; align-items:stretch; gap:16px; }
+}
+
 /* Undo delete toast */
 #toast { position:absolute; z-index:10; left:50%; bottom:18px; display:inline-flex; align-items:center; gap:8px; padding:6px 8px 6px 12px; border-radius:6px; background:var(--glass); backdrop-filter:blur(18px) saturate(150%); -webkit-backdrop-filter:blur(18px) saturate(150%); color:var(--ink); font:500 12.5px/1 var(--sans); box-shadow:0 0 0 1px var(--hair), var(--shadow-pop); opacity:0; pointer-events:none; transform:translate(-50%, 10px) scale(.97); transition:opacity var(--t-fast) var(--ease), transform var(--t-fast) var(--ease); }
 #toast.on { opacity:1; pointer-events:auto; transform:translate(-50%, 0) scale(1); transition:opacity var(--t-in) var(--ease), transform var(--t-in) var(--ease); }
@@ -903,7 +935,7 @@ body.rq-on .pin-reply { display:none; }        /* the review queue shows the rep
     <div id="top-rail" aria-hidden="true"><i class="seg"></i><i class="seg"></i><i class="seg"></i><i class="seg"></i></div>
   </header>
 
-  <main id="canvas"><div id="stage"><div id="sw" role="group" aria-label="Mode" hidden><button type="button" id="sw-pin" aria-pressed="true" title="Pin notes on a picture of the page (P)">PIN</button><button type="button" id="sw-use" aria-pressed="false" title="Use the live app: click, type, scroll (U)">USE</button></div><div id="use" tabindex="0" aria-label="The app, live. Clicks and keys go to it." hidden><img id="use-img" alt="" draggable="false"></div><div id="paper"></div></div></main>
+  <main id="canvas"><div id="stage"><div id="sw" role="group" aria-label="Mode" hidden><button type="button" id="sw-pin" aria-pressed="true" title="Pin notes on a picture of the page (P)">PIN</button><button type="button" id="sw-use" aria-pressed="false" title="Use the live app: click, type, scroll (U)">USE</button><button type="button" id="sw-mt" title="Tune a move you just saw in the app" hidden>MOTION<b></b></button></div><div id="use" tabindex="0" aria-label="The app, live. Clicks and keys go to it." hidden><img id="use-img" alt="" draggable="false"></div><div id="paper"></div></div></main>
   <div id="blink-hud" aria-live="polite"><i class="dot"></i><span id="blink-lab">Round 1</span><kbd>Space</kbd></div>
   <div id="toast" role="status" aria-live="polite" hidden><span id="toast-msg">Note deleted</span><button class="btn pri" id="toast-undo" type="button">Undo</button><kbd id="toast-key">⌘Z</kbd></div>
 
@@ -1001,6 +1033,14 @@ body.rq-on .pin-reply { display:none; }        /* the review queue shows the rep
       <div class="pn-f" id="rq-foot"><button class="act go" id="rq-all" type="button" title="Accept every result measured as passed (Shift+A)"><span></span><kbd>⇧A</kbd></button></div>
     </aside>
     <div id="rq-main"></div>
+  </section>
+  <section id="mt" class="lang" role="dialog" aria-label="Tune a move" tabindex="-1" hidden>
+    <aside id="mt-side" class="pn">
+      <div class="pn-h"><button class="act dim" id="mt-back" type="button">‹ Back to the app<kbd>Esc</kbd></button></div>
+      <div class="pn-b" id="mt-list" role="listbox" aria-label="Moves you saw in the app"></div>
+      <p class="t-body" id="mt-more"></p>
+    </aside>
+    <div id="mt-main"></div>
   </section>
   <div id="scrim" hidden></div>
 
@@ -1813,11 +1853,12 @@ function acceptAll() {
 }
 
 // The one-word result on an earlier-round badge. It reports what was measured: a reply, changed pixels or text, a held or broken Keep.
-const verdictOf = o => o.state === 'ok' ? 'OK' : o.keepBroken ? 'BROKEN' : o.kind === 'keep' ? (o.visualChanged === false ? 'HELD' : 'CHECK') : o.kind === 'ask' ? (o.reply ? 'ANSWERED' : 'NO REPLY') : wanted(o) || (o.unchanged === false || o.visualChanged ? 'FIXED' : 'UNCHANGED');
+const verdictOf = o => o.state === 'ok' ? 'OK' : o.keepBroken ? 'BROKEN' : o.kind === 'keep' ? (o.visualChanged === false ? 'HELD' : 'CHECK') : o.kind === 'ask' ? (o.reply ? 'ANSWERED' : 'NO REPLY') : wanted(o) || (o.motion ? 'CHECK' : o.unchanged === false || o.visualChanged ? 'FIXED' : 'UNCHANGED');
 const LINES = `<i class="ln t"></i><i class="ln r"></i><i class="ln b"></i><i class="ln l"></i>`;
 function proofOf(o) {
   if (o.keepBroken) return ['alarm', 'Keep broken: this area changed since you pinned it.'];
   if (o.kind === 'keep') return o.visualChanged === false ? ['good', 'Holding: this area looks the same as when you pinned it.'] : ['', 'The picture here could not be compared. Check it by eye.'];
+  if (o.motion && o.kind === 'fix') return wanted(o) === 'PASS' ? ['good', 'You set it off again, and it moves the way you asked.'] : wanted(o) ? ['', 'You set it off again, and it does not move the way you asked yet.'] : ['', 'A picture cannot show motion. Switch to USE and set it off: Nailr measures it.'];
   if (o.unchanged === false) return ['', 'The text here has changed.'];
   if (o.unchanged && o.kind === 'fix') return ['', o.visualChanged ? 'The text is the same, but the styling changed.' : 'The text here is the same as before.'];
   return null;
@@ -2008,7 +2049,7 @@ function accept(o) {
 }
 function follow(o, note = '') {
   o.state = 're';
-  const f = { page:o.page, kind:'fix', note, ...(o.on || { x:o.x, y:o.y, w:o.w, h:o.h }), from:o.n, ref:null };
+  const f = { page:o.page, kind:'fix', note, ...(o.on || { x:o.x, y:o.y, w:o.w, h:o.h }), from:o.n, ref:null, motion:o.motion && { ...o.motion, was:o.ev?.motionNow || o.motion.was } };
   Object.defineProperty(f, 'fresh', { value:true, writable:true });
   pins.push(f); changed(); select(f, true);
 }
@@ -2032,11 +2073,11 @@ function wireComposer(isPin) {
   if (rb) { rb.hidden = !p?.ref; if (p?.ref) $('#refimg').src = src('/ref/' + p.ref); }
   const fit = () => { ta.style.height = ''; if (ta.scrollHeight > ta.clientHeight) ta.style.height = ta.scrollHeight + 'px'; placePop(true); };
   // What the next round will measure, said back before Send. Only a Fix note sets targets.
-  const showWant = () => { const w = $('#want'); if (!w) return; const list = p?.kind === 'fix' ? wantOf(p.note) : []; w.hidden = !list.length; w.innerHTML = list.map(x => `<span>Done when:<b>${esc(wantSay(x))}</b></span>`).join(''); };
+  const showWant = () => { const w = $('#want'); if (!w) return; const list = p?.kind === 'fix' ? wantOf(p.note) : []; const mo = p?.kind === 'fix' && p.motion ? mtAsks(p.motion) : []; w.hidden = !list.length && !mo.length; w.innerHTML = [...list.map(wantSay), ...mo].map(x => `<span>Done when:<b>${esc(x)}</b></span>`).join(''); };
   showWant(); fit();
   ta.oninput = e => {
     if (p) {
-      p.note = e.target.value; p.fresh = false;
+      p.note = e.target.value; p.fresh = false; if (p.motion) p.motion = mtRead(p.motion, p.note);
       p.marker?.setAttribute('aria-label', `Note ${pins.indexOf(p) + 1}, ${WHAT[p.kind]}: ${p.note}`);
       const r = $('#p-foot [data-act="rule"]'); if (r && !/Saved|DESIGN/.test(r.textContent)) r.disabled = !p.note.trim();
     } else {
@@ -2095,7 +2136,7 @@ addEventListener('paste', e => {
 });
 
 let timer;
-const plain = () => pins.map(({ page, kind, note, auto, x, y, w, h, on, from, ref, extra }) => { const want = kind === 'fix' ? wantOf(note) : []; return { page, kind, note, auto: auto === note ? auto : undefined, x, y, w, h, on, from, ref: ref || null, extra: extra?.length ? extra : undefined, want: want.length ? want : undefined }; });
+const plain = () => pins.map(({ page, kind, note, auto, x, y, w, h, on, from, ref, extra, motion }) => { const want = kind === 'fix' ? wantOf(note) : []; return { page, kind, note, auto: auto === note ? auto : undefined, x, y, w, h, on, from, ref: ref || null, extra: extra?.length ? extra : undefined, want: want.length ? want : undefined, motion: kind === 'fix' && motion ? motion : undefined }; });
 const ghosts = () => Object.fromEntries(old.filter(o => o.state).map(o => [o.n, o.state]));
 let draftDue = false;   // a change waits in the 300ms timer; pagehide sends it so a reload right after an edit keeps it
 function changed() {
@@ -2192,7 +2233,7 @@ function link() {
   }
   const conn = demo ? 'Demo · Click anywhere to pin' : down ? 'Disconnected' : sent ? 'Saved · Paste path into your agent' : waiting ? 'Agent waiting · Click anywhere to pin' : 'Click or drag to pin';
   if (landMsg && !first) { say(stLine(s, ''), landMsg, landMsg); s.title = ''; return; }
-  const text = using && !first?.alarm ? 'Using the app. Switch to PIN to capture this state.' : first ? first.text : conn;
+  const text = using && !first?.alarm ? mtStatus() : first ? first.text : conn;
   say(stLine(s, down || first?.alarm ? 'alarm' : ''), text, dots(text)); s.title = text;
 }
 
@@ -2200,20 +2241,20 @@ function link() {
 // paste go back to it in order. Switching to PIN saves the unsent notes first, then the server reads that exact state as
 // this round's page and the tab reloads; the notes move with their elements.
 let useBusy = false, useOut = [], useSending = false;
-function swShow() { $('#sw-pin').setAttribute('aria-pressed', String(!using)); $('#sw-use').setAttribute('aria-pressed', String(using)); $('#sw').setAttribute('aria-busy', String(useBusy)); }
+function swShow() { $('#sw-pin').setAttribute('aria-pressed', String(!using)); $('#sw-use').setAttribute('aria-pressed', String(using)); $('#sw').setAttribute('aria-busy', String(useBusy)); $('#sw-mt').hidden = !using || !mtMoves.length; $('#sw-mt b').textContent = two(mtMoves.length); }
 async function setUse(on) {
   if (on === using || useBusy || demo || !info.canUse) return;
-  useBusy = true; swShow();
+  useBusy = true; toggleMt(false); if (on) { mtMoves = []; mtHit = ''; mtTuned.clear(); mtSkipped = 0; } swShow();
   try {
     if (on) {
       if (mode) closePop(false);
-      const r = $('#paper').getBoundingClientRect(), w = r.width || 760, h = Math.round(Math.max(300, ($('#canvas').clientHeight - 60) * (info.width || 1100) / w));
+      const box = $('#paper').getBoundingClientRect(), w = box.width || 760, h = Math.round(Math.max(300, ($('#canvas').clientHeight - 60) * (info.width || 1100) / w));
       $('#use').style.aspectRatio = `${info.width || 1100} / ${h}`;
-      await call('/use', { on:true, h });
+      const r = await call('/use', { on:true, h }); mtMoves = r.moves || []; mtSkipped = r.skipped || 0; (r.tuned || []).forEach(id => mtTuned.add(id));   // the app may have been running already
       using = true; document.body.classList.add('using'); $('#use').hidden = false; $('#use').focus(); $('#canvas').scrollTop = 0;
     } else {
       clearTimeout(timer); await call('/draft', { pins:plain(), overall, ghosts:ghosts() });
-      notice('Reading the app as it is now…');
+      notice('Reading the app as it is now…'); if (mtTuned.size) try { sessionStorage.setItem('pq.tuned', mtTuned.size); } catch {}
       await call('/use', { on:false });                                   // the server sends a reload when the new page is ready
     }
   } catch (e) { notice(e.message || 'The app did not start.', true); }
@@ -2236,6 +2277,190 @@ $('#sw-use').onclick = () => setUse(true);
   box.addEventListener('keydown', e => { if (!using) return; e.stopPropagation(); if (isPaste(e)) return; e.preventDefault(); put({ t:'kd', k:e.key }); });
   box.addEventListener('keyup', e => { if (!using) return; e.stopPropagation(); if (isPaste(e)) return; e.preventDefault(); put({ t:'ku', k:e.key }); });
   box.addEventListener('paste', e => { if (!using) return; e.preventDefault(); const s = e.clipboardData?.getData('text/plain'); if (s) put({ t:'text', s }); });
+}
+
+// Motion tuning. In USE the server names each move it sees in the app (lib/motion.js). The MOTION button opens this view:
+// the move as it is, beside versions that each change one thing. The reviewer picks one, asks for more like it, or types
+// the numbers, and the choice becomes a Fix pin with the exact values. Nothing plays until the reviewer asks.
+let mtMoves = [], mtSkipped = 0, mtOpen = false, mtCur = null, mtPics = null, mtLanes = [], mtSel = 0, mtLast = '', mtSlow = false, mtHit = '', mtLive = [], mtBack = 0, mtTicket = 0;
+const MT_HINT = 'Press Play, then click the one that feels best. Your choice appears here as the note the agent gets.';
+const mtTuned = new Set(), MT_SOFT = 'cubic-bezier(0.16, 1, 0.3, 1)';
+const mtStatus = () => mtHit || (mtTuned.size ? `${mtTuned.size} motion ${mtTuned.size === 1 ? 'pin is' : 'pins are'} ready. Switch to PIN to see ${mtTuned.size === 1 ? 'it' : 'them'} on the page.`
+  : mtMoves.length ? 'Using the app. Press MOTION to tune a move you saw.' : 'Using the app. Switch to PIN to capture this state.');
+const mtWas = m => ({ dur:m.dur, dist:m.dist, ease:m.ease }), mtSame = (a, b) => a.dur === b.dur && a.dist === b.dist && a.ease === b.ease;
+const mtFacts = (m, v) => `${v.dur} ms${m.dist ? `, ${v.dist} px` : ''}`;
+// The note the agent gets (`motionNote` in lib/motion.js writes the same words).
+function mtNote(m, v) {
+  const out = [];
+  if (v.dur !== m.dur) out.push(`Take ${v.dur} ms${m.wait ? ' in all, the delay included' : ''}, not ${m.dur} ms.`);
+  if (m.dist && v.dist !== m.dist) out.push(`Travel ${v.dist} px, not ${m.dist} px.`);
+  if (v.ease !== m.ease) out.push(`Use ${v.ease}, not ${m.ease || 'mixed'}.`);
+  return out.join(' ');
+}
+const mtAsks = ({ was:a, now:b }) => [b.dur !== a.dur && `time ${b.dur} ms`, a.dist && b.dist !== a.dist && `travel ${b.dist} px`, b.ease !== a.ease && `curve ${b.ease}`].filter(Boolean);
+// The numbers in the note are the reviewer's last word: a changed one changes the target too.
+function mtRead(m, note) {
+  const n = (re, k) => { const x = re.exec(note); return x ? { [k]:+x[1] } : {}; };
+  return { ...m, now:{ ...m.now, ...n(/\btake (\d{2,5}) ?ms\b/i, 'dur'), ...(m.was.dist ? n(/\btravel (\d{1,4}) ?px\b/i, 'dist') : {}) } };
+}
+const mtTen = n => Math.max(60, Math.round(n / 10) * 10);
+const MT_OFFER = {
+  faster:v => ['Faster', { ...v, dur:mtTen(v.dur * .55) }], slower:v => ['A little slower', { ...v, dur:mtTen(v.dur * 1.25) }],
+  softer:(v, m) => m.bend && ['Softer landing', { ...v, ease:MT_SOFT }],
+  shorter:v => v.dist >= 8 && ['Shorter travel', { ...v, dist:Math.round(v.dist * .4) }], longer:v => v.dist >= 4 && ['A little further', { ...v, dist:Math.round(v.dist * 1.5) }],
+};
+const MT_NEXT = { faster:['softer', 'slower'], slower:['shorter', 'softer'], softer:['shorter', 'faster'], shorter:['softer', 'faster'], longer:['faster', 'softer'] };
+function mtDeal(v) {            // Before, the pick so far, then versions that each change one more thing
+  const m = mtCur, was = mtWas(m), base = v || was, first = mtSame(base, was);
+  const names = [...(MT_NEXT[mtLast] || (m.dur <= 200 ? ['slower', 'softer', 'shorter'] : ['faster', 'softer', 'shorter'])), 'shorter', 'faster', 'slower', 'longer'];
+  const more = [...new Set(names)].map(k => { const o = MT_OFFER[k](base, m); return o && !mtSame(o[1], base) && !mtSame(o[1], was) && { k, name:o[0], v:o[1] }; }).filter(Boolean);
+  mtLanes = [{ k:'', name:'Before', v:was }, ...(first ? [] : [{ k:mtLast, name:'Your pick', v:base }]), ...more].slice(0, 4);
+  mtSel = first ? 0 : 1;
+}
+// The page's own keyframes, with the time stretched, the travel scaled and the curve swapped.
+function mtFrames(a, m, v) {
+  const f = m.dist ? v.dist / m.dist : 1, k = v.dur / m.dur, bend = v.ease !== m.ease;
+  const frames = a.frames.map(({ offset, easing, by, ...props }) => {
+    const [x, y] = (by || [0, 0]).map(n => +(n * (f - 1)).toFixed(2));
+    if (props.transform) props.transform = `translate(${x}px, ${y}px)${props.transform === 'none' ? '' : ' ' + props.transform}`;
+    else if (props.translate && f !== 1) { const [tx, ty = '0px'] = (props.translate === 'none' ? '0px' : props.translate).split(' '); props.translate = `calc(${tx} + ${x}px) calc(${ty} + ${y}px)`; }
+    return { offset, easing:bend ? v.ease : easing, ...props };
+  });
+  return [frames, { duration:a.duration * k, delay:a.delay * k, easing:bend ? 'linear' : a.easing, direction:a.direction, fill:'both' }];
+}
+function mtStop() { mtLive.forEach(a => a.cancel()); mtLive = []; clearTimeout(mtBack); }
+function mtRun(play) {          // play = false: every lane at rest, where the element can be seen
+  mtStop(); if (!mtPics) return;
+  const max = Math.max(...mtLanes.map(l => l.v.dur)), rate = mtSlow ? .2 : 1;
+  document.querySelectorAll('#mt-lanes .lane').forEach((el, i) => {
+    const v = mtLanes[i].v, mv = el.querySelector('.mv'), end = v.dur / max;
+    for (const a of mtPics.anims) {
+      const x = mv.animate(...mtFrames(a, mtCur, v)); mtLive.push(x);
+      if (play) x.playbackRate = rate; else if (mtCur.what === 'leaving') { x.pause(); x.currentTime = 0; } else x.finish();
+    }
+    const bar = el.querySelector('.beam'), b = bar.animate([{ transform:'scaleX(0)' }, { transform:`scaleX(${end})` }], { duration:v.dur, fill:'both' }); mtLive.push(b);
+    if (play) b.playbackRate = rate; else b.finish();
+  });
+  if (play && mtCur.what === 'leaving') mtBack = setTimeout(() => mtRun(false), max / rate + 600);   // what left comes back, so it can be played again
+}
+// How many lanes go in a row: the count that shows the element largest, never larger than it is.
+function mtFit() {
+  const L = $('#mt-lanes'); if (!L || !mtPics) return;
+  const { w, h } = mtPics, W = L.clientWidth, H = Math.max(240, $('#mt-main').clientHeight - 300), n = mtLanes.length;
+  let best = [1, 0];
+  for (const c of [4, 2, 1]) { const rows = Math.ceil(n / c), k = Math.min(1, (W - 16 * (c - 1)) / c / w, ((H - 24 * (rows - 1)) / rows - 48) / h); if (k > best[1] + .01) best = [c, k]; }
+  const [c, fit] = best, cell = Math.floor((W - 16 * (c - 1)) / c), k = Math.max(fit, Math.min(1, cell / w, 96 / w)), wide = Math.min(cell, Math.max(152, Math.round(w * k)));
+  L.style.gridTemplateColumns = `repeat(${c}, ${wide}px)`;
+  L.querySelectorAll('.crop').forEach(e => { e.style.width = w * k + 'px'; e.style.height = h * k + 'px'; e.querySelector('.scene').style.transform = `scale(${k})`; });
+}
+const mtShown = m => (m.n > 1 ? `${m.name} and ${m.n - 1} more` : m.name);
+function mtDraw(fresh) {
+  const L = $('#mt-list'), M = $('#mt-main'), m = mtCur, a = document.activeElement, was = a?.closest?.('#mt-list, #mt-main') && (a.dataset.id ? `.rw[data-id="${a.dataset.id}"]` : a.dataset.mt ? `[data-mt="${a.dataset.mt}"]` : '');
+  mtPaint(L, M, m, fresh);
+  if (was !== undefined && was !== null && was !== false && a !== document.activeElement) { const b = was && $('#mt ' + was); (b && !b.disabled ? b : $('#mt')).focus({ preventScroll:true }); }   // a redraw does not lose the reviewer's place
+}
+function mtPaint(L, M, m, fresh) {
+  L.innerHTML = `<div class="sec">Moves you saw</div>` + mtMoves.map(x => `<div class="rw${x.id === m?.id ? ' cur' : ''}" role="option" tabindex="0" aria-selected="${x.id === m?.id}" data-id="${+x.id}"><span class="note t-body">${esc(mtShown(x))}</span><span class="tag${mtTuned.has(x.id) ? ' ok' : ''}">${mtTuned.has(x.id) ? 'ADDED' : esc(x.what.toUpperCase())}</span><span class="t-mono">${esc(mtFacts(x, x))}</span></div>`).join('');
+  $('#mt-more').textContent = mtSkipped ? `${mtSkipped === 1 ? 'One other move changes' : `${mtSkipped} other moves change`} a size or a place in the layout. Nailr cannot replay ${mtSkipped === 1 ? 'that yet: pin it' : 'those yet: pin them'} with a note.` : '';
+  if (!m) { M.innerHTML = '<div class="card"><p class="t-body">Nothing has moved yet. Go back to the app and set something off.</p></div>'; return; }
+  const p = mtPics, head = `<div class="top"><h2 class="t-review">${esc(mtShown(m))}</h2><span class="tag">${esc(m.what.toUpperCase())}</span><span class="t-mono">${esc(m.how)}<i class="sep"></i>${esc(m.props.join(', '))}<i class="sep"></i>${esc(m.ease || 'mixed curves')}</span></div>`;
+  if (!p) { M.innerHTML = `<div class="card">${head}<p class="t-body" id="mt-wait">Taking its picture…</p></div>`; return; }
+  const v = mtLanes[mtSel].v, note = mtNote(m, v);
+  const px = b => `left:${b.x}px;top:${b.y}px;width:${b.w}px;height:${b.h}px`;
+  M.innerHTML = `<div class="card">${head}<div id="mt-lanes" role="group" aria-label="Versions of this move">${mtLanes.map((l, i) => `<button type="button" class="lane" data-i="${i}" aria-pressed="${i === mtSel}">
+      <span class="crop"><span class="see"><span class="scene" style="width:${p.w}px;height:${p.h}px"><img alt="" src="${p.back}" draggable="false" style="left:0;top:0;width:${p.w}px;height:${p.h}px"><span class="mv" style="${px(p.box)};transform-origin:${esc(p.origin)}"><img alt="" src="${p.el}" draggable="false" style="${px(p.pic)}"></span></span></span><span class="fr"></span></span>
+      <span class="track"><i class="beam"></i></span><span class="nm">${l.name}</span><span class="t-mono">${mtFacts(m, l.v)}</span></button>`).join('')}</div>
+    <div class="bar"><span class="acts"><button class="act" type="button" data-mt="play">Play<kbd>Space</kbd></button><button class="act dim" type="button" data-mt="slow" aria-pressed="${mtSlow}">Slow motion<kbd>S</kbd></button><button class="act" type="button" data-mt="more" ${mtSel ? '' : 'disabled'}>More like this one<kbd>M</kbd></button><button class="act dim" type="button" data-mt="over" ${mtSel || mtLanes[1]?.name === 'Your pick' ? '' : 'disabled'}>Start again<kbd>0</kbd></button></span>
+      <span class="nums"><label>Takes<input class="in" data-k="dur" value="${v.dur} ms" inputmode="numeric" autocomplete="off" spellcheck="false" title="Drag left or right, or click to type"></label>${m.dist ? `<label>Travels<input class="in" data-k="dist" value="${v.dist} px" inputmode="numeric" autocomplete="off" spellcheck="false" title="Drag left or right, or click to type"></label>` : ''}</span></div>
+    <div class="gets"><p class="t-body${note ? '' : ' none'}" id="mt-note">${note ? esc(note) : MT_HINT}</p><button class="act fix" type="button" data-mt="add" ${note ? '' : 'disabled'}>${mtTuned.has(m.id) ? 'Change the pin' : 'Add pin'}<kbd>↵</kbd></button></div></div>`;
+  mtFit(); mtRun(false);
+  if (!M._rail) M._rail = Lang.rail(M);
+  if (fresh) Lang.stagger($('#mt-lanes'));
+}
+async function mtOpenMove(id) {
+  const m = mtMoves.find(x => x.id === id); if (!m) return;
+  const mine = ++mtTicket; mtStop(); mtCur = m; mtPics = null; mtLast = ''; mtDraw();
+  try {
+    const p = await call('/use/move', { id });
+    if (mine !== mtTicket || !mtOpen) return;                              // another move was opened while this one was photographed
+    mtPics = p; mtDeal(); mtDraw(true);
+  } catch (e) { if (mine === mtTicket && $('#mt-wait')) $('#mt-wait').textContent = e.message || 'The picture could not be taken.'; }
+}
+function toggleMt(on = !mtOpen) {
+  if (on === mtOpen || (on && !using)) return;
+  mtOpen = on; const el = $('#mt'); $('#stage').inert = on;                  // the app is under this view: no key may reach it
+  if (on) {
+    if (mode) closePop(true); if (histOpen) toggleHist(false);
+    el.hidden = false; requestAnimationFrame(() => el.classList.add('on')); el.focus({ preventScroll:true });
+    const L = $('#mt-list'); mtCur = mtPics = null; mtDraw(); if (!L._rail) L._rail = Lang.rail(L); Lang.pass($('#mt-side')); Lang.stagger(L);
+    if (mtMoves[0]) mtOpenMove(mtMoves[0].id);
+  } else {
+    mtTicket++; mtStop(); el.classList.remove('on'); setTimeout(() => { if (!mtOpen) { el.hidden = true; $('#mt-main').innerHTML = ''; } }, still.matches ? 0 : 200);
+    if (using) $('#use').focus({ preventScroll:true });
+  }
+}
+// The pick or a number changed: the words, the numbers and the buttons follow, and nothing is replaced under the pointer.
+function mtSync(typing) {
+  const v = mtLanes[mtSel].v, note = mtNote(mtCur, v), P = $('#mt-note');
+  document.querySelectorAll('#mt-lanes .lane').forEach((el, i) => { el.setAttribute('aria-pressed', i === mtSel); el.querySelector('.nm').textContent = mtLanes[i].name; el.querySelector('.t-mono').textContent = mtFacts(mtCur, mtLanes[i].v); });
+  document.querySelectorAll('#mt .nums .in').forEach(i => { if (i !== typing) i.value = v[i.dataset.k] + (i.dataset.k === 'dur' ? ' ms' : ' px'); });
+  P.textContent = note || MT_HINT; P.classList.toggle('none', !note);
+  $('[data-mt="add"]').disabled = !note; $('[data-mt="more"]').disabled = !mtSel; $('[data-mt="over"]').disabled = !mtSel && mtLanes[1]?.name !== 'Your pick';
+  mtRun(false);
+}
+function mtPick(i) { if (!mtLanes[i] || !mtPics) return; mtSel = i; mtLast = mtLanes[i].k; mtSync(); }
+// A typed or dragged number is the reviewer's own version: it takes the lane they are on, never Before.
+function mtSet(o) {
+  const v = { ...mtLanes[mtSel].v, ...o }; if (mtSame(v, mtLanes[mtSel].v)) return false;
+  mtSel = mtSel || 1; mtLast = ''; mtLanes[mtSel] = { k:'', name:'Your pick', v }; return true;
+}
+async function mtAdd() {
+  const m = mtCur, v = mtLanes[mtSel]?.v; if (!m || !mtPics || !mtNote(m, v)) return;
+  try { await call('/use/tune', { id:m.id, now:v }); mtTuned.add(m.id); mtHit = ''; toggleMt(false); link(); }
+  catch (e) { $('#mt-note').textContent = e.message || 'The pin was not added.'; }
+}
+const mtDo = { play:() => mtRun(true), slow:() => { mtSlow = !mtSlow; $('[data-mt="slow"]')?.setAttribute('aria-pressed', mtSlow); mtRun(true); }, add:mtAdd,
+  more:() => { if (!mtSel) return; mtDeal(mtLanes[mtSel].v); mtDraw(true); mtRun(true); }, over:() => { mtLast = ''; mtDeal(); mtDraw(true); } };
+$('#sw-mt').onclick = () => toggleMt(true);
+$('#mt-back').onclick = () => toggleMt(false);
+$('#mt-list').onclick = e => { const b = e.target.closest('.rw'); if (b) mtOpenMove(+b.dataset.id); };
+$('#mt-main').onclick = e => { const l = e.target.closest('.lane'), b = e.target.closest('[data-mt]'); if (l) mtPick(+l.dataset.i); else if (b && !b.disabled) mtDo[b.dataset.mt](); };
+{
+  // The number boxes work like the zoom field: drag to scrub, click to type, arrows to step.
+  const M = $('#mt-main'), LIM = { dur:[60, 10000, 10, ' ms'], dist:[0, 4000, 1, ' px'] }; let sc = null;
+  const put = (k, n) => { const [a, z] = LIM[k]; return mtSet({ [k]:Math.max(a, Math.min(z, Math.round(n))) }); };
+  const commit = i => { const n = parseFloat(i.value), k = i.dataset.k; if ((Number.isFinite(n) && put(k, n)) || i._typed) { i._typed = false; mtSync(); mtRun(true); } else i.value = mtLanes[mtSel].v[k] + LIM[k][3]; };
+  M.addEventListener('pointerdown', e => { const i = e.target.closest('.nums .in'); if (!i || e.button || document.activeElement === i) return; e.preventDefault(); sc = { i, k:i.dataset.k, x:e.clientX, v:mtLanes[mtSel].v[i.dataset.k], moved:false }; i.setPointerCapture(e.pointerId); });
+  M.addEventListener('pointermove', e => { if (!sc) return; const dx = e.clientX - sc.x; if (!sc.moved && Math.abs(dx) < 3) return; sc.moved = true; const [a, z, st, u] = LIM[sc.k]; sc.n = Math.max(a, Math.min(z, sc.v + Math.round(dx / 2) * st)); sc.i.value = sc.n + u; });
+  M.addEventListener('pointerup', () => { if (!sc) return; const { i, moved } = sc; sc = null; if (moved) commit(i); else { i.focus(); i.select(); } });
+  M.addEventListener('pointercancel', () => { if (sc) sc.i.value = sc.v + LIM[sc.k][3]; sc = null; });
+  let before = null;                                                         // Esc puts back what was there before typing
+  M.addEventListener('focusin', e => { if (e.target.matches('.nums .in')) before = { lanes:[...mtLanes], sel:mtSel, last:mtLast }; });
+  M.addEventListener('input', e => { const i = e.target, k = i.dataset.k, n = parseFloat(i.value); if (!i.matches('.nums .in') || !(n >= LIM[k][0] && n <= LIM[k][1])) return; if (put(k, n)) { i._typed = true; mtSync(i); } });   // Add pin is ready while the number is being typed
+  M.addEventListener('change', e => { if (e.target.matches('.nums .in')) commit(e.target); });
+  M.addEventListener('keydown', e => {
+    const i = e.target.closest?.('.nums .in'); if (!i) return; e.stopPropagation(); const k = i.dataset.k, d = { ArrowUp:1, ArrowDown:-1 }[e.key];
+    if (e.key === 'Enter') { e.preventDefault(); commit(i); $('#mt').focus({ preventScroll:true }); } else if (e.key === 'Escape') { e.preventDefault(); mtLanes = before.lanes; mtSel = before.sel; mtLast = before.last; i._typed = false; mtSync(); $('#mt').focus({ preventScroll:true }); }
+    else if (d) { e.preventDefault(); if (put(k, (parseFloat(i.value) || 0) + d * LIM[k][2] * (e.shiftKey ? 10 : 1))) { i._typed = true; mtSync(); } }
+  });
+}
+function mtKey(e) {            // the view is open: every key is its own
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const k = e.key.toLowerCase(), step = { j:1, k:-1 }[k];
+  if (k === 'escape') { e.preventDefault(); return toggleMt(false); }
+  if (k === 'enter' && e.target.closest?.('button')) return;
+  if (k === 'enter' && e.target.matches?.('#mt .rw')) { e.preventDefault(); return mtOpenMove(+e.target.dataset.id); }
+  const act = { ' ':'play', s:'slow', m:'more', 0:'over', enter:'add' }[k];
+  if (act && mtPics) { e.preventDefault(); mtDo[act](); } else if (/^[1-4]$/.test(k) && mtPics) { e.preventDefault(); mtPick(k - 1); }
+  else if (step && mtMoves.length) { e.preventDefault(); mtOpenMove(mtMoves[(mtMoves.findIndex(m => m.id === mtCur?.id) + step + mtMoves.length) % mtMoves.length].id); }
+}
+$('#top').addEventListener('click', () => toggleMt(false), true);           // a panel from the top bar steps this view aside
+addEventListener('resize', () => { if (mtOpen) mtFit(); });
+function mtEvent(d) {
+  mtMoves = d.moves || []; mtSkipped = d.skipped || 0; if (d.fresh) { mtTuned.clear(); mtHit = ''; toggleMt(false); }
+  if (d.lost) mtHit = `The app opened another page, so ${d.lost === 1 ? 'a motion pin was' : d.lost + ' motion pins were'} dropped. Switch to PIN before you leave a page.`;
+  const h = d.hits?.[0]; if (h) mtHit = h.ok ? `${h.label} moves the way you asked: ${h.say}.` : `${h.label} is not there yet: ${h.say}, not ${h.goal}.`;
+  swShow(); if (using) link();
 }
 
 const step = d => { const all = order(); if (all.length) select(all[(all.indexOf(current) + d + all.length) % all.length], true); };
@@ -2472,7 +2697,7 @@ function vellum() {
 const SHORTCUTS = [
   ['Annotate', [['1 / 2 / 3', 'Note type'], ['Shift + Click', 'Link more items'], ['P', 'Pin at center'], ['Enter', 'Save note'], ['/', 'Critique macros'], ['Alt + ↑↓←→', 'Nudge pin'], [mac ? '⌘Z' : 'Ctrl+Z', 'Undo delete'], [mac ? '⌘Enter' : 'Ctrl+Enter', 'Send notes']]],
   ['Compare', [['Space (hold)', 'Blink Round 1'], ['W', 'Toggle Wipe'], ['X', 'Difference scan'], ['D / R', 'Toggle Drift'], ['C / L', 'Toggle Checks'], ['T', 'Obsidian / Paper']]],
-  ['Navigate', [['J / K', 'Next / prev note'], ['A', 'Looks right + next'], ['D', 'Details of a reply, or drift'], ['Shift A', 'Accept all that passed'], ['Q', 'Review results (V shows one on the page)'], ['U / P', 'Use the app / back to Pin'], ['F', 'Follow up note'], ['N', 'Notes list'], ['H', 'Round history'], ['G', 'Agent and rules'], ['E', 'Review file to share'], ['?', 'This sheet']]],
+  ['Navigate', [['J / K', 'Next / prev note'], ['A', 'Looks right + next'], ['D', 'Details of a reply, or drift'], ['Shift A', 'Accept all that passed'], ['Q', 'Review results (V shows one on the page)'], ['U / P', 'Use the app / back to Pin'], ['Space / S', 'Play a move / slow motion, while tuning'], ['F', 'Follow up note'], ['N', 'Notes list'], ['H', 'Round history'], ['G', 'Agent and rules'], ['E', 'Review file to share'], ['?', 'This sheet']]],
 ];
 function toggleKeys(on = !keysOpen) {
   keysOpen = on;
@@ -2504,6 +2729,7 @@ addEventListener('keydown', e => {
     if (e.key === 'Escape') { e.preventDefault(); toggleChoose(false); } else if (d) { e.preventDefault(); bs[i < 0 ? (d > 0 ? 0 : bs.length - 1) : (i + d + bs.length) % bs.length].focus(); }
     return;
   }
+  if (mtOpen) return mtKey(e);
   if (shareOpen) { if (e.key === 'Escape') { e.preventDefault(); toggleShare(false); } return; }
   if (agentOpen) {
     if (e.key === 'Escape') { e.preventDefault(); return toggleAgent(false); }
@@ -2705,6 +2931,7 @@ function renderNone() {
 }
 async function send() {
   const s = $('#send'); if (s.disabled) return;
+  if (using && mtTuned.size) return setUse(false);                       // tuned moves become pins when the page is read, so read it before anything is sent
   const empty = pins.find(p => p.kind !== 'keep' && !p.note.trim());
   if (empty) { select(empty, true); notice(`Note ${pins.indexOf(empty) + 1} is empty. Write it, or delete it.`, true); return; }
   if (needsChoice()) return toggleChoose(true);
@@ -3680,6 +3907,8 @@ const Demo = (() => {
           renderAsk(); link();
         } else if (d.type === 'frame') {
           $('#use-img').src = 'data:image/jpeg;base64,' + d.d;
+        } else if (d.type === 'moves') {
+          mtEvent(d);
         } else if (d.type === 'reload') {
           if (d.snap) try { sessionStorage.setItem('pq.snap', '1'); } catch {}
           agentStep = `Round ${d.round} ready · reloading…`;
@@ -3755,7 +3984,9 @@ const Demo = (() => {
     old.forEach(o => o.state = info.draft.ghosts?.[o.n] || '');
     let snapped = false; try { snapped = !!sessionStorage.getItem('pq.snap'); } catch {}
     const lost = info.draft.pins.filter(p => p.via === 'none').length;
-    if (snapped) notice(`Snapped. ${info.draft.pins.length - lost} note${info.draft.pins.length - lost === 1 ? '' : 's'} moved with ${info.draft.pins.length - lost === 1 ? 'its element' : 'their elements'}${lost ? `, ${lost} not found` : ''}.`, lost > 0);
+    let tuned = 0; try { tuned = +sessionStorage.getItem('pq.tuned') || 0; sessionStorage.removeItem('pq.tuned'); } catch {}
+    if (snapped && tuned) notice(`${tuned} motion ${tuned === 1 ? 'pin' : 'pins'} added. ${pins.length > tuned ? 'Your other notes moved with their elements.' : 'Send when you are ready.'}`, lost > 0);
+    else if (snapped) notice(`Snapped. ${info.draft.pins.length - lost} note${info.draft.pins.length - lost === 1 ? '' : 's'} moved with ${info.draft.pins.length - lost === 1 ? 'its element' : 'their elements'}${lost ? `, ${lost} not found` : ''}.`, lost > 0);
     else notice(info.draft.moved ? 'Your unsent notes are back. The file changed since, so check they still sit in the right place.' : 'Your unsent notes are back.');
   }
   // The round that just came in lands with the sweep. Demo Mode shows it on every open.
