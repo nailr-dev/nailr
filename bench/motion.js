@@ -140,6 +140,11 @@ const MIGRATED_STATES = {
 
 const root = path.join(__dirname, '..'), pinJs = path.join(root, 'pin.js');
 const framesDir = (process.argv.find(a => a.startsWith('--frames=')) || '').slice(9);
+// `--part=2/3` plays one third of the suite, so CI can spread it over three Macs. Each part starts from a fresh server or
+// the demo file, so it needs nothing from the part before it. Without the flag every check runs.
+const partArg = process.argv.find(a => a.startsWith('--part'));
+if (partArg && !/^--part=[123]\/3$/.test(partArg)) { console.error(`${partArg}: use --part=1/3, --part=2/3 or --part=3/3`); process.exit(2); }
+const only = partArg ? +partArg[7] : 0;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 // The frame budget (design/LANGUAGE.md §5): no task over 50ms during Send, Working and Round lands, held here at 50ms.
 // Shared CI runners have 2 to 3 cores and no GPU, so canvas encoding and layout run in software, many times slower than
@@ -151,7 +156,9 @@ const settled = pg => pg.waitForFunction(() => !document.querySelector('#status 
 
 (async () => {
   const results = [], errs = [];
+  let part = 1;
   const check = async (name, fn) => {
+    if (only && part && part !== only) return;
     const t0 = Date.now();
     try { const note = await fn(); results.push(true); console.log(`PASS  ${name} (${Date.now() - t0}ms)${note ? ' · ' + note : ''}`); }
     catch (e) { results.push(false); console.log(`FAIL  ${name} (${Date.now() - t0}ms)\n      ${e.message}`); }
@@ -566,6 +573,7 @@ const settled = pg => pg.waitForFunction(() => !document.querySelector('#status 
       return `${wait} landed on scroll`;
     });
 
+    part = 2;
     await check('Agent panel · harness, settings and rules are saved; Send starts the agent; the round loads when it exits', async () => {
       srv.p.kill('SIGTERM'); await sleep(300); fs.rmSync(path.join(tmp, '.nailr'), { recursive: true, force: true }); fs.copyFileSync(path.join(root, 'examples', 'report.html'), file);
       srv = await start(); pg = await open(browser, srv.url);
@@ -729,6 +737,7 @@ const settled = pg => pg.waitForFunction(() => !document.querySelector('#status 
       return 'early step kept, exit 1 hands back';
     });
 
+    part = 3;
     await check('Language lint · the parts pass on Obsidian, Paper and a phone, each rule catches its breach, migrated surfaces pass', async () => {
       const demo = 'file://' + path.join(root, 'ui.html'), notes = [];
       for (const [label, opts, skin] of [['Obsidian 1440', {}, 'default'], ['Paper 1440', {}, 'alabaster'], ['Obsidian 390', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }, 'default']]) {
@@ -778,6 +787,7 @@ const settled = pg => pg.waitForFunction(() => !document.querySelector('#status 
       return `live ${live.anims} animations, still 0; rail lit ${live.lit} cells`;
     });
 
+    part = 0;   // every part
     await check('Console · zero errors across every moment', async () => { assert.deepEqual(errs, []); });
   } finally {
     if (browser) await browser.close().catch(() => {});
@@ -785,6 +795,6 @@ const settled = pg => pg.waitForFunction(() => !document.querySelector('#status 
     fs.rmSync(tmp, { recursive: true, force: true });
   }
   const failed = results.filter(r => !r).length;
-  console.log(`\nMotion summary: ${results.length - failed}/${results.length} passed, ${failed} failed.${framesDir ? ` Frames: ${framesDir}` : ''}`);
+  console.log(`\nMotion summary${only ? ` (part ${only} of 3)` : ''}: ${results.length - failed}/${results.length} passed, ${failed} failed.${framesDir ? ` Frames: ${framesDir}` : ''}`);
   process.exit(failed ? 1 : 0);
 })();
