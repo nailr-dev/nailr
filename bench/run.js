@@ -1643,7 +1643,9 @@ test('nailr check: saves approved pins, then exits 0 when they hold, 1 when one 
   const runnable = tests.filter(t => { if (t.needs === 'browser' && !canBrowse) { skip++; console.log(`SKIP ${t.name}`); return false; } return true; });
   // A capture that meets a stalled tab closes the browser it was given, so the shared one is started again when it is gone.
   for (const t of runnable.filter(t => !t.concurrent)) { if (t.needs === 'browser' && !browser.isConnected()) browser = await C.launchBrowser(); report(await runOne(t)); }
-  (await Promise.all(runnable.filter(t => t.concurrent).map(runOne))).forEach(report);
+  // One lane per core. All 13 at once stalled Chrome past its 60s limit on a 3-core CI Mac. The longest is written last, so it starts first.
+  const queue = runnable.filter(t => t.concurrent), lanes = Math.max(2, Math.min(queue.length, +process.env.TEST_LANES || os.availableParallelism()));
+  await Promise.all(Array.from({ length: lanes }, async () => { while (queue.length) report(await runOne(queue.pop())); }));
   await browser?.close();
   console.log(`\n${pass} passed, ${failN} failed, ${skip} skipped in ${((Date.now() - t0) / 1000).toFixed(1)}s`);
   if (skip) console.log('!! Browser tests were skipped. Install Chrome or Edge, or set PIN_CHROME_PATH, for the full gate.');
